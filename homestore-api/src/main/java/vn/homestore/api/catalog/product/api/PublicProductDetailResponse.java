@@ -1,30 +1,49 @@
 package vn.homestore.api.catalog.product.api;
 
+import vn.homestore.api.catalog.brand.domain.Brand;
+import vn.homestore.api.catalog.category.domain.Category;
 import vn.homestore.api.catalog.product.domain.Product;
+
+import java.util.List;
 
 public record PublicProductDetailResponse(
         Long id,
-        Long categoryId,
-        Long brandId,
+        PublicCategoryResponse category,
+        PublicBrandResponse brand,
         String name,
         String slug,
         String shortDescription,
         String description,
         String seoTitle,
-        String seoDescription
+        String seoDescription,
+        List<PublicProductAttributeResponse> attributes
 ) {
 
-    public static PublicProductDetailResponse from(Product product) {
+    public static PublicProductDetailResponse from(
+            Product product,
+            Category category,
+            Brand brand,
+            List<PublicProductAttributeResponse> attributes
+    ) {
+        PublicCategoryResponse categoryResponse = category != null 
+                ? new PublicCategoryResponse(category.getId(), category.getName(), category.getSlug()) 
+                : null;
+                
+        PublicBrandResponse brandResponse = brand != null 
+                ? new PublicBrandResponse(brand.getId(), brand.getName(), brand.getSlug()) 
+                : null;
+
         return new PublicProductDetailResponse(
                 product.getId(),
-                product.getCategoryId(),
-                product.getBrandId(),
+                categoryResponse,
+                brandResponse,
                 product.getName(),
                 product.getSlug(),
                 product.getShortDescription(),
                 product.getDescription(),
                 product.getSeoTitle(),
-                product.getSeoDescription()
+                product.getSeoDescription(),
+                attributes != null ? attributes : List.of()
         );
     }
 }

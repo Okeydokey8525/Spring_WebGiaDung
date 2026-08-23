@@ -1,21 +1,31 @@
 package vn.homestore.api.catalog.product.api;
 
+import vn.homestore.api.catalog.brand.domain.Brand;
+import vn.homestore.api.catalog.category.domain.Category;
 import vn.homestore.api.catalog.product.domain.Product;
 
 public record PublicProductSummaryResponse(
         Long id,
-        Long categoryId,
-        Long brandId,
+        PublicCategoryResponse category,
+        PublicBrandResponse brand,
         String name,
         String slug,
         String shortDescription
 ) {
 
-    public static PublicProductSummaryResponse from(Product product) {
+    public static PublicProductSummaryResponse from(Product product, Category category, Brand brand) {
+        PublicCategoryResponse categoryResponse = category != null 
+                ? new PublicCategoryResponse(category.getId(), category.getName(), category.getSlug()) 
+                : null;
+                
+        PublicBrandResponse brandResponse = brand != null 
+                ? new PublicBrandResponse(brand.getId(), brand.getName(), brand.getSlug()) 
+                : null;
+
         return new PublicProductSummaryResponse(
                 product.getId(),
-                product.getCategoryId(),
-                product.getBrandId(),
+                categoryResponse,
+                brandResponse,
                 product.getName(),
                 product.getSlug(),
                 product.getShortDescription()
