@@ -16,14 +16,22 @@ public record PublicProductDetailResponse(
         String description,
         String seoTitle,
         String seoDescription,
-        List<PublicProductAttributeResponse> attributes
+        List<PublicProductAttributeResponse> attributes,
+        List<PublicMediaResponse> media,
+        List<PublicProductVariantResponse> variants,
+        PublicProductPriceRangeResponse priceRange,
+        boolean inStock
 ) {
 
     public static PublicProductDetailResponse from(
             Product product,
             Category category,
             Brand brand,
-            List<PublicProductAttributeResponse> attributes
+            List<PublicProductAttributeResponse> attributes,
+            List<PublicMediaResponse> media,
+            List<PublicProductVariantResponse> variants,
+            PublicProductPriceRangeResponse priceRange,
+            boolean inStock
     ) {
         PublicCategoryResponse categoryResponse = category != null 
                 ? new PublicCategoryResponse(category.getId(), category.getName(), category.getSlug()) 
@@ -43,7 +51,11 @@ public record PublicProductDetailResponse(
                 product.getDescription(),
                 product.getSeoTitle(),
                 product.getSeoDescription(),
-                attributes != null ? attributes : List.of()
+                attributes != null ? attributes : List.of(),
+                media != null ? media : List.of(),
+                variants != null ? variants : List.of(),
+                priceRange,
+                inStock
         );
     }
 }

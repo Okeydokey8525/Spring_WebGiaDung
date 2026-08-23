@@ -1,9 +1,9 @@
 import React from 'react';
-import type { CatalogItem } from '../model/catalog-item';
+import type { ProductCardItem } from './product-card';
 import { ProductCard } from './product-card';
 
 interface CatalogGridProps {
-  items: readonly CatalogItem[];
+  items: readonly ProductCardItem[];
 }
 
 export function CatalogGrid({ items }: CatalogGridProps) {

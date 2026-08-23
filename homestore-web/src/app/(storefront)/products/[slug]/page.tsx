@@ -3,17 +3,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Container, Section } from '@/components/ui';
-import {
-  getCatalogItemBySlug,
-  getCatalogItems,
-} from '@/features/catalog/data/catalog-source';
+import { fetchPublicProductBySlug } from '@/features/catalog/data/catalog-api';
 import { ProductBreadcrumb } from '@/features/product-detail/components/product-breadcrumb';
-import { ProductDetailSummary } from '@/features/product-detail/components/product-detail-summary';
+import { ProductDetailClient } from '@/features/product-detail/components/product-detail-client';
 import { ProductDetailInfo } from '@/features/product-detail/components/product-detail-info';
-import { ProductMediaPanel } from '@/features/product-detail/components/product-media-panel';
-import { RelatedProducts } from '@/features/product-detail/components/related-products';
-
-export const dynamicParams = false;
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -23,7 +16,7 @@ export async function generateMetadata({
   params,
 }: ProductDetailPageProps): Promise<Metadata> {
   const resolvedParams = await params;
-  const item = getCatalogItemBySlug(resolvedParams.slug);
+  const item = await fetchPublicProductBySlug(resolvedParams.slug);
 
   if (!item) {
     return {
@@ -32,22 +25,18 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${item.name} | HomeStore`,
-    description: item.shortDescription,
+    title: item.seoTitle
+      ? `${item.seoTitle} | HomeStore`
+      : `${item.name} | HomeStore`,
+    description: item.seoDescription ?? item.shortDescription ?? undefined,
   };
-}
-
-export async function generateStaticParams() {
-  return getCatalogItems().map((item) => ({
-    slug: item.slug,
-  }));
 }
 
 export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
   const resolvedParams = await params;
-  const item = getCatalogItemBySlug(resolvedParams.slug);
+  const item = await fetchPublicProductBySlug(resolvedParams.slug);
 
   if (!item) {
     notFound();
@@ -57,17 +46,17 @@ export default async function ProductDetailPage({
     <div className="flex min-h-screen w-full flex-col bg-[var(--color-canvas)]">
       <Section className="pb-14 pt-7 lg:pb-16 lg:pt-10">
         <Container>
-          <ProductBreadcrumb productName={item.name} />
+          <ProductBreadcrumb
+            productName={item.name}
+            categoryName={item.category?.name}
+            categorySlug={item.category?.slug}
+          />
 
-          <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(22rem,5fr)] lg:gap-12 xl:gap-16">
-            <ProductMediaPanel item={item} />
-            <ProductDetailSummary item={item} />
-          </div>
+          <ProductDetailClient product={item} />
         </Container>
       </Section>
 
       <ProductDetailInfo item={item} />
-      <RelatedProducts item={item} />
 
       <Section className="bg-[var(--color-surface)] py-14 text-center lg:py-16">
         <Container>

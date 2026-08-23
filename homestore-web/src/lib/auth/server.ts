@@ -23,37 +23,36 @@ function isAuthUser(value: unknown): value is AuthUser {
 }
 
 export async function getServerAuthUser(): Promise<AuthUser | null> {
-  const cookieStore = await cookies();
-  const cookieHeader = cookieStore
-    .getAll()
-    .map(({ name, value }) => `${name}=${value}`)
-    .join('; ');
+  try {
+    const cookieStore = await cookies();
+    const cookieHeader = cookieStore
+      .getAll()
+      .map(({ name, value }) => `${name}=${value}`)
+      .join('; ');
 
-  const response = await fetch(`${apiOrigin}/api/v1/auth/me`, {
-    method: 'GET',
-    cache: 'no-store',
-    redirect: 'manual',
-    headers: {
-      Accept: 'application/json',
-      ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-    },
-  });
+    const response = await fetch(`${apiOrigin}/api/v1/auth/me`, {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'manual',
+      headers: {
+        Accept: 'application/json',
+        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+      },
+    });
 
-  if (response.status === 401 || response.status === 403) {
+    if (response.status === 401 || response.status === 403 || !response.ok) {
+      return null;
+    }
+
+    const payload: unknown = await response.json();
+
+    if (!isAuthUser(payload)) {
+      return null;
+    }
+
+    return payload;
+  } catch {
+    // Network error or backend temporarily offline - gracefully treat as unauthenticated
     return null;
   }
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to verify HomeStore authentication session (${response.status})`
-    );
-  }
-
-  const payload: unknown = await response.json();
-
-  if (!isAuthUser(payload)) {
-    throw new Error('HomeStore authentication response is invalid');
-  }
-
-  return payload;
 }

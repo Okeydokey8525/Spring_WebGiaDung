@@ -8,7 +8,9 @@ import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceConflictException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
 import vn.homestore.api.identity.api.AuthUserResponse;
+import vn.homestore.api.identity.api.ChangePasswordRequest;
 import vn.homestore.api.identity.api.RegisterRequest;
+import vn.homestore.api.identity.api.UpdateProfileRequest;
 import vn.homestore.api.identity.domain.UserAccount;
 import vn.homestore.api.identity.domain.UserRole;
 import vn.homestore.api.identity.infrastructure.UserAccountRepository;
@@ -62,6 +64,32 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User account was not found"));
 
         return AuthUserResponse.from(account);
+    }
+
+    @Transactional
+    public AuthUserResponse updateProfile(String email, UpdateProfileRequest request) {
+        UserAccount account = userAccountRepository.findByEmail(normalizeEmail(email))
+                .orElseThrow(() -> new ResourceNotFoundException("User account was not found"));
+
+        account.setFullName(normalizeFullName(request.fullName()));
+        return AuthUserResponse.from(userAccountRepository.saveAndFlush(account));
+    }
+
+    @Transactional
+    public void changePassword(String email, ChangePasswordRequest request) {
+        UserAccount account = userAccountRepository.findByEmail(normalizeEmail(email))
+                .orElseThrow(() -> new ResourceNotFoundException("User account was not found"));
+
+        if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
+            throw new InvalidRequestException("Mật khẩu hiện tại không chính xác");
+        }
+
+        if (!request.newPassword().equals(request.confirmPassword())) {
+            throw new InvalidRequestException("Xác nhận mật khẩu mới không khớp");
+        }
+
+        account.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userAccountRepository.saveAndFlush(account);
     }
 
     public static String normalizeEmail(String value) {

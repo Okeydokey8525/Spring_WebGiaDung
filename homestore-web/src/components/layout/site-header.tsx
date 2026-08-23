@@ -4,6 +4,8 @@ import { Container } from '@/components/ui';
 import { MobileNavigation } from './mobile-navigation';
 import { primaryNavigation } from '@/lib/config/site-navigation';
 import { SearchIcon, ShoppingBagIcon, UserIcon } from './site-icons';
+import { CartBadge } from '@/features/cart/components/cart-badge';
+import { SearchAutocomplete } from './search-autocomplete';
 
 const navigationLinkClass =
   'inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-2.5 text-sm font-medium text-[var(--color-primary)] transition-colors hover:bg-[var(--color-brand-soft)] hover:text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]';
@@ -42,37 +44,9 @@ export function SiteHeader() {
           </nav>
 
           <div className="ml-auto hidden shrink-0 items-center gap-1 lg:flex">
-            <form
-              method="GET"
-              action="/products"
-              role="search"
-              className="relative w-[clamp(12rem,22vw,20rem)]"
-            >
-              <label htmlFor="site-search" className="sr-only">
-                Tìm kiếm sản phẩm
-              </label>
-              <SearchIcon
-                aria-hidden="true"
-                width={18}
-                height={18}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]"
-              />
-              <input
-                id="site-search"
-                type="search"
-                name="q"
-                placeholder="Tìm kiếm sản phẩm..."
-                autoComplete="off"
-                className="h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pl-10 pr-11 text-sm text-[var(--color-primary)] outline-none placeholder:text-[var(--color-muted)] focus:border-[var(--color-brand)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
-              />
-              <button
-                type="submit"
-                aria-label="Tìm kiếm"
-                className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-brand-hover)] transition-colors hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
-              >
-                <SearchIcon aria-hidden="true" width={17} height={17} />
-              </button>
-            </form>
+            <div className="w-[clamp(12rem,22vw,20rem)]">
+              <SearchAutocomplete />
+            </div>
 
             <Link
               href="/account"
@@ -87,9 +61,10 @@ export function SiteHeader() {
               href="/cart"
               aria-label="Giỏ hàng"
               title="Giỏ hàng"
-              className={utilityIconClass}
+              className={`relative ${utilityIconClass}`}
             >
               <ShoppingBagIcon aria-hidden="true" width={20} height={20} />
+              <CartBadge />
             </Link>
           </div>
 
@@ -113,9 +88,10 @@ export function SiteHeader() {
             <Link
               href="/cart"
               aria-label="Giỏ hàng"
-              className={utilityIconClass}
+              className={`relative ${utilityIconClass}`}
             >
               <ShoppingBagIcon aria-hidden="true" width={20} height={20} />
+              <CartBadge />
             </Link>
           </div>
         </div>

@@ -43,7 +43,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'homestore_ap
 BEGIN
     CREATE USER [homestore_app] FOR LOGIN [homestore_app];
 END;
-ELSE IF SUSER_SID(N'homestore_app') <> USER_SID(N'homestore_app')
+ELSE IF SUSER_SID(N'homestore_app') <> (SELECT sid FROM sys.database_principals WHERE name = N'homestore_app')
 BEGIN
     THROW 51001, 'Existing homestore_app database user is not mapped to the expected login.', 1;
 END;
@@ -52,7 +52,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'homestore_mi
 BEGIN
     CREATE USER [homestore_migrator] FOR LOGIN [homestore_migrator];
 END;
-ELSE IF SUSER_SID(N'homestore_migrator') <> USER_SID(N'homestore_migrator')
+ELSE IF SUSER_SID(N'homestore_migrator') <> (SELECT sid FROM sys.database_principals WHERE name = N'homestore_migrator')
 BEGIN
     THROW 51002, 'Existing homestore_migrator database user is not mapped to the expected login.', 1;
 END;

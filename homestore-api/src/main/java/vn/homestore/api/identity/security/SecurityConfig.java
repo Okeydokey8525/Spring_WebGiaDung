@@ -118,6 +118,10 @@ public class SecurityConfig {
                                 "/api/v1/products",
                                 "/api/v1/products/**"
                         ).permitAll()
+                        .requestMatchers("/api/v1/cart", "/api/v1/cart/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/checkout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/my-orders").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .anyRequest().denyAll())

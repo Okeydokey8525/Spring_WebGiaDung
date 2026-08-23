@@ -10,10 +10,22 @@ public record PublicProductSummaryResponse(
         PublicBrandResponse brand,
         String name,
         String slug,
-        String shortDescription
+        String shortDescription,
+        PublicMediaResponse thumbnail,
+        PublicProductPriceRangeResponse priceRange,
+        boolean inStock,
+        boolean hasVariants
 ) {
 
-    public static PublicProductSummaryResponse from(Product product, Category category, Brand brand) {
+    public static PublicProductSummaryResponse from(
+            Product product,
+            Category category,
+            Brand brand,
+            PublicMediaResponse thumbnail,
+            PublicProductPriceRangeResponse priceRange,
+            boolean inStock,
+            boolean hasVariants
+    ) {
         PublicCategoryResponse categoryResponse = category != null 
                 ? new PublicCategoryResponse(category.getId(), category.getName(), category.getSlug()) 
                 : null;
@@ -28,7 +40,11 @@ public record PublicProductSummaryResponse(
                 brandResponse,
                 product.getName(),
                 product.getSlug(),
-                product.getShortDescription()
+                product.getShortDescription(),
+                thumbnail,
+                priceRange,
+                inStock,
+                hasVariants
         );
     }
 }

@@ -179,6 +179,27 @@ export function loginUser(input: LoginInput): Promise<AuthUser> {
   );
 }
 
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  try {
+    const response = await fetch(`${AUTH_API_ROOT}/me`, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return (await response.json()) as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
 export async function logoutUser(): Promise<void> {
   const csrf = await getCsrfToken();
 

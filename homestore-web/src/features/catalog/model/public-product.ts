@@ -1,0 +1,109 @@
+export interface PublicCategory {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface PublicCategoryTreeItem {
+  id: number;
+  name: string;
+  slug: string;
+  children?: PublicCategoryTreeItem[];
+}
+
+export interface PublicBrand {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface PublicMedia {
+  id: number;
+  variantId?: number | null;
+  url: string;
+  altText?: string | null;
+  mediaType: string;
+  isPrimary: boolean;
+  sortOrder: number;
+}
+
+export interface PublicProductPriceRange {
+  minPrice: number;
+  maxPrice: number;
+  minCompareAtPrice?: number | null;
+  maxCompareAtPrice?: number | null;
+  currency: string;
+}
+
+export interface PublicVariantAttributeValue {
+  productAttributeId: number;
+  attributeValueId: number;
+  attributeName: string;
+  attributeSlug: string;
+  attributeValue: string;
+  attributeValueSlug: string;
+}
+
+export interface PublicProductVariant {
+  id: number;
+  sku: string;
+  barcode?: string | null;
+  title: string;
+  price: number;
+  compareAtPrice?: number | null;
+  currency: string;
+  inStock: boolean;
+  availableQuantity: number;
+  attributes: PublicVariantAttributeValue[];
+}
+
+export interface PublicProductAttributeValue {
+  id: number;
+  value: string;
+  slug: string;
+}
+
+export interface PublicProductAttribute {
+  id: number;
+  name: string;
+  slug: string;
+  values: PublicProductAttributeValue[];
+}
+
+export interface PublicProductSummary {
+  id: number;
+  category: PublicCategory;
+  brand: PublicBrand | null;
+  name: string;
+  slug: string;
+  shortDescription: string | null;
+  thumbnail?: PublicMedia | null;
+  priceRange?: PublicProductPriceRange | null;
+  inStock?: boolean;
+  hasVariants?: boolean;
+}
+
+export interface PublicProductDetail {
+  id: number;
+  category: PublicCategory;
+  brand: PublicBrand | null;
+  name: string;
+  slug: string;
+  shortDescription: string | null;
+  description: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  attributes: PublicProductAttribute[];
+  media?: PublicMedia[];
+  variants?: PublicProductVariant[];
+  priceRange?: PublicProductPriceRange | null;
+  inStock?: boolean;
+}
+
+export interface PublicProductPage {
+  items: PublicProductSummary[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}

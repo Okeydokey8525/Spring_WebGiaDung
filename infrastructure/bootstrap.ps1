@@ -136,12 +136,15 @@ try {
     }
 
     $bootstrapSql = [System.IO.File]::ReadAllText($sqlPath, [System.Text.Encoding]::UTF8)
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
     $bootstrapSql | & docker exec -i `
         -e SQLCMDPASSWORD `
         -e HOMESTORE_APP_PASSWORD `
         -e HOMESTORE_MIGRATOR_PASSWORD `
         $expectedContainer `
-        /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -r 1 *> $null
+        /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -r 0 2>$null
+    $ErrorActionPreference = $prevEap
 
     if ($LASTEXITCODE -ne 0) {
         throw 'SQL Server development bootstrap failed.'

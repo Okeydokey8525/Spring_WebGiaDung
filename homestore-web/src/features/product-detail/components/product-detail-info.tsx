@@ -1,12 +1,27 @@
 import React from 'react';
-import type { CatalogItem } from '@/features/catalog/model/catalog-item';
+import type { ProductDetailItem } from './product-detail-summary';
+import type { PublicProductDetail } from '@/features/catalog/model/public-product';
 import { Section, Container } from '@/components/ui';
 
 interface ProductDetailInfoProps {
-  item: CatalogItem;
+  item: ProductDetailItem;
+}
+
+function isPublicProductDetail(
+  item: ProductDetailItem
+): item is PublicProductDetail {
+  return typeof (item as PublicProductDetail).category === 'object';
 }
 
 export function ProductDetailInfo({ item }: ProductDetailInfoProps) {
+  const isPublic = isPublicProductDetail(item);
+  const categoryName = isPublic ? item.category?.name : item.categoryLabel;
+  const brandName = isPublic ? item.brand?.name : undefined;
+  const description = isPublic
+    ? item.description || item.shortDescription
+    : item.shortDescription;
+  const attributes = isPublic ? item.attributes : [];
+
   return (
     <Section className="border-y border-[var(--color-border)] bg-[var(--color-surface)] py-14 lg:py-16">
       <Container>
@@ -19,8 +34,8 @@ export function ProductDetailInfo({ item }: ProductDetailInfoProps) {
               Thông tin sản phẩm
             </h2>
             <p className="mt-4 max-w-md text-sm leading-6 text-[var(--color-muted)]">
-              Các thông tin hiện có của sản phẩm được trình bày ngắn gọn để bạn
-              dễ xem và đối chiếu.
+              Các thông số kỹ thuật và thông tin chi tiết được cập nhật đầy đủ
+              và chính xác từ hệ thống.
             </p>
           </div>
 
@@ -30,16 +45,43 @@ export function ProductDetailInfo({ item }: ProductDetailInfoProps) {
                 Danh mục
               </dt>
               <dd className="font-semibold text-[var(--color-primary)]">
-                {item.categoryLabel}
+                {categoryName ?? '—'}
               </dd>
             </div>
+
+            {brandName && (
+              <div className="grid gap-2 border-b border-[var(--color-border)] p-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
+                <dt className="text-sm font-semibold text-[var(--color-muted)]">
+                  Thương hiệu
+                </dt>
+                <dd className="font-semibold text-[var(--color-primary)]">
+                  {brandName}
+                </dd>
+              </div>
+            )}
+
+            {attributes &&
+              attributes.length > 0 &&
+              attributes.map((attr) => (
+                <div
+                  key={attr.id}
+                  className="grid gap-2 border-b border-[var(--color-border)] p-5 sm:grid-cols-[10rem_1fr] sm:gap-6"
+                >
+                  <dt className="text-sm font-semibold text-[var(--color-muted)]">
+                    {attr.name}
+                  </dt>
+                  <dd className="font-semibold text-[var(--color-primary)]">
+                    {attr.values.map((v) => v.value).join(', ')}
+                  </dd>
+                </div>
+              ))}
 
             <div className="grid gap-2 p-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
               <dt className="text-sm font-semibold text-[var(--color-muted)]">
                 Mô tả
               </dt>
-              <dd className="leading-7 text-[var(--color-primary)]">
-                {item.shortDescription}
+              <dd className="whitespace-pre-line leading-7 text-[var(--color-primary)]">
+                {description}
               </dd>
             </div>
           </dl>

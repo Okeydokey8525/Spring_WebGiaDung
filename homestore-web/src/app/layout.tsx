@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Be_Vietnam_Pro, Lora } from 'next/font/google';
 import './globals.css';
+import { CartProvider } from '@/features/cart/context/cart-context';
+import { WishlistProvider } from '@/features/wishlist/context/wishlist-context';
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: '--font-be-vietnam-pro',
@@ -32,7 +34,11 @@ export default function RootLayout({
       lang="vi"
       className={`${beVietnamPro.variable} ${lora.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+      <body className="flex min-h-full flex-col font-sans">
+        <CartProvider>
+          <WishlistProvider>{children}</WishlistProvider>
+        </CartProvider>
+      </body>
     </html>
   );
 }

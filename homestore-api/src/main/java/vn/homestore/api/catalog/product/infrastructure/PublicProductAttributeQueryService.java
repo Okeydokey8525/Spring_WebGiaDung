@@ -4,8 +4,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.homestore.api.catalog.product.api.PublicProductAttributeResponse;
 import vn.homestore.api.catalog.product.api.PublicProductAttributeValueResponse;
+import vn.homestore.api.catalog.product.api.PublicVariantAttributeValueResponse;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +62,51 @@ public class PublicProductAttributeQueryService {
         return map.values().stream()
                 .map(PublicProductAttributeResponseBuilder::build)
                 .toList();
+    }
+
+    public Map<Long, List<PublicVariantAttributeValueResponse>> getVariantAttributes(List<Long> variantIds) {
+        if (variantIds == null || variantIds.isEmpty()) {
+            return Map.of();
+        }
+
+        String inSql = String.join(",", Collections.nCopies(variantIds.size(), "?"));
+        String sql = """
+            SELECT 
+                vav.variant_id,
+                vav.product_attribute_id,
+                vav.attribute_value_id,
+                a.name AS attribute_name,
+                a.slug AS attribute_slug,
+                av.value AS value_name,
+                av.slug AS value_slug
+            FROM variant_attribute_values vav
+            JOIN product_attributes pa ON vav.product_attribute_id = pa.id
+            JOIN attributes a ON pa.attribute_id = a.id
+            JOIN attribute_values av ON vav.attribute_value_id = av.id
+            WHERE vav.variant_id IN (%s)
+            ORDER BY pa.sort_order ASC, a.name ASC, av.value ASC
+            """.formatted(inSql);
+
+        Map<Long, List<PublicVariantAttributeValueResponse>> map = new LinkedHashMap<>();
+
+        try {
+            jdbcTemplate.query(sql, rs -> {
+                Long variantId = rs.getLong("variant_id");
+                Long paId = rs.getLong("product_attribute_id");
+                Long avId = rs.getLong("attribute_value_id");
+                String attrName = rs.getString("attribute_name");
+                String attrSlug = rs.getString("attribute_slug");
+                String valName = rs.getString("value_name");
+                String valSlug = rs.getString("value_slug");
+
+                map.computeIfAbsent(variantId, k -> new ArrayList<>())
+                        .add(new PublicVariantAttributeValueResponse(paId, avId, attrName, attrSlug, valName, valSlug));
+            }, variantIds.toArray());
+        } catch (Exception e) {
+            return Map.of();
+        }
+
+        return map;
     }
 
     private static class PublicProductAttributeResponseBuilder {

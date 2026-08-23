@@ -102,6 +102,10 @@ public class UserAccount {
         this.fullName = fullName;
     }
 
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public void setActive(boolean active) {
         this.active = active;
     }

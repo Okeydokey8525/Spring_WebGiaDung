@@ -1,0 +1,228 @@
+package vn.homestore.api.order;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import vn.homestore.api.cart.api.AddToCartRequest;
+import vn.homestore.api.catalog.category.domain.Category;
+import vn.homestore.api.catalog.category.infrastructure.CategoryRepository;
+import vn.homestore.api.catalog.product.domain.Product;
+import vn.homestore.api.catalog.product.domain.ProductStatus;
+import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
+import vn.homestore.api.catalog.variant.domain.ProductVariant;
+import vn.homestore.api.catalog.variant.domain.VariantStatus;
+import vn.homestore.api.catalog.variant.infrastructure.ProductVariantRepository;
+import vn.homestore.api.common.web.RequestCorrelationFilter;
+import vn.homestore.api.inventory.domain.InventoryItem;
+import vn.homestore.api.inventory.infrastructure.InventoryRepository;
+import vn.homestore.api.order.api.CheckoutRequest;
+import vn.homestore.api.order.api.UpdateOrderStatusRequest;
+import vn.homestore.api.order.domain.OrderStatus;
+import vn.homestore.api.order.domain.PaymentMethod;
+import vn.homestore.api.order.domain.PaymentStatus;
+
+import java.math.BigDecimal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@Transactional
+class OrderIntegrationTests {
+
+    private MockMvc mockMvc;
+
+    @Autowired
+    private WebApplicationContext context;
+
+    @Autowired
+    private RequestCorrelationFilter correlationFilter;
+
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
+
+    @Autowired private CategoryRepository categoryRepository;
+    @Autowired private ProductRepository productRepository;
+    @Autowired private ProductVariantRepository productVariantRepository;
+    @Autowired private InventoryRepository inventoryRepository;
+
+    private Product product;
+    private ProductVariant variant;
+
+    @BeforeEach
+    void setUp() {
+        this.mockMvc = MockMvcBuilders
+                .webAppContextSetup(context)
+                .addFilters(correlationFilter)
+                .apply(springSecurity())
+                .build();
+
+        Category category = categoryRepository.saveAndFlush(new Category("Cat Order", "cat-order"));
+        product = productRepository.saveAndFlush(new Product(
+                category.getId(), null, "Order Test Product", "order-test-product",
+                "Short", "Full", ProductStatus.ACTIVE, "SEO", "SEO"
+        ));
+
+        variant = productVariantRepository.saveAndFlush(new ProductVariant(
+                product.getId(), "SKU-ORDER-01", null, "Order Variant 1",
+                BigDecimal.valueOf(250000), BigDecimal.valueOf(300000), null, "VND", VariantStatus.ACTIVE, 0
+        ));
+
+        inventoryRepository.saveAndFlush(new InventoryItem(variant.getId(), variant.getSku(), 20, 2, false));
+    }
+
+    @Test
+    void shouldCheckoutSuccessfullyAndDeductStockAndClearCart() throws Exception {
+        String sessionToken = "session-order-checkout-test";
+
+        // 1. Add 3 items to cart
+        AddToCartRequest addReq = new AddToCartRequest(variant.getId(), 3);
+        mockMvc.perform(post("/api/v1/cart/items")
+                        .with(csrf())
+                        .header("X-Cart-Token", sessionToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(addReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemCount").value(3));
+
+        // 2. Checkout
+        CheckoutRequest checkoutReq = new CheckoutRequest(
+                "Nguyễn Văn A",
+                "nguyenvana@example.com",
+                "0987654321",
+                "123 Đường Lê Lợi",
+                "Phường Bến Nghé",
+                "Quận 1",
+                "TP. Hồ Chí Minh",
+                "Giao giờ hành chính",
+                PaymentMethod.COD
+        );
+
+        MvcResult result = mockMvc.perform(post("/api/v1/checkout")
+                        .with(csrf())
+                        .header("X-Cart-Token", sessionToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(checkoutReq)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderNumber", startsWith("HS-")))
+                .andExpect(jsonPath("$.customerName").value("Nguyễn Văn A"))
+                .andExpect(jsonPath("$.customerEmail").value("nguyenvana@example.com"))
+                .andExpect(jsonPath("$.orderStatus").value("PENDING"))
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"))
+                .andExpect(jsonPath("$.paymentMethod").value("COD"))
+                .andExpect(jsonPath("$.subtotal").value(750000))
+                .andExpect(jsonPath("$.totalAmount").value(750000))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].productName").value("Order Test Product"))
+                .andExpect(jsonPath("$.items[0].sku").value("SKU-ORDER-01"))
+                .andExpect(jsonPath("$.items[0].quantity").value(3))
+                .andExpect(jsonPath("$.items[0].lineTotal").value(750000))
+                .andReturn();
+
+        String orderNumber = objectMapper.readTree(result.getResponse().getContentAsString()).get("orderNumber").asText();
+
+        // 3. Verify stock has been deducted: 20 - 3 = 17
+        InventoryItem inventory = inventoryRepository.findByVariantId(variant.getId()).orElseThrow();
+        assertThat(inventory.getQuantityOnHand()).isEqualTo(17);
+
+        // 4. Verify cart is now empty
+        mockMvc.perform(get("/api/v1/cart")
+                        .header("X-Cart-Token", sessionToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemCount").value(0))
+                .andExpect(jsonPath("$.items", hasSize(0)));
+
+        // 5. Verify public order lookup
+        mockMvc.perform(get("/api/v1/orders/{orderNumber}", orderNumber))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderNumber").value(orderNumber))
+                .andExpect(jsonPath("$.customerName").value("Nguyễn Văn A"));
+    }
+
+    @Test
+    void shouldRejectCheckoutWhenCartIsEmpty() throws Exception {
+        CheckoutRequest checkoutReq = new CheckoutRequest(
+                "Trần Văn B",
+                "tranvanb@example.com",
+                "0912345678",
+                "456 Đường CMT8",
+                "Phường 10",
+                "Quận 3",
+                "TP. Hồ Chí Minh",
+                null,
+                PaymentMethod.BANK_TRANSFER
+        );
+
+        mockMvc.perform(post("/api/v1/checkout")
+                        .with(csrf())
+                        .header("X-Cart-Token", "empty-cart-session")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(checkoutReq)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldAllowAdminToUpdateOrderStatusAndRefundStockOnCancellation() throws Exception {
+        String sessionToken = "session-order-cancel-test";
+
+        // Add 4 items and checkout
+        AddToCartRequest addReq = new AddToCartRequest(variant.getId(), 4);
+        mockMvc.perform(post("/api/v1/cart/items")
+                        .with(csrf())
+                        .header("X-Cart-Token", sessionToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(addReq)))
+                .andExpect(status().isOk());
+
+        CheckoutRequest checkoutReq = new CheckoutRequest(
+                "Lê Thị C", "lethic@example.com", "0909090909",
+                "789 Điện Biên Phủ", "Phường 25", "Bình Thạnh", "TP. Hồ Chí Minh",
+                null, PaymentMethod.COD
+        );
+
+        MvcResult result = mockMvc.perform(post("/api/v1/checkout")
+                        .with(csrf())
+                        .header("X-Cart-Token", sessionToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(checkoutReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        Long orderId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+
+        // Stock after checkout: 20 - 4 = 16
+        InventoryItem inventory = inventoryRepository.findByVariantId(variant.getId()).orElseThrow();
+        assertThat(inventory.getQuantityOnHand()).isEqualTo(16);
+
+        // Admin cancels the order -> Stock should be refunded back to 20
+        UpdateOrderStatusRequest updateReq = new UpdateOrderStatusRequest(OrderStatus.CANCELLED, PaymentStatus.FAILED);
+        mockMvc.perform(put("/api/v1/admin/orders/{id}/status", orderId)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderStatus").value("CANCELLED"))
+                .andExpect(jsonPath("$.paymentStatus").value("FAILED"));
+
+        InventoryItem inventoryRefunded = inventoryRepository.findByVariantId(variant.getId()).orElseThrow();
+        assertThat(inventoryRefunded.getQuantityOnHand()).isEqualTo(20);
+    }
+}

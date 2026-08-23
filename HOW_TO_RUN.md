@@ -1,85 +1,135 @@
-# Hướng dẫn chạy dự án HomeStore
+# Hướng Dẫn Vận Hành & Khởi Chạy Hệ Thống HomeStore E-Commerce
 
-Dự án này bao gồm 3 phần chính cần được khởi chạy:
-1. **Infrastructure (Cơ sở dữ liệu)**: SQL Server qua Docker
-2. **Backend API (`homestore-api`)**: Spring Boot
-3. **Frontend Web (`homestore-web`)**: Next.js
-
-## Yêu cầu hệ thống (Prerequisites)
-- **Docker & Docker Compose** (để chạy database)
-- **Java 17+** (để chạy Spring Boot)
-- **Node.js 18+** (để chạy Next.js)
+Tài liệu này cung cấp hướng dẫn toàn diện để cài đặt, khởi chạy, kiểm thử và sử dụng toàn bộ hệ thống **HomeStore E-Commerce Platform** (Website Bán Hàng Đồ Gia Dụng Cao Cấp).
 
 ---
 
-## 1. Khởi động Cơ sở dữ liệu (Database)
+## 1. Kiến Trúc Tổng Thể (System Architecture)
 
-Dự án sử dụng SQL Server chạy trên Docker.
+Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách rõ ràng giữa Frontend, Backend và Database:
 
+- **Frontend (`homestore-web`)**: Next.js 16.3 (Turbopack, App Router, React 19, TypeScript, Tailwind CSS).
+- **Backend API (`homestore-api`)**: Spring Boot 3.4.3 (Java 17, Spring Security với CSRF & Cookie-based Session, Spring Data JPA, Jakarta Validation).
+- **Database (`infrastructure`)**: Microsoft SQL Server 2022 chạy qua Docker Compose, quản lý cấu trúc dữ liệu tự động bằng Flyway Migrations (từ V1 đến V13).
+
+---
+
+## 2. Yêu Cầu Môi Trường (Prerequisites)
+
+- **Docker & Docker Compose** (để chạy cơ sở dữ liệu SQL Server)
+- **Java Development Kit (JDK) 17+** (để chạy Spring Boot API)
+- **Node.js 18+** & **npm** (để chạy ứng dụng Next.js)
+
+---
+
+## 3. Hướng Dẫn Khởi Chạy Từng Bước (Step-by-Step Guide)
+
+### Bước 1: Khởi động Cơ sở dữ liệu SQL Server
 1. Mở terminal và di chuyển vào thư mục `infrastructure`:
    ```bash
    cd infrastructure
    ```
-2. Copy file `.env.example` thành `.env` (có thể cần đổi mật khẩu nếu cần thiết):
+2. Nếu chưa có file `.env`, sao chép từ `.env.example`:
    ```bash
    cp .env.example .env
    ```
-3. Khởi động container SQL Server:
+3. Khởi chạy container SQL Server:
    ```bash
-   docker-compose up -d
+   docker compose up -d
    ```
-   *(Database sẽ chạy ở port 1433 của máy)*
+   *(SQL Server sẽ chạy tại cổng `1433`)*
 
 ---
 
-## 2. Khởi động Backend API (`homestore-api`)
-
-Backend là một ứng dụng Spring Boot.
-
-1. Mở một terminal **mới** và di chuyển vào thư mục `homestore-api`:
+### Bước 2: Khởi động Backend API (`homestore-api`)
+1. Mở một terminal mới và di chuyển vào thư mục `homestore-api`:
    ```bash
    cd homestore-api
    ```
-2. Chạy ứng dụng bằng Maven wrapper:
-   - Trên **Windows**:
-     ```bash
-     mvnw.cmd spring-boot:run
+2. Khởi chạy ứng dụng (script sẽ tự động nạp các biến môi trường từ `infrastructure/.env`):
+   - Trên **Windows (PowerShell)**:
+     ```powershell
+     .\run-api.ps1
      ```
-   - Trên **macOS/Linux**:
+     *(Hoặc nếu chạy trực tiếp qua Maven Wrapper: nạp biến môi trường rồi chạy `.\mvnw.cmd spring-boot:run`)*
+   - Trên **macOS / Linux**:
      ```bash
-     ./mvnw spring-boot:run
+     export $(cat ../infrastructure/.env | xargs) && ./mvnw spring-boot:run
      ```
-   *(API sẽ chạy mặc định tại http://localhost:8080)*
+   *(Backend API sẽ tự động xác thực Flyway migrations V1 $\rightarrow$ V13 và phục vụ tại `http://localhost:18080`)*
 
 ---
 
-## 3. Khởi động Frontend Web (`homestore-web`)
-
-Frontend được xây dựng bằng Next.js.
-
-1. Mở một terminal **mới** và di chuyển vào thư mục `homestore-web`:
+### Bước 3: Khởi động Frontend Web (`homestore-web`)
+1. Mở một terminal mới và di chuyển vào thư mục `homestore-web`:
    ```bash
    cd homestore-web
    ```
-2. Copy file cấu hình môi trường `.env.example` thành `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-3. Cài đặt các thư viện phụ thuộc:
+2. Cài đặt các gói thư viện phụ thuộc (nếu chưa cài):
    ```bash
    npm install
    ```
-4. Khởi chạy ứng dụng môi trường dev:
+3. Khởi chạy máy chủ phát triển (Development Server):
    ```bash
    npm run dev
    ```
-   *(Giao diện web sẽ chạy tại http://localhost:3000)*
+   *(Website Storefront và Admin Dashboard sẽ sẵn sàng tại `http://localhost:3000`)*
 
 ---
 
-## Tóm tắt luồng hoạt động
-- **Database** chạy ngầm qua Docker (`localhost:1433`).
-- **Backend API** cung cấp dữ liệu qua cổng `8080`.
-- **Frontend** kết nối tới API và phục vụ giao diện người dùng qua cổng `3000`. 
+## 4. Bản Đồ Tính Năng & Đường Dẫn Truy Cập (Feature Map & Routes)
 
-Bạn có thể truy cập **http://localhost:3000** trên trình duyệt để sử dụng trang web.
+### A. Dành Cho Khách Hàng (Storefront)
+| Đường dẫn | Chức năng |
+|---|---|
+| `http://localhost:3000/` | Trang chủ: Hero banner, Danh mục nổi bật, Bestsellers, Khối cam kết dịch vụ. |
+| `http://localhost:3000/products` | Danh mục sản phẩm: Bộ lọc đa năng (Danh mục, Thương hiệu, Khoảng giá, Sắp xếp). |
+| `http://localhost:3000/products/[slug]` | Chi tiết sản phẩm: Bộ sưu tập ảnh media, Chọn biến thể thuộc tính, Giá theo biến thể, Thả tim, Thêm giỏ hàng. |
+| `http://localhost:3000/cart` | Giỏ hàng: Xem sản phẩm đã chọn, Tăng/giảm số lượng, Kiểm tra tồn kho, Xóa mục. |
+| `http://localhost:3000/checkout` | Thanh toán: Nhập địa chỉ giao hàng, Chọn hình thức (COD / Chuyển khoản), Đặt hàng và trừ tồn kho tự động. |
+| `http://localhost:3000/orders/[orderNumber]` | Xác nhận đơn hàng: Chi tiết đơn hàng, Thông tin chuyển khoản ngân hàng, Trạng thái đơn. |
+| `http://localhost:3000/account/orders` | Lịch sử mua hàng: Danh sách các đơn hàng đã đặt của tài khoản. |
+| `http://localhost:3000/account/wishlist` | Sản phẩm yêu thích: Quản lý danh sách sản phẩm đã thả tim (lưu trữ localStorage). |
+| `http://localhost:3000/account/addresses` | Sổ địa chỉ nhận hàng: Thêm, Sửa, Xóa và Đặt địa chỉ mặc định (Nhà riêng / Văn phòng). |
+| `http://localhost:3000/account/profile` | Thông tin tài khoản: Cập nhật Họ tên và Đổi mật khẩu bảo mật (tối thiểu 8 ký tự). |
+| `http://localhost:3000/login` & `/register` | Đăng nhập & Đăng ký tài khoản an toàn với CSRF & Cookie-based Session. |
+
+---
+
+### B. Dành Cho Quản Trị Viên (Admin Dashboard)
+| Đường dẫn | Chức năng |
+|---|---|
+| `http://localhost:3000/admin` | Bảng điều khiển tổng quan quản trị HomeStore. |
+| `http://localhost:3000/admin/products` | Quản lý sản phẩm: Danh sách sản phẩm, Tìm kiếm, Thêm mới. |
+| `http://localhost:3000/admin/products/[id]` | Trình chỉnh sửa sản phẩm: Sửa thông tin, Quản lý biến thể, Thiết lập giá bán, Điều chỉnh tồn kho, Thêm ảnh media. |
+| `http://localhost:3000/admin/orders` | Quản lý đơn hàng: Xem danh sách theo trạng thái (PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED). |
+| `http://localhost:3000/admin/orders/[id]` | Xử lý đơn hàng: Quy trình Xác nhận $\rightarrow$ Đóng gói $\rightarrow$ Giao hàng $\rightarrow$ Hoàn thành $\rightarrow$ Hủy đơn & Hoàn lại tồn kho. |
+| `http://localhost:3000/admin/categories` | Quản lý danh mục: Phân cấp danh mục cha - con, Trạng thái hiển thị, Thêm/Sửa/Xóa. |
+| `http://localhost:3000/admin/brands` | Quản lý thương hiệu: Tên, Slug, Logo, Website phân phối, Thêm/Sửa/Xóa. |
+| `http://localhost:3000/admin/attributes` | Quản lý thuộc tính: Màu sắc, Dung tích, Công suất, Kích thước và các giá trị con (Values). |
+| `http://localhost:3000/admin/inventory` | Quản lý tồn kho: Thống kê KPI (Khả dụng, Đã giữ, Cảnh báo tồn thấp), Nhập/Xuất kho nhanh ($\pm$). |
+| `http://localhost:3000/admin/banners` | Quản lý banner: Thêm/Sửa banner quảng cáo, Chọn vị trí Hero Slider, Top Promo, Sidebar, Footer. |
+| `http://localhost:3000/admin/homepage` | Cấu hình trang chủ: Bật/Tắt (Toggle) hiển thị các khối giao diện trên storefront. |
+| `http://localhost:3000/admin/customers` | Quản lý khách hàng: Thống kê số đơn đã đặt, Tổng tiền chi tiêu, Khóa/Mở khóa tài khoản thành viên. |
+| `http://localhost:3000/admin/payments` | Cấu hình thanh toán: Cài đặt hạn mức COD, Tài khoản ngân hàng nhận tiền, Đối soát thanh toán đơn hàng. |
+| `http://localhost:3000/admin/settings` | Cài đặt cửa hàng: Tên thương hiệu, Slogan, MST, Hotline, Showroom, Phí vận chuyển và chính sách đổi trả. |
+
+---
+
+## 5. Lệnh Kiểm Thử & Đảm Bảo Chất Lượng (Verification Commands)
+
+- **Biên dịch & Kiểm thử Backend**:
+  ```bash
+  cd homestore-api
+  .\mvnw.cmd test-compile
+  ```
+- **Kiểm tra Kiểu dữ liệu Frontend (Typecheck)**:
+  ```bash
+  cd homestore-web
+  npx tsc --noEmit
+  ```
+- **Kiểm tra Build Production Frontend**:
+  ```bash
+  cd homestore-web
+  npm run build
+  ```
