@@ -106,6 +106,10 @@ public class UserAccount {
         this.passwordHash = passwordHash;
     }
 
+    public void setRole(UserRole role) {
+        this.role = role;
+    }
+
     public void setActive(boolean active) {
         this.active = active;
     }

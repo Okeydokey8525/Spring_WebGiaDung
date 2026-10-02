@@ -20,6 +20,8 @@ function getFieldError(
 
 export function LoginForm({ nextPath, registered }: LoginFormProps) {
   const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [apiError, setApiError] = useState<AuthApiError | null>(null);
 
@@ -28,13 +30,13 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
     setApiError(null);
     setPending(true);
 
-    const formData = new FormData(event.currentTarget);
-    const email = String(formData.get('email') ?? '').trim();
-    const password = String(formData.get('password') ?? '');
-
     try {
-      await loginUser({ email, password });
-      router.replace(nextPath);
+      const loggedInUser = await loginUser({ email: email.trim(), password });
+      if (loggedInUser.role === 'ADMIN' && (!nextPath || nextPath === '/account')) {
+        router.replace('/admin');
+      } else {
+        router.replace(nextPath);
+      }
       router.refresh();
     } catch (error) {
       if (error instanceof AuthApiError) {
@@ -69,6 +71,8 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
         name="email"
         type="email"
         label="Email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
         placeholder="ban@example.com"
         autoComplete="email"
         required
@@ -81,6 +85,8 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
         name="password"
         type="password"
         label="Mật khẩu"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
         placeholder="Nhập mật khẩu"
         autoComplete="current-password"
         required

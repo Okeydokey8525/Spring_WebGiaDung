@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { adminNavigation } from '@/lib/config/admin-navigation';
+import { fetchCurrentUser } from '@/lib/auth/client';
+import type { AuthUser } from '@/lib/auth/types';
 import { cn } from '@/lib/utils/cn';
 
 interface AdminShellProps {
@@ -20,6 +22,15 @@ export function AdminShell({ children }: AdminShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    fetchCurrentUser()
+      .then((user) => setCurrentUser(user))
+      .catch(() => setCurrentUser(null))
+      .finally(() => setAuthChecked(true));
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -86,7 +97,16 @@ export function AdminShell({ children }: AdminShellProps) {
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-4">
+      <div className="border-t border-white/10 p-4 space-y-2">
+        {currentUser ? (
+          <div className="rounded-lg bg-white/10 p-3 text-xs text-white">
+            <p className="font-semibold truncate">{currentUser.fullName}</p>
+            <p className="text-white/70 text-[11px] truncate">{currentUser.email}</p>
+            <span className="mt-1 inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              {currentUser.role}
+            </span>
+          </div>
+        ) : null}
         <Link
           href="/"
           className="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/15 px-4 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -145,19 +165,46 @@ export function AdminShell({ children }: AdminShellProps) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="hidden rounded-[var(--radius-pill)] bg-[var(--color-accent-warm)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] sm:inline-flex">
-                UI Preview
-              </span>
+            <div className="flex items-center gap-3">
+              {currentUser?.role === 'ADMIN' ? (
+                <span className="rounded-[var(--radius-pill)] bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Admin: {currentUser.fullName}
+                </span>
+              ) : (
+                <Link
+                  href={`/login?next=${pathname}`}
+                  className="rounded-[var(--radius-control)] bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
+                >
+                  🔑 Đăng nhập Admin
+                </Link>
+              )}
+
               <Link
                 href="/"
-                className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-[var(--color-border)] px-4 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                className="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border border-[var(--color-border)] px-3 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-brand-soft)]"
               >
                 Storefront
               </Link>
             </div>
           </div>
         </header>
+
+        {/* Warning banner when not logged in as ADMIN */}
+        {authChecked && (!currentUser || currentUser.role !== 'ADMIN') && (
+          <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span className="font-bold">⚠️ Chưa xác thực quyền Quản trị (Admin):</span>{' '}
+              Các thao tác tạo, sửa, xóa dữ liệu trên hệ thống yêu cầu đăng nhập bằng tài khoản Admin.
+            </div>
+            <Link
+              href={`/login?next=${pathname}`}
+              className="inline-flex w-fit items-center rounded bg-amber-800 px-3 py-1 font-semibold text-white hover:bg-amber-900 transition-colors whitespace-nowrap"
+            >
+              Đăng nhập Admin ngay
+            </Link>
+          </div>
+        )}
 
         <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>

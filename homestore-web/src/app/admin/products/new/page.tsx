@@ -1,20 +1,11 @@
 import type { Metadata } from 'next';
-import { ProductEditor } from '@/components/admin/products/product-editor';
-import { parseProductEditorTab } from '@/features/admin/products/product-editor-tabs';
+import { AdminCreateProductForm } from '@/features/admin/products/components/admin-create-product-form';
 
 export const metadata: Metadata = {
-  title: 'Tạo sản phẩm',
+  title: 'Thêm sản phẩm mới | Quản trị HomeStore',
 };
 
-interface NewProductPageProps {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+export default function NewProductPage() {
+  return <AdminCreateProductForm />;
 }
 
-export default async function NewProductPage({
-  searchParams,
-}: NewProductPageProps) {
-  const params = await searchParams;
-  const activeTab = parseProductEditorTab(params.tab);
-
-  return <ProductEditor mode="create" activeTab={activeTab} />;
-}

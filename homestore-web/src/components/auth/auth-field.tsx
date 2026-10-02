@@ -5,6 +5,9 @@ interface AuthFieldProps {
   label: string;
   type?: 'text' | 'email' | 'password';
   name: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
   autoComplete?: string;
   hint?: string;
@@ -20,6 +23,9 @@ export function AuthField({
   label,
   type = 'text',
   name,
+  value,
+  defaultValue,
+  onChange,
   placeholder,
   autoComplete,
   hint,
@@ -45,6 +51,9 @@ export function AuthField({
         id={id}
         name={name}
         type={type}
+        value={value}
+        defaultValue={defaultValue}
+        onChange={onChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
         aria-describedby={describedBy}

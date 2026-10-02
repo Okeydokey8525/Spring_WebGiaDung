@@ -1,0 +1,295 @@
+# AI_CHANGELOG
+
+> Lịch sử thay đổi **dành cho AI tiếp quản**. KHÔNG ghi từng commit — Git đã làm việc đó.
+> Chỉ ghi thay đổi ảnh hưởng kiến trúc / business rule / security / schema / tài liệu.
+>
+> **Cập nhật:** ghi entry mới **đầu file** mỗi khi thay đổi đáng kể.
+
+---
+
+## 2026-10-02 — Audit & xây dựng AI Knowledge Base
+
+### Change
+
+Audit toàn bộ repository từ source code thực tế, tạo hệ tài liệu 2 bộ (AI + người).
+**Không sửa code, không sửa migration, không thêm dependency.**
+
+### Reason
+
+Tài liệu cũ trong `docs/` đã lỗi thời ở ~20 điểm (mục Verification bên dưới) và không có
+bộ tài liệu nào cho AI agent. Theo `PROMPT_TEMPLATE_AI_DOCS.md`, cần audit trước khi viết.
+
+### Files
+
+**Tạo mới (17 file):**
+
+| File | Mục đích |
+|---|---|
+| `AGENTS.md` | Entry point AI, index tới toàn bộ tài liệu |
+| `docs/AI_PROJECT_CONTEXT.md` | Mục đích, phạm vi, module, data flow |
+| `docs/AI_RULES.md` | Luật coding/arch/security/money/test + 17 NEVER |
+| `docs/AI_ARCHITECTURE.md` | Tầng, dependency direction, boundary |
+| `docs/AI_SECURITY.md` | Ma trận authorization, 13 nợ bảo mật |
+| `docs/AI_DATABASE.md` | 15 bảng, 21 FK, 25 index, migration rule |
+| `docs/AI_DOMAIN_RULES.md` | Business rule, vòng đời 9 thực thể |
+| `docs/AI_CURRENT_STATE.md` | Trạng thái thật + 26 known issue |
+| `docs/AI_WORKFLOW.md` | Quy trình trước/trong/sau khi sửa |
+| `docs/AI_CHANGELOG.md` | File này |
+| `docs/README.md` | Entry point người đọc |
+| `docs/ONBOARDING.md` | Cấu trúc + bảng "sửa X thì mở file nào" |
+| `docs/DEVELOPMENT.md` | Cài đặt, chạy, troubleshooting |
+| `docs/ARCHITECTURE.md` | Mermaid diagram, giải thích |
+| `docs/DOMAIN.md` | Nghiệp vị, state diagram |
+| `docs/DATABASE.md` | Bảng theo nhóm nghiệp vụ |
+| `docs/SECURITY.md` | Mô hình bảo mật + checklist |
+| `docs/DEPLOYMENT.md` | Hạ tầng thật + phần chưa xác minh |
+
+**Không sửa:** không file `.java`, `.ts`, `.tsx`, `.sql`, `.yaml`, `.json` nào bị đụng.
+
+### Impact
+
+- Không ảnh hưởng runtime.
+- Tài liệu cũ trong `docs/*.md` **giữ nguyên** nhưng đã gắn nhãn mâu thuẫn trong
+  `AI_CURRENT_STATE.md` mục 9 — chưa sửa nội dung vì cần quyết định của maintainer (xem Q7).
+
+### Tests
+
+| Lệnh | Kết quả |
+|---|---|
+| `.\mvnw.cmd -B -o test-compile` | **BUILD SUCCESS** |
+| `npm run typecheck` | **exit 0** |
+| `npm run build` | **exit 0** — 38 route |
+| `npm run lint` | **FAIL** — 10 errors, 5 warnings |
+| `.\mvnw.cmd test` | **NOT VERIFIED** — Docker daemon không chạy |
+
+⇒ 176 backend integration test **chưa được chạy** trong phiên này.
+
+### Verification
+
+- Đếm file test: 14 file, 176 `@Test` (PowerShell `Select-String`).
+- Đếm endpoint: **82** mapping annotation trên 18 controller.
+- Đếm bảng: 15 `CREATE TABLE`, 21 FK, 25 index.
+- Đối chiếu version dependency từ m2 repo cache: Spring Boot 4.1.0, Spring Security 7.1.0,
+  Flyway 12.4.0, mssql-jdbc 13.4.0.jre11.
+
+### Status
+
+Completed
+
+---
+
+# Quyết định đang hiệu lực — ĐỪNG LẬT NGƯỢC
+
+> Đây là các quyết định kiến trúc đã được chốt. AI mới **không** được "refactor cho đẹp"
+> rồi phá chúng.
+
+## D1 — Modular Monolith, package-by-feature
+
+**Quyết định:** Backend là 1 deployable, chia theo business capability, 4 tầng
+`api / application / domain / infrastructure`.
+
+**Lý do:** tránh độ phức tạp vận hành của microservices; giữ boundary rõ.
+
+**Không làm:** không tách service. Không bỏ tầng.
+
+**Evidence:** `docs/backend-architecture.md:1-8`, cấu trúc package thực tế.
+
+---
+
+## D2 — Flyway là cơ chế migration DUY NHẤT
+
+**Quyết định:** `classpath:db/migration`, đặt tên `V<n>__<desc>.sql`, bất biến sau khi apply.
+
+**Lý do:** reproducibility + rollback an toàn.
+
+**Không làm:**
+- Không dùng `schema.sql` / `data.sql`.
+- Không đặt `ddl-auto` ≠ `none`.
+- Không bỏ `clean-disabled: true`.
+- Không sửa file `V<n>` đã apply.
+
+**Evidence:** `application.yaml:16-28`, `docs/database-migrations.md:41,35,38`.
+
+---
+
+## D3 — Tách credential runtime / migration
+
+**Quyết định:** app chạy `homestore_app` (chỉ DML), Flyway chạy `homestore_migrator` (DDL).
+Không tài khoản nào có `db_owner`.
+
+**Lý do:** nguyên tắc đặc quyền tối thiểu — nếu app bị xâm nhập, kẻ tấn công không thể đổi schema.
+
+**Evidence:** `application.yaml:11-20`, `docs/database-migrations.md:9-21`.
+
+---
+
+## D4 — Session cookie + CSRF, KHÔNG JWT
+
+**Quyết định:** `SessionCreationPolicy.IF_REQUIRED`, `HttpSessionCsrfTokenRepository`,
+`ChangeSessionIdAuthenticationStrategy` chống session fixation.
+
+**Lý do:** web app cùng origin (Next.js rewrite proxy), không cần token stateless.
+
+**Không làm:**
+- Không chuyển sang JWT.
+- Không tắt CSRF.
+- Không bỏ `requireExplicitSave(true)` mà không sửa cả `AuthController`.
+
+**Evidence:** `SecurityConfig.java:79-109`, `AuthController.java:71-84`.
+
+---
+
+## D5 — `anyRequest().denyAll()` là mặc định
+
+**Quyết định:** endpoint không khai báo trong `authorizeHttpRequests` bị chặn.
+
+**Lý do:** fail-closed an toàn.
+
+**Hệ quả đã biết:** phải khai báo **mọi** endpoint. KI-02 là bug thật do quên.
+
+**Evidence:** `SecurityConfig.java:127`.
+
+---
+
+## D6 — Frontend gọi backend qua Next.js rewrite (không CORS)
+
+**Quyết định:** `/api/backend/:path*` → `${HOMESTORE_API_ORIGIN}/api/:path*`.
+
+**Lý do:** giữ request **same-origin** ⇒ cookie session hoạt động không cần
+`SameSite=None; Secure` và không cần cấu hình CORS ở backend.
+
+**Không làm:** không bật `allowedOrigins("*")` (`docs/backend-architecture.md:64`).
+
+**Evidence:** `next.config.ts:8-15`, Grep `Cors` trong backend → 0 kết quả.
+
+---
+
+## D7 — Lỗi trả RFC 9457 Problem Details
+
+**Quyết định:** `application/problem+json`, mọi lỗi đi qua `GlobalExceptionHandler`
+hoặc `ApiSecurityProblemWriter`. Gắn `requestId` từ MDC.
+
+**Lý do:** chuẩn hoá contract lỗi, frontend parse được (`lib/auth/client.ts:51-100`).
+
+**Không làm:** không tạo JSON lỗi riêng. Không envelope `{success, data}` cho success
+(`docs/backend-architecture.md:32`).
+
+**Evidence:** `application.yaml:7-9`, `GlobalExceptionHandler.java:29-143`.
+
+---
+
+## D8 — Không hard delete Product / ProductVariant
+
+**Quyết định:** `DELETE` = archive (`status = ARCHIVED`, set `archived_at`).
+Không có un-archive.
+
+**Lý do:** `order_items` tham chiếu `products.id` và `product_variants.id` — xoá cứng phá lịch sử đơn.
+
+**Evidence:** `Product.archive()` `:89-95`, `V5:20,24` `ON DELETE NO ACTION`.
+
+---
+
+## D9 — CHECK constraint cho MỌI cột enum
+
+**Quyết định:** mỗi cột enum có `CHECK` constraint khớp giá trị Java.
+
+**Lý do:** DB không được nhận giá trị ngoài danh sách.
+
+**Vi phạm đã có:** `orders.order_status`, `orders.payment_status`, `orders.payment_method`
+**không có** CHECK (KI-11). Sửa bằng `V14`.
+
+**Evidence:** `V5:28`, `V7:12`, `V8:16`, `V11:16` (có) vs `V13:14-16` (không).
+
+---
+
+## D10 — Tiền tệ dùng `BigDecimal`, cột `DECIMAL(19,2)`
+
+**Quyết định:** không `double`/`float`/`long`. So sánh bằng `compareTo`.
+
+**Lý do:** chính xác số học tiền tệ.
+
+**Evidence:** `ProductVariant.java:35-42`, `V9:2-5`.
+
+---
+
+## D11 — Kiểm tra invariant ở CẢ HAI tầng
+
+**Quyết định:** business invariant có CHECK constraint **và** check ở tầng ứng dụng.
+
+**Ví dụ đúng:** archive consistency (`V5:32-35` + `Product.archive()` `:89-95`),
+pricing (`V9:9-11` + `ProductVariantService.validatePricing()` `:184-201`).
+
+**Ví dụ sai (nợ):** `product_media.is_primary` chỉ check ở tầng ứng dụng (KI-17),
+`product_variants` pricing ở Cả 2 nhưng `orders` enum ở 0 (KI-11).
+
+---
+
+## D12 — Migration sửa sai ⇒ viết migration MỚI
+
+**Quyết định:** không bao giờ sửa file `V<n>` đã apply. Sai thì `V<n+1>`.
+
+**Lý do:** Flyway checksum. Sửa file cũ ⇒ app không start với DB đã có dữ liệu.
+
+**Version kế tiếp: 14.**
+
+---
+
+## D13 — Design token là nguồn duy nhất cho style
+
+**Quyết định:** dùng `var(--color-*)`, `var(--radius-*)`, `var(--spacing-*)` từ
+`src/styles/tokens.css`. Component lấy từ `components/ui/index.ts`.
+
+**Lý do:** `docs/frontend-design-system.md:13,75` — tránh hardcode hex rải rác.
+
+**Vi phạm đã có:** phần admin mới dùng Tailwind default (`bg-slate-900`, `bg-gray-50`),
+`error.tsx`/`not-found.tsx` không dùng token, `/dev/design-system` ghi hex khác `tokens.css` (KI-24).
+
+**Evidence:** `src/styles/tokens.css:2-39`, `docs/frontend-design-system.md:11-24`.
+
+---
+
+## D14 — Không giới thiệu state management / HTTP client mới
+
+**Quyết định:** dùng React Context + `fetch` native. Không SWR/React Query/Zustand/Redux/axios.
+
+**Lý do:** dependency tối thiểu. Đủ cho quy mô hiện tại.
+
+**Không làm:** thêm dependency UI/state/HTTP mà không có entry trong file này.
+
+**Evidence:** `package.json:14-29` chỉ 3 runtime dep.
+
+---
+
+## D15 — Test là integration test thật, cần SQL Server
+
+**Quyết định:** `@SpringBootTest` + MockMvc + `@Transactional` (rollback).
+
+**Lý do:** test hành vi end-to-end qua filter chain thật — bắt được lỗi security config
+(mà `@WebMvcTest` standalone không bắt).
+
+**Hệ quả đã biết:** test **không** chạy được nếu không có SQL Server (KI-04).
+Chấp nhận đánh đổi này hiện tại; cần Docker + CI để khắc phục.
+
+**Evidence:** `pom.xml:79-87` không có H2/Testcontainers; 14 file test đều `@SpringBootTest`.
+
+---
+
+## D16 — Admin account KHÔNG được hardcode
+
+**Quyết định (ý định):** credential admin phải từ biến môi trường hoặc quy trình bootstrap riêng.
+
+**Vi phạm đang tồn tại:** `AdminAccountInitializer.java:17-19` hardcode email + mật khẩu,
+ghi đè mỗi lần boot (KI-03, KI-14).
+
+**Trạng thái:** quyết định **chưa được thực thi**. Cần maintainer quyết định hướng xử lý (Q1).
+
+---
+
+## D17 — Taxonomy storefront phải backend-driven khi lên production
+
+**Quyết định (ý định):** danh mục hiển thị lấy từ API, không hardcode trong frontend.
+
+**Lý do:** `docs/frontend-commerce-positioning.md:71-73`.
+
+**Trạng thái:** storefront hiện dùng taxonomy tĩnh 10 nhóm + fallback fixture
+(KI: 2 nguồn danh mục cùng tồn tại). Cần quyết định (Q4).

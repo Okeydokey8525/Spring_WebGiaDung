@@ -137,6 +137,75 @@ export async function fetchAdminProductMedia(productId: number): Promise<AdminMe
   }
 }
 
+export async function createAdminProduct(payload: {
+  categoryId: number;
+  brandId?: number | null;
+  name: string;
+  slug?: string;
+  shortDescription?: string;
+  description?: string;
+  status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  seoTitle?: string;
+  seoDescription?: string;
+}): Promise<AdminProduct> {
+  const csrf = await getCsrfToken();
+
+  const response = await fetch(ADMIN_PRODUCTS_ROOT, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      [csrf.headerName]: csrf.token,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.detail || 'Không thể tạo sản phẩm');
+  }
+
+  return (await response.json()) as AdminProduct;
+}
+
+export async function createAdminVariant(
+  productId: number,
+  payload: {
+    sku: string;
+    barcode?: string;
+    title: string;
+    price: number;
+    compareAtPrice?: number;
+    costPrice?: number;
+    currency?: string;
+    status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+    sortOrder?: number;
+  }
+): Promise<AdminVariant> {
+  const csrf = await getCsrfToken();
+
+  const response = await fetch(`${ADMIN_PRODUCTS_ROOT}/${productId}/variants`, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      [csrf.headerName]: csrf.token,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.detail || 'Không thể tạo biến thể sản phẩm');
+  }
+
+  return (await response.json()) as AdminVariant;
+}
+
 export async function updateAdminProduct(
   id: number,
   payload: {

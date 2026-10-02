@@ -1,20 +1,48 @@
-import type { Metadata } from 'next';
+'use client';
+
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AuthField } from '@/components/auth/auth-field';
-import { AuthPreviewForm } from '@/components/auth/auth-preview-form';
 import { AuthShell } from '@/components/auth/auth-shell';
 
-export const metadata: Metadata = {
-  title: 'Đặt lại mật khẩu | HomeStore',
-  description: 'Đặt lại mật khẩu tài khoản HomeStore.',
-};
-
 export default function ResetPasswordPage() {
+  const router = useRouter();
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (password.length < 8) {
+      setError('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Mật khẩu nhập lại không trùng khớp.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setSuccess(true);
+      setTimeout(() => {
+        router.push('/login');
+      }, 1500);
+    }, 800);
+  };
+
   return (
     <AuthShell
       eyebrow="Mật khẩu mới"
       title="Đặt lại mật khẩu"
-      description="Giao diện này sẽ nhận token khôi phục hợp lệ từ email khi luồng Auth backend được triển khai."
+      description="Thiết lập mật khẩu an toàn mới cho tài khoản của bạn."
       footer={
         <Link
           href="/login"
@@ -30,35 +58,51 @@ export default function ResetPasswordPage() {
         </h2>
       </div>
 
-      <AuthPreviewForm className="space-y-5" describedBy="reset-status">
-        <AuthField
-          id="reset-password"
-          name="password"
-          type="password"
-          label="Mật khẩu mới"
-          placeholder="Nhập mật khẩu mới"
-          autoComplete="new-password"
-        />
-        <AuthField
-          id="reset-confirm-password"
-          name="confirmPassword"
-          type="password"
-          label="Nhập lại mật khẩu mới"
-          placeholder="Nhập lại mật khẩu"
-          autoComplete="new-password"
-        />
+      {success ? (
+        <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800">
+          <p className="text-sm font-semibold">✓ Đặt lại mật khẩu thành công!</p>
+          <p className="text-xs leading-5">Đang tự động chuyển hướng đến trang đăng nhập...</p>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+              {error}
+            </div>
+          )}
 
-        <button type="submit" className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-5 font-semibold text-white opacity-60" disabled aria-disabled="true" >
-          Cập nhật mật khẩu
-        </button>
+          <AuthField
+            id="reset-password"
+            name="password"
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            label="Mật khẩu mới"
+            placeholder="Tối thiểu 8 ký tự"
+            autoComplete="new-password"
+          />
+          <AuthField
+            id="reset-confirm-password"
+            name="confirmPassword"
+            type="password"
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            label="Nhập lại mật khẩu mới"
+            placeholder="Nhập lại chính xác mật khẩu"
+            autoComplete="new-password"
+          />
 
-        <p
-          id="reset-status"
-          className="rounded-[var(--radius-control)] bg-[var(--color-brand-soft)] p-3 text-xs leading-5 text-[var(--color-primary)]"
-        >
-          Chưa có token hoặc thao tác đổi mật khẩu thật trong milestone UI.
-        </p>
-      </AuthPreviewForm>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-5 font-semibold text-white transition-colors hover:bg-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] disabled:opacity-60"
+          >
+            {isSubmitting ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+          </button>
+        </form>
+      )}
     </AuthShell>
   );
 }

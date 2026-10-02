@@ -6,6 +6,7 @@ import { primaryNavigation } from '@/lib/config/site-navigation';
 import { SearchIcon, ShoppingBagIcon, UserIcon } from './site-icons';
 import { CartBadge } from '@/features/cart/components/cart-badge';
 import { SearchAutocomplete } from './search-autocomplete';
+import { getServerAuthUser } from '@/lib/auth/server';
 
 const navigationLinkClass =
   'inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-2.5 text-sm font-medium text-[var(--color-primary)] transition-colors hover:bg-[var(--color-brand-soft)] hover:text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]';
@@ -13,7 +14,10 @@ const navigationLinkClass =
 const utilityIconClass =
   'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-primary)] transition-colors hover:bg-[var(--color-brand-soft)] hover:text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]';
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const user = await getServerAuthUser();
+  const isAdmin = user?.role === 'ADMIN';
+
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[var(--color-border)] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
       <Container>
@@ -43,15 +47,26 @@ export function SiteHeader() {
             ))}
           </nav>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-1 lg:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
             <div className="w-[clamp(12rem,22vw,20rem)]">
               <SearchAutocomplete />
             </div>
 
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-brand-hover)] px-3 text-xs font-bold text-white shadow-sm hover:bg-[var(--color-brand)] transition-colors"
+                title="Bảng điều khiển Quản trị"
+              >
+                <span>🛠️</span>
+                <span>Quản trị</span>
+              </Link>
+            )}
+
             <Link
               href="/account"
               aria-label="Tài khoản"
-              title="Tài khoản"
+              title={user ? `Tài khoản: ${user.fullName}` : 'Tài khoản'}
               className={utilityIconClass}
             >
               <UserIcon aria-hidden="true" width={20} height={20} />
@@ -69,6 +84,15 @@ export function SiteHeader() {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 lg:hidden">
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="inline-flex min-h-8 items-center rounded-md bg-[var(--color-brand-hover)] px-2 text-[11px] font-bold text-white mr-1"
+              >
+                🛠️ Admin
+              </Link>
+            )}
+
             <Link
               href="/products#catalog-search"
               aria-label="Tìm kiếm sản phẩm"
