@@ -7,6 +7,7 @@ import { useCart } from '@/features/cart/context/cart-context';
 import { rememberRecentOrder, submitCheckout } from '@/features/order/data/order-api';
 import type { PaymentMethod } from '@/features/order/model/order';
 import { formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 import { ShoppingBagIcon } from '@/components/layout/site-icons';
 
 /** crypto.randomUUID() is missing on plain http, e.g. when a phone opens the dev server over Wi-Fi. */
@@ -308,7 +309,7 @@ export function CheckoutForm() {
                 <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
                   {item.thumbnailUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.thumbnailUrl} alt={item.productName} className="h-full w-full object-cover" />
+                    <img src={pictureAt(item.thumbnailUrl, 200)} alt={item.productName} className="h-full w-full object-cover" />
                   ) : null}
                   <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-xs font-bold text-white">
                     x{item.quantity}

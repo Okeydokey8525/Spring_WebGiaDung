@@ -1,30 +1,35 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AdminProductsTable } from '@/features/admin/products/components/admin-products-table';
+import { GoodsList } from '@/features/admin/goods/components/goods-list';
+import {
+  mainButton,
+  pageTitle,
+} from '@/features/admin/goods/components/styles';
+import type { GoodsTab } from '@/features/admin/goods/data/goods-api';
 
-export const metadata: Metadata = {
-  title: 'Quản lý Sản phẩm',
-};
+export const metadata: Metadata = { title: 'Hàng hóa' };
 
-export default function AdminProductsPage() {
+const TABS: readonly GoodsTab[] = ['all', 'selling', 'low', 'out', 'hidden'];
+
+export default async function AdminProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { tab, q } = await searchParams;
+
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Sản phẩm"
-        title="Quản lý Sản phẩm"
-        description="Quản lý danh mục sản phẩm, biến thể, bảng giá, tồn kho và hình ảnh."
-        action={
-          <Link
-            href="/admin/products/new"
-            className="inline-flex min-h-10 items-center rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
-          >
-            + Tạo sản phẩm mới
-          </Link>
-        }
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className={pageTitle}>Hàng hóa</h1>
+        <Link href="/admin/products/new" className={mainButton}>
+          Đăng món mới
+        </Link>
+      </div>
+      <GoodsList
+        tab={TABS.find((name) => name === tab) ?? 'all'}
+        query={typeof q === 'string' ? q : ''}
       />
-
-      <AdminProductsTable />
-    </div>
+    </>
   );
 }

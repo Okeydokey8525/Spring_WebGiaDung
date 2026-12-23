@@ -1,108 +1,30 @@
-export type AdminNavItem = {
+export interface AdminNavItem {
   href: string;
   label: string;
-  description: string;
-};
+}
 
-export type AdminNavSection = {
-  label: string;
-  items: readonly AdminNavItem[];
-};
+/** Việc làm hằng ngày: có mặt ở cột trái trên máy tính và thanh dưới trên điện thoại. */
+export const adminDailyNavigation = [
+  { href: '/admin', label: 'Hôm nay' },
+  { href: '/admin/orders', label: 'Đơn hàng' },
+  { href: '/admin/products/new', label: 'Đăng món' },
+  { href: '/admin/products', label: 'Hàng hóa' },
+] as const satisfies readonly AdminNavItem[];
 
-export const adminNavigation: readonly AdminNavSection[] = [
-  {
-    label: 'Tổng quan',
-    items: [
-      {
-        href: '/admin',
-        label: 'Dashboard',
-        description: 'Tổng quan vận hành cửa hàng',
-      },
-    ],
-  },
-  {
-    label: 'Sản phẩm',
-    items: [
-      {
-        href: '/admin/products',
-        label: 'Sản phẩm',
-        description: 'Quản lý danh sách sản phẩm',
-      },
-      {
-        href: '/admin/categories',
-        label: 'Danh mục',
-        description: 'Cấu trúc danh mục sản phẩm',
-      },
-      {
-        href: '/admin/brands',
-        label: 'Thương hiệu',
-        description: 'Quản lý thương hiệu',
-      },
-      {
-        href: '/admin/attributes',
-        label: 'Thuộc tính',
-        description: 'Thuộc tính và giá trị sản phẩm',
-      },
-      {
-        href: '/admin/media',
-        label: 'Hình ảnh',
-        description: 'Thư viện và hình ảnh sản phẩm',
-      },
-    ],
-  },
-  {
-    label: 'Thương mại',
-    items: [
-      {
-        href: '/admin/pricing',
-        label: 'Giá bán',
-        description: 'Quản lý giá sản phẩm',
-      },
-      {
-        href: '/admin/inventory',
-        label: 'Tồn kho',
-        description: 'Theo dõi tồn kho',
-      },
-      {
-        href: '/admin/orders',
-        label: 'Đơn hàng',
-        description: 'Quản lý đơn hàng',
-      },
-      {
-        href: '/admin/payments',
-        label: 'Thanh toán',
-        description: 'Theo dõi trạng thái thanh toán',
-      },
-      {
-        href: '/admin/customers',
-        label: 'Khách hàng',
-        description: 'Quản lý khách hàng',
-      },
-    ],
-  },
-  {
-    label: 'Nội dung',
-    items: [
-      {
-        href: '/admin/homepage',
-        label: 'Trang chủ',
-        description: 'Nội dung hiển thị tại storefront',
-      },
-      {
-        href: '/admin/banners',
-        label: 'Banner',
-        description: 'Quản lý banner và vị trí hiển thị',
-      },
-    ],
-  },
-  {
-    label: 'Hệ thống',
-    items: [
-      {
-        href: '/admin/settings',
-        label: 'Cài đặt',
-        description: 'Cấu hình cửa hàng và hệ thống',
-      },
-    ],
-  },
-] as const;
+/**
+ * Việc thỉnh thoảng mới làm. Trang chưa lưu được vào máy chủ (banner, trang chủ, cài đặt, thanh toán, hình ảnh, giá)
+ * không đưa vào đây, để chủ shop khỏi nhập rồi tưởng khách đã thấy.
+ */
+export const adminOtherNavigation: readonly AdminNavItem[] = [
+  { href: '/admin/categories', label: 'Danh mục' },
+  { href: '/admin/brands', label: 'Hãng' },
+  { href: '/admin/customers', label: 'Khách hàng' },
+];
+
+export function isCurrentAdminPath(pathname: string, href: string): boolean {
+  if (href === '/admin' || href === '/admin/products/new')
+    return pathname === href;
+  if (href === '/admin/products' && pathname === '/admin/products/new')
+    return false;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

@@ -1,13 +1,13 @@
 # AI_CURRENT_STATE
 
 > **File dynamic.** Cập nhật mỗi khi có thay đổi quan trọng.
-> Lần verify cuối: **2026-12-23**, trên working tree chưa commit (nền là `main` @ `f697770`).
+> Lần verify cuối: **2026-12-24**, trên working tree chưa commit (nền là `main` @ `a4818ca`).
 
 ## 1. Milestone hiện tại
 
 Dự án đang chuyển thành web bán hàng thật cho shop **Gia Dụng Trâm Anh**.
 Thứ tự việc nằm ở [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md). Giai đoạn 1 (sửa nền) đã xong;
-giai đoạn 2 đang làm: khung trang và trang chủ kiểu "Làn đi chợ" đã có, trang danh sách và trang chi tiết còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
+giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng; trang đơn hàng, danh mục, hãng, khách hàng trong quản trị còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
 
 ## 2. Kết quả validation — ĐO THẬT
 
@@ -17,19 +17,22 @@ giai đoạn 2 đang làm: khung trang và trang chủ kiểu "Làn đi chợ" �
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test` | **203/203 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `.\mvnw.cmd -B -o test` | **217/217 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
 | `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
 
 | Lệnh | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run typecheck` | **PASS** | 2026-12-23 |
-| `npm run build` | **PASS** | 2026-12-23 |
+| `npm run typecheck` | **PASS** | 2026-12-24 |
+| `npm run build` | **PASS** | 2026-12-24 |
 | `npm run lint` | **FAIL** | 9 errors, 3 warnings; đều có từ trước |
 | `npm run format:check` | **NOT VERIFIED** | Chưa chạy |
 
-Đã chạy thử bằng Edge thật ở 390×844 và 1440×900: giỏ hàng → đặt hàng → trang đơn → tra cứu bằng SĐT →
+Ngày 2026-12-24, thử bằng Edge thật ở 360, 390, 820 và 1440: đăng nhập, đăng món kèm 2 ảnh, tải lại trang giữa chừng, bấm Đăng ba lần, thêm loại,
+đổi ảnh bìa, ẩn rồi hoàn lại, đăng xuất. Chưa thử trên điện thoại thật.
+
+Trước đó, đã chạy thử bằng Edge thật ở 390×844 và 1440×900: giỏ hàng → đặt hàng → trang đơn → tra cứu bằng SĐT →
 admin xác nhận, nhập phí ship, sửa sản phẩm, đổi giá, đổi tồn kho. Trang chủ, bảng danh mục, ô tìm kiếm thử thêm ở
 360, 820 và 1100, trên cả bản dev và bản build: không tràn ngang, không chữ dưới 12px, không lỗi console.
 
@@ -56,7 +59,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 
 | # | Hạng mục | Bằng chứng | Test cover |
 |---|---|---|---|
-| 1 | Flyway foundation, 15 migration, tách credential | `db/migration/V1..V15`, `application.yaml:16-24` | — |
+| 1 | Flyway foundation, 16 migration, tách credential | `db/migration/V1..V16`, `application.yaml:16-24` | — |
 | 2 | Category phân cấp + chặn cycle | `CategoryService.validateNoCycle()` `:231-254` | `CategoryIntegrationTests` (16) |
 | 3 | Brand + validate website URL | `BrandService.validateWebsiteUrl()` `:170-191` | `BrandIntegrationTests` (20) |
 | 4 | Attribute + AttributeValue | `AttributeService` | `AttributeIntegrationTests` (24) |
@@ -73,21 +76,24 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 15 | Request correlation + problem+json | `RequestCorrelationFilter`, `GlobalExceptionHandler` | `FoundationTests` (6) |
 | 16 | Frontend: 38 route build thành công | output `npm run build` | 0 |
 | 17 | Frontend: typecheck sạch | `tsc --noEmit` exit 0 | 0 |
+| 18 | Đăng, sửa, ẩn món và danh sách hàng cho chủ shop; tải ảnh | `catalog/goods/`, `catalog/media/application/ImageStorage.java`, `features/admin/goods/` | `GoodsIntegrationTests` (14) |
 
 ## 4. Đang dở / chưa hoàn chỉnh
 
 | # | Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|---|
-| 1 | `/admin` auth guard | **Chỉ client-side** | `app/admin/layout.tsx:13-19` không có server check |
-| 2 | `/admin/media` upload | **UI tĩnh, input disabled** | `app/admin/media/page.tsx:46,154` |
-| 3 | `/admin/pricing` | **Bảng rỗng, nút disabled** | `app/admin/pricing/page.tsx:27,37` |
+| 1 | `/admin` auth guard | **Chỉ client-side** | `admin-shell.tsx` ẩn nội dung khi không phải ADMIN; dữ liệu do server chặn |
+| 2 | `/admin/media` | **UI tĩnh, đã bỏ khỏi menu**; ảnh tải ngay ở trang đăng món | `app/admin/media/page.tsx:46,154` |
+| 3 | `/admin/pricing` | **Bảng rỗng, đã bỏ khỏi menu** | `app/admin/pricing/page.tsx:27,37` |
 | 4 | Forgot/reset password | **`setTimeout` giả** | `forgot-password/page.tsx:18`, `reset-password/page.tsx:32` |
-| 5 | Admin banner/homepage/settings | **localStorage** | `admin-banners-table.tsx:80`, `admin-store-settings-form.tsx:44` |
+| 5 | Admin banner/homepage/settings/payments | **localStorage, đã bỏ khỏi menu** | `admin-banners-table.tsx:80`, `admin-store-settings-form.tsx:44` |
 | 6 | Wishlist/addresses | **localStorage** | `wishlist-context.tsx:26`, `customer-address-manager.tsx:38` |
 | 7 | ~~`PUT /auth/profile`, `/auth/password`~~ | Đã mở | KI-02 |
 | 8 | ~~Catalog fallback fixture~~ | **Đã bỏ**: API hỏng thì `/products` báo lỗi, rỗng thì báo chưa có món | `products/page.tsx` |
 | 9 | `NEXT_PUBLIC_API_BASE_URL` | **Dead config + sai port** | `lib/config/index.ts:2` default `8080` vs thật `18080` |
-| 11 | Component trang chủ, menu cũ | **Không còn ai dùng** | `components/home/{home-hero,category-discovery,featured-products,home-values,practical-product-discovery,editorial-feature,everyday-use-discovery}.tsx`, `layout/mobile-navigation.tsx`, `lib/config/{site-navigation,home-content}.ts`; từ 2026-12-24 thêm `features/catalog/components/{catalog-header,catalog-search,catalog-toolbar,product-card,product-media-placeholder}.tsx`, `features/catalog/{data/catalog-source,fixtures}`, `features/product-detail/components/{product-breadcrumb,product-detail-summary,related-products}.tsx` |
+| 11 | Component trang chủ, menu cũ | **Không còn ai dùng** | `components/home/{home-hero,category-discovery,featured-products,home-values,practical-product-discovery,editorial-feature,everyday-use-discovery}.tsx`, `layout/mobile-navigation.tsx`, `lib/config/{site-navigation,home-content}.ts`; từ 2026-12-24 thêm `features/catalog/components/{catalog-header,catalog-search,catalog-toolbar,product-card,product-media-placeholder}.tsx`, `features/catalog/{data/catalog-source,fixtures}`, `features/product-detail/components/{product-breadcrumb,product-detail-summary,related-products}.tsx`; phần quản trị cũ: `features/admin/products/`, `components/admin/products/` |
+| 13 | Ảnh thừa | Ảnh đã tải mà không đăng, hoặc đã bỏ khỏi món, **vẫn nằm trên đĩa** | `ImageStorage` chưa có việc dọn |
+| 14 | `/admin/inventory`, `/admin/attributes` | Còn chạy nhưng **không có trong menu**: số lượng sửa ở trang món, thuộc tính chưa có chỗ gắn vào món | `admin-navigation.ts` |
 | 12 | Nút Gọi shop, Nhắn Zalo | **Ẩn** tới khi có `HOMESTORE_SHOP_PHONE`, `HOMESTORE_SHOP_ZALO` | `lib/config/shop.ts` |
 | 10 | 5 lỗi lint `no-unused-vars` | **Chưa dọn** | Mục 2.3 |
 

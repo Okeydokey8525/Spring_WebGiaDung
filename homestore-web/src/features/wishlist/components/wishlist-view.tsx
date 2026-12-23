@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useWishlist } from '../context/wishlist-context';
 import { formatVND, formatVNDRange } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 
 export function WishlistView() {
   const { items, itemCount, removeFromWishlist, clearWishlist } = useWishlist();
@@ -73,7 +74,7 @@ export function WishlistView() {
                 {item.thumbnailUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.thumbnailUrl}
+                    src={pictureAt(item.thumbnailUrl, 600)}
                     alt={item.name}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />

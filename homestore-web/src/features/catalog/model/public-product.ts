@@ -100,6 +100,10 @@ export interface PublicProductDetail {
   variants?: PublicProductVariant[];
   priceRange?: PublicProductPriceRange | null;
   inStock?: boolean;
+  weightGrams?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
 }
 
 export interface PublicProductPage {

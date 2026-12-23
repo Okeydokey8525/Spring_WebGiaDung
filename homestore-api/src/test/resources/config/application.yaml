@@ -6,6 +6,8 @@ spring:
     url: ${TEST_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreTestDb;encrypt=true;trustServerCertificate=true}
 
 homestore:
+  media:
+    directory: target/test-uploads
   admin:
     email: ""
     password: ""

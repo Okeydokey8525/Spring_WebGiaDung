@@ -1,22 +1,16 @@
 import type { Metadata } from 'next';
-import { parseProductEditorTab } from '@/features/admin/products/product-editor-tabs';
-import { AdminProductEditorContainer } from '@/features/admin/products/components/admin-product-editor-container';
+import { notFound } from 'next/navigation';
+import { GoodsEdit } from '@/features/admin/goods/components/goods-edit';
 
-export const metadata: Metadata = {
-  title: 'Chỉnh sửa sản phẩm',
-};
-
-interface EditProductPageProps {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}
+export const metadata: Metadata = { title: 'Sửa món' };
 
 export default async function EditProductPage({
   params,
-  searchParams,
-}: EditProductPageProps) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
-  const activeTab = parseProductEditorTab(query.tab);
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
 
-  return <AdminProductEditorContainer id={id} activeTab={activeTab} />;
+  return <GoodsEdit key={id} id={id} />;
 }

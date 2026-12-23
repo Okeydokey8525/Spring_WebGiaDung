@@ -1,0 +1,19 @@
+export const focusRing =
+  'focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2';
+
+const button = `inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 text-[17px] font-bold aria-disabled:opacity-60 ${focusRing}`;
+
+export const mainButton = `${button} bg-[var(--color-sun)] text-[var(--color-brand-hover)] hover:bg-[#ffc71f]`;
+export const outlineButton = `${button} border-2 border-[var(--color-brand)] text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)]`;
+
+export const pageTitle =
+  'font-editorial text-[32px] font-extrabold leading-[1.1] text-[var(--color-brand)] lg:text-[42px]';
+
+/**
+ * Chữ trong ô nhập từ 16px trở lên, nhỏ hơn thì iPhone tự phóng to trang khi chạm vào.
+ * Ô đang gõ viền xanh, không dùng màu hồng chung của web: ở biểu mẫu, đỏ hồng nghĩa là điền sai.
+ */
+export const inputBox = `min-h-[52px] w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-white px-3.5 text-[17px] aria-invalid:border-[var(--color-price)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand)]`;
+
+export const errorBox =
+  'rounded-[var(--radius-control)] bg-[var(--color-accent-warm)] px-4 py-3 font-medium';

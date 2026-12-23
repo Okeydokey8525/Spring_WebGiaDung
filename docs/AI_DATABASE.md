@@ -343,6 +343,8 @@ Các annotation đó ở đây chỉ mang tính tài liệu; **SQL là nguồn s
 | V13 | `IX_order_items_order` | `order_id` | | |
 | V15 | `IX_order_items_product` | `product_id` INCLUDE `order_id, quantity` | | Bán chạy, món hay mua cùng |
 
+V16 không thêm index: thêm 4 cột INT nullable vào `products` (`weight_grams`, `length_cm`, `width_cm`, `height_cm`), mỗi cột có CHECK > 0. NULL = chưa cân đo.
+
 **Quan sát hiệu năng:**
 
 | Query | Index hỗ trợ | Đánh giá |
@@ -399,7 +401,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 16  (V1..V15 đã apply)
+1. Version kế tiếp = 17  (V1..V16 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

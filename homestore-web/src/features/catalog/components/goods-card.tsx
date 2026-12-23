@@ -4,6 +4,7 @@ import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import { QuickAddButton } from '@/features/cart/components/quick-add-button';
 import type { PublicProductSummary } from '@/features/catalog/model/public-product';
 import { formatStartingPrice, formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
 
 const focusRing =
@@ -43,7 +44,7 @@ export function GoodsCard({
         {product.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={product.thumbnail.url}
+            src={pictureAt(product.thumbnail.url, 600)}
             alt=""
             width={300}
             height={300}

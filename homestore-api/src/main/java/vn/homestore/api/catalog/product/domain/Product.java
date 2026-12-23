@@ -47,6 +47,18 @@ public class Product {
     @Column(name = "seo_description", length = 320)
     private String seoDescription;
 
+    @Column(name = "weight_grams")
+    private Integer weightGrams;
+
+    @Column(name = "length_cm")
+    private Integer lengthCm;
+
+    @Column(name = "width_cm")
+    private Integer widthCm;
+
+    @Column(name = "height_cm")
+    private Integer heightCm;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -85,6 +97,21 @@ public class Product {
         syncArchivedAt();
         this.seoTitle = seoTitle;
         this.seoDescription = seoDescription;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void changeStatus(ProductStatus status) {
+        this.status = status;
+        syncArchivedAt();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    /** Packed size, used to estimate shipping. Any part may be unknown. */
+    public void describePackage(Integer weightGrams, Integer lengthCm, Integer widthCm, Integer heightCm) {
+        this.weightGrams = weightGrams;
+        this.lengthCm = lengthCm;
+        this.widthCm = widthCm;
+        this.heightCm = heightCm;
         this.updatedAt = LocalDateTime.now();
     }
 
@@ -143,6 +170,22 @@ public class Product {
 
     public String getSeoDescription() {
         return seoDescription;
+    }
+
+    public Integer getWeightGrams() {
+        return weightGrams;
+    }
+
+    public Integer getLengthCm() {
+        return lengthCm;
+    }
+
+    public Integer getWidthCm() {
+        return widthCm;
+    }
+
+    public Integer getHeightCm() {
+        return heightCm;
     }
 
     public LocalDateTime getCreatedAt() {

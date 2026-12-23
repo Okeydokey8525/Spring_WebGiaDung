@@ -29,12 +29,12 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 5. ✅ Tìm kiếm ở server: không dấu, từ đồng nghĩa ("mền" ra "chăn"). Thêm cặp từ ở `SearchTerm.SAME_GOODS`.
 6. Trang giao hàng và phí ship, đổi trả, bảo vệ thông tin khách: chờ chủ shop chốt nội dung rồi gắn vào chân trang.
 7. ✅ Trang chi tiết: ảnh, giá, tồn, nút gọi và Zalo to, món liên quan, món vừa xem. Đã duyệt 2026-12-24.
-8. Tốc độ: đã tải dần khi cuộn; tự thu nhỏ ảnh làm cùng phần tải ảnh lên ở giai đoạn 3.
+8. ✅ Tốc độ: tải dần khi cuộn, ảnh tải lên tự thu nhỏ thành 3 cỡ.
 
 ## Giai đoạn 3 — Quản trị cho người không rành máy tính
 
-1. Thêm sản phẩm trên điện thoại: chụp ảnh, nhập tên, giá, số lượng là đăng được. Cân nặng và kích thước có ô riêng để tính ship.
-2. Tải ảnh thật: kiểm tra nội dung tệp, đặt tên ngẫu nhiên, không nhận SVG, tự tạo các cỡ ảnh.
+1. ✅ (chờ duyệt) Thêm sản phẩm trên điện thoại: chụp ảnh, nhập tên, giá, số lượng là đăng được. Cân nặng và kích thước có ô riêng để tính ship.
+2. ✅ (chờ duyệt) Tải ảnh thật: kiểm tra nội dung tệp, đặt tên ngẫu nhiên, không nhận SVG, tự tạo các cỡ ảnh.
 3. Đơn hàng: việc cần làm ngay nằm trên cùng.
 4. Bảng số liệu: doanh thu không tính đơn hủy, đơn chờ, hàng sắp hết, bán chạy.
 5. Banner có ngày bắt đầu, ngày kết thúc và ảnh riêng cho điện thoại.

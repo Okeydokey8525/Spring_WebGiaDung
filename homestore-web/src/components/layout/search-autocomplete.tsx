@@ -9,6 +9,7 @@ import type {
   PublicProductSummary,
 } from '@/features/catalog/model/public-product';
 import { formatPriceRange } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 import { SearchIcon } from './site-icons';
 
 const MAX_SUGGESTIONS = 6;
@@ -133,7 +134,7 @@ export function SearchAutocomplete() {
                         {product.thumbnail ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={product.thumbnail.url}
+                            src={pictureAt(product.thumbnail.url, 200)}
                             alt=""
                             className="h-full w-full object-cover"
                           />

@@ -1,0 +1,39 @@
+import { GoodsError } from './goods-api';
+
+const LONGEST_SIDE = 1600;
+
+/**
+ * Thu nhỏ ảnh ngay trên điện thoại trước khi gửi: ảnh chụp 5 MB còn vài trăm KB nên mạng 4G yếu vẫn lên nhanh.
+ * Trình duyệt cũng xoay ảnh đúng chiều ở bước này, máy chủ không làm lại.
+ */
+export async function preparePhoto(file: File): Promise<Blob> {
+  let picture: ImageBitmap;
+  try {
+    picture = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    throw new GoodsError('Không đọc được ảnh này. Chọn ảnh khác.');
+  }
+
+  const scale = Math.min(
+    1,
+    LONGEST_SIDE / Math.max(picture.width, picture.height)
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(picture.width * scale));
+  canvas.height = Math.max(1, Math.round(picture.height * scale));
+
+  const context = canvas.getContext('2d');
+  if (!context) throw new GoodsError('Máy hết bộ nhớ. Đóng bớt ứng dụng khác.');
+  // Ảnh PNG nền trong suốt chuyển sang JPEG sẽ thành nền đen nếu không tô trắng trước.
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+
+  const photo = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.88)
+  );
+  if (!photo) throw new GoodsError('Không đọc được ảnh này. Chọn ảnh khác.');
+  return photo;
+}

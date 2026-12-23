@@ -7,6 +7,31 @@
 
 ---
 
+## 2026-12-24 — Đăng hàng trên điện thoại, tải ảnh thật
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Đăng, sửa món | Bốn lời gọi API nối nhau, hỏng giữa chừng để lại món dở; phải tự gõ slug, SKU | Một lời gọi `POST`/`PUT /api/v1/admin/goods` trong một transaction (`GoodsService`); slug, mã `TA-{id}-{n}` do máy đặt |
+| Danh sách hàng quản trị | Bảng ID và slug | `GET /api/v1/admin/goods?q&tab&page&size`: ảnh, giá, số còn, số món từng mục, tìm không dấu |
+| Ảnh | Dán địa chỉ ảnh nơi khác | `POST /api/v1/admin/images` lưu 3 cỡ JPEG 1200/600/200; khách xem ở `/media/<mã>-<cỡ>.jpg` |
+| Danh mục khi đăng | Tự chọn | `GET /api/v1/admin/goods/category-suggestion?name=` đoán theo từ đầu của tên |
+| Khung quản trị | Tiếng Anh lẫn tiếng Việt, 14 mục | Hôm nay, Đơn hàng, Đăng món, Hàng hóa; thanh dưới trên điện thoại. Chưa đăng nhập ADMIN thì chỉ thấy lời mời đăng nhập |
+| Schema | V15 | V16: `products.weight_grams, length_cm, width_cm, height_cm` |
+
+### Quyết định đang hiệu lực
+
+- Ảnh tải lên luôn được giải mã rồi ghi lại (`ImageStorage`), không lưu tệp gốc: loại tệp giả ảnh và xóa nơi chụp trong EXIF. Trình duyệt thu nhỏ và xoay đúng chiều trước khi gửi (`prepare-photo.ts`), server không xoay.
+- Thư mục ảnh: `homestore.media.directory` (biến `MEDIA_DIRECTORY`, mặc định `homestore-api/uploads`, đã bỏ qua trong Git). **Phải sao lưu cùng database.** Bỏ ảnh khỏi món chỉ gỡ liên kết, tệp vẫn còn vì đơn cũ còn hiện ảnh; chưa có việc dọn ảnh thừa.
+- Giao diện lấy cỡ ảnh qua `pictureAt(url, 200 | 600 | 1200)` (`lib/picture-size.ts`); ảnh từ nơi khác giữ nguyên địa chỉ.
+- Sửa số lượng gửi kèm số lúc mở trang (`quantitySeen`), server chỉ cộng trừ phần chênh nên không đè lên đơn vừa đặt.
+- Trùng tên món thì trả 409; đây cũng là thứ chặn bấm Đăng hai lần.
+- Đổi tên món không đổi slug, để link đã chia sẻ vẫn mở được.
+- Trang quản trị chưa lưu được vào server không nằm trong menu (`admin-navigation.ts`). Làm xong trang nào mới thêm trang đó.
+
+---
+
 ## 2026-12-24 — Trang danh sách và trang chi tiết
 
 ### Change

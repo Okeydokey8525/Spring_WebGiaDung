@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Order, OrderStatus, PaymentStatus } from '../model/order';
 import { formatShippingAddress, formatShippingFee } from '../model/order-format';
 import { formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 
 interface OrderDetailViewProps {
   order: Order;
@@ -127,7 +128,7 @@ export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewPr
                   <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
                     {item.thumbnailUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.thumbnailUrl} alt={item.productName} className="h-full w-full object-cover" />
+                      <img src={pictureAt(item.thumbnailUrl, 200)} alt={item.productName} className="h-full w-full object-cover" />
                     ) : null}
                     <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-xs font-bold text-white">
                       x{item.quantity}

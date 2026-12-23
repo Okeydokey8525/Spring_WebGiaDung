@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import type { PublicProductDetail } from '@/features/catalog/model/public-product';
+import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
 
 const focusRing =
@@ -89,7 +90,7 @@ export function ProductMediaPanel({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={item.url}
+                  src={pictureAt(item.url, 200)}
                   alt=""
                   className="h-full w-full object-cover"
                 />

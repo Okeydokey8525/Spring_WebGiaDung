@@ -20,7 +20,11 @@ public record PublicProductDetailResponse(
         List<PublicMediaResponse> media,
         List<PublicProductVariantResponse> variants,
         PublicProductPriceRangeResponse priceRange,
-        boolean inStock
+        boolean inStock,
+        Integer weightGrams,
+        Integer lengthCm,
+        Integer widthCm,
+        Integer heightCm
 ) {
 
     public static PublicProductDetailResponse from(
@@ -55,7 +59,11 @@ public record PublicProductDetailResponse(
                 media != null ? media : List.of(),
                 variants != null ? variants : List.of(),
                 priceRange,
-                inStock
+                inStock,
+                product.getWeightGrams(),
+                product.getLengthCm(),
+                product.getWidthCm(),
+                product.getHeightCm()
         );
     }
 }

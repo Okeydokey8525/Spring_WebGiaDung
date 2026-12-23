@@ -33,6 +33,7 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 | 4 | GET | `/api/v1/categories/**` | `permitAll` | 114-120 |
 | 5 | GET | `/api/v1/brands/**` | `permitAll` | 114-120 |
 | 6 | GET | `/api/v1/products`, `/api/v1/products/**` | `permitAll` | 114-120 |
+| 6b | GET | `/api/v1/images/*` | `permitAll`; tên tệp phải khớp `[0-9a-f]{32}-(1200\|600\|200).jpg` | — |
 | 7 | ANY | `/api/v1/cart`, `/api/v1/cart/**` | `permitAll` | 121 |
 | 8 | POST | `/api/v1/checkout` | `permitAll` | 122 |
 | 9 | POST | `/api/v1/orders/lookup` | `permitAll` (cần mã đơn + SĐT) | — |

@@ -116,7 +116,8 @@ public class SecurityConfig {
                                 "/api/v1/categories/**",
                                 "/api/v1/brands/**",
                                 "/api/v1/products",
-                                "/api/v1/products/**"
+                                "/api/v1/products/**",
+                                "/api/v1/images/*"
                         ).permitAll()
                         .requestMatchers("/api/v1/cart", "/api/v1/cart/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/checkout").permitAll()

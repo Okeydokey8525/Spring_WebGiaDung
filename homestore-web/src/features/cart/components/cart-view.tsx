@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '../context/cart-context';
 import { formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 import { ShoppingBagIcon } from '@/components/layout/site-icons';
 
 export function CartView() {
@@ -100,7 +101,7 @@ export function CartView() {
                     {item.thumbnailUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={item.thumbnailUrl}
+                        src={pictureAt(item.thumbnailUrl, 200)}
                         alt={item.productName}
                         className="h-full w-full object-cover"
                       />

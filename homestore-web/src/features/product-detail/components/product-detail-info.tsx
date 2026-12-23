@@ -10,12 +10,32 @@ const buyingSteps = [
   'Nhận hàng rồi trả tiền, hoặc chuyển khoản trước.',
 ];
 
+function formatWeight(grams: number): string {
+  return grams >= 1000
+    ? `${(grams / 1000).toLocaleString('vi-VN')} kg`
+    : `${grams} g`;
+}
+
+function formatSize({
+  lengthCm,
+  widthCm,
+  heightCm,
+}: PublicProductDetail): string {
+  const sides = [
+    lengthCm && `dài ${lengthCm}`,
+    widthCm && `rộng ${widthCm}`,
+    heightCm && `cao ${heightCm}`,
+  ].filter(Boolean);
+  return sides.length > 0 ? `${sides.join(', ')} cm` : '';
+}
+
 export function ProductDetailInfo({
   product,
 }: {
   product: PublicProductDetail;
 }) {
   const variants = product.variants ?? [];
+  const size = formatSize(product);
   const facts = [
     ...(product.brand ? [{ label: 'Hãng', value: product.brand.name }] : []),
     ...product.attributes
@@ -26,6 +46,10 @@ export function ProductDetailInfo({
       })),
     ...(variants.length === 1 && variants[0].title !== product.name
       ? [{ label: 'Loại', value: variants[0].title }]
+      : []),
+    ...(size ? [{ label: 'Kích thước', value: size }] : []),
+    ...(product.weightGrams
+      ? [{ label: 'Cân nặng', value: formatWeight(product.weightGrams) }]
       : []),
     ...(variants.length > 0
       ? [{ label: 'Mã hàng', value: variants.map(({ sku }) => sku).join(', ') }]

@@ -6,6 +6,7 @@ import type { Order, OrderStatus, PaymentStatus } from '@/features/order/model/o
 import { formatShippingAddress, formatShippingFee } from '@/features/order/model/order-format';
 import { updateAdminOrderStatus, updateAdminShippingFee } from '../data/admin-order-api';
 import { formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 
 interface AdminOrderDetailViewProps {
   initialOrder: Order;
@@ -354,7 +355,7 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
                         <div className="aspect-square h-12 w-12 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50">
                           {item.thumbnailUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.thumbnailUrl} alt={item.productName} className="h-full w-full object-cover" />
+                            <img src={pictureAt(item.thumbnailUrl, 200)} alt={item.productName} className="h-full w-full object-cover" />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-400">No img</div>
                           )}

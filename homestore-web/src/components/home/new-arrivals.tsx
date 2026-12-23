@@ -4,6 +4,7 @@ import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import { QuickAddButton } from '@/features/cart/components/quick-add-button';
 import type { PublicProductSummary } from '@/features/catalog/model/public-product';
 import { formatStartingPrice } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 
 const linkFocus =
   'focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)]';
@@ -37,7 +38,7 @@ export function NewArrivals({ products }: { products: PublicProductSummary[] }) 
                 {product.thumbnail ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={product.thumbnail.url}
+                    src={pictureAt(product.thumbnail.url, 200)}
                     alt=""
                     width={96}
                     height={96}

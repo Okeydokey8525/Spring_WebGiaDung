@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { Order, OrderStatus, PaymentStatus } from '@/features/order/model/order';
 import { fetchMyOrders } from '@/features/order/data/order-api';
 import { formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 
 function getOrderStatusBadge(status: OrderStatus) {
   switch (status) {
@@ -134,7 +135,7 @@ export function CustomerOrdersView() {
                   <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-canvas)]">
                     {item.thumbnailUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.thumbnailUrl} alt={item.productName} className="h-full w-full object-cover" />
+                      <img src={pictureAt(item.thumbnailUrl, 200)} alt={item.productName} className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-[10px] text-[var(--color-muted)]">No img</div>
                     )}

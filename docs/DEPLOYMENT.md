@@ -84,6 +84,7 @@ Phải có tiến trình Node.js chạy.
 | `MIGRATION_DB_URL` | Không | fallback về `DB_URL` | Kết nối cho Flyway |
 | `MIGRATION_DB_USERNAME` | **✅** | *(không có)* | Tài khoản migration |
 | `MIGRATION_DB_PASSWORD` | **✅** | *(không có)* | Mật khẩu migration |
+| `MEDIA_DIRECTORY` | Không | `uploads` (trong thư mục chạy API) | Nơi lưu ảnh món; sao lưu cùng database |
 
 Nguồn: `homestore-api/src/main/resources/application.yaml:1-29`
 

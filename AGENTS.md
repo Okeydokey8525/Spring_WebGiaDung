@@ -49,7 +49,7 @@ Luồng chính: Browser → Next rewrite → Spring Security filter chain → Co
 cd homestore-api; .\mvnw.cmd -B -o test-compile          # VERIFIED: BUILD SUCCESS
 
 # Backend — chạy test (CẦN SQL Server đang chạy)
-cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-24: 203/203
+cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-24: 217/217
 
 # Frontend
 cd homestore-web; npm run typecheck                      # VERIFIED: exit 0

@@ -2,212 +2,280 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { adminNavigation } from '@/lib/config/admin-navigation';
-import { fetchCurrentUser } from '@/lib/auth/client';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  CameraIcon,
+  CloseIcon,
+  GridIcon,
+  HomeIcon,
+  MenuIcon,
+  ReceiptIcon,
+} from '@/components/layout/site-icons';
+import { fetchCurrentUser, logoutUser } from '@/lib/auth/client';
 import type { AuthUser } from '@/lib/auth/types';
+import {
+  adminDailyNavigation,
+  type AdminNavItem,
+  adminOtherNavigation,
+  isCurrentAdminPath,
+} from '@/lib/config/admin-navigation';
+import { SHOP_NAME } from '@/lib/config/shop';
 import { cn } from '@/lib/utils/cn';
 
-interface AdminShellProps {
-  children: React.ReactNode;
-}
+const dailyIcons = {
+  '/admin': HomeIcon,
+  '/admin/orders': ReceiptIcon,
+  '/admin/products/new': CameraIcon,
+  '/admin/products': GridIcon,
+};
 
-function isCurrentPath(pathname: string, href: string) {
-  if (href === '/admin') return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
+const focusOnDark =
+  'focus:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[var(--color-sun)]';
+const barItem = `flex h-[72px] flex-col items-center justify-center gap-[3px] text-[13px] font-semibold leading-tight ${focusOnDark}`;
+const sideItem = `flex min-h-12 w-full items-center gap-3 rounded-[var(--radius-control)] px-3.5 text-left text-[17px] font-medium ${focusOnDark}`;
 
-export function AdminShell({ children }: AdminShellProps) {
+/** Chặn ở đây chỉ để đỡ rối cho người xem; dữ liệu được máy chủ bảo vệ bằng quyền ADMIN. */
+export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
+  const menu = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    fetchCurrentUser()
-      .then((user) => setCurrentUser(user))
-      .catch(() => setCurrentUser(null))
-      .finally(() => setAuthChecked(true));
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMobileOpen(false);
-        window.requestAnimationFrame(() => menuButtonRef.current?.focus());
-      }
+    let isCurrent = true;
+    fetchCurrentUser().then((found) => isCurrent && setUser(found));
+    return () => {
+      isCurrent = false;
     };
+  }, []);
 
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [mobileOpen]);
+  if (user === undefined)
+    return (
+      <p role="status" className="p-6 text-[var(--color-muted)]">
+        Đang mở…
+      </p>
+    );
+  if (user?.role !== 'ADMIN')
+    return <OwnerOnly pathname={pathname} isSignedIn={user !== null} />;
 
-  const sidebar = (
-    <>
-      <div className="border-b border-white/10 px-5 py-5">
+  return (
+    <div className="min-h-dvh bg-white lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside className="hidden bg-[var(--color-brand-hover)] text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
         <Link
           href="/admin"
-          className="inline-flex rounded-sm font-editorial text-2xl font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className={`px-5 pb-4 pt-5 font-editorial text-[26px] font-extrabold leading-tight ${focusOnDark}`}
         >
-          Gia Dụng Trâm Anh
+          {SHOP_NAME}
         </Link>
-        <p className="mt-1 text-xs font-bold uppercase tracking-[0.16em] text-white/55">
-          Administration
-        </p>
+        <div className="dan-lan-nho h-3 shrink-0" aria-hidden="true" />
+        <nav
+          aria-label="Quản trị"
+          className="grid flex-1 content-start gap-1 overflow-y-auto px-3 py-4"
+        >
+          {adminDailyNavigation.map((item) => {
+            const Icon = dailyIcons[item.href];
+            return (
+              <SideLink key={item.href} item={item} pathname={pathname}>
+                <Icon width={24} height={24} />
+              </SideLink>
+            );
+          })}
+          <div className="my-3 border-t border-white/20" />
+          <OtherLinks pathname={pathname} />
+        </nav>
+      </aside>
+
+      <div className="min-w-0">
+        <header className="flex min-h-14 items-center justify-between gap-3 bg-[var(--color-brand)] px-4 text-white lg:hidden">
+          <Link
+            href="/admin"
+            className={`inline-flex min-h-11 items-center rounded-[var(--radius-control)] font-editorial text-[22px] font-extrabold ${focusOnDark}`}
+          >
+            {SHOP_NAME}
+          </Link>
+          <Link
+            href="/"
+            className={`inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] font-bold underline ${focusOnDark}`}
+          >
+            Xem web
+          </Link>
+        </header>
+        <main className="px-4 pb-44 pt-5 lg:px-8 lg:pb-32 lg:pt-8">
+          {children}
+        </main>
       </div>
 
       <nav
-        aria-label="Điều hướng quản trị"
-        className="flex-1 overflow-y-auto px-3 py-4"
+        aria-label="Điều hướng nhanh"
+        className="thanh-duoi fixed inset-x-0 bottom-0 z-30 bg-[var(--color-brand-hover)] pb-[env(safe-area-inset-bottom)] text-[#cfe3d9] lg:hidden"
       >
-        {adminNavigation.map((section) => (
-          <div key={section.label} className="mb-5 last:mb-0">
-            <p className="px-3 pb-2 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-white/40">
-              {section.label}
-            </p>
-
-            <div className="space-y-1">
-              {section.items.map((item) => {
-                const active = isCurrentPath(pathname, item.href);
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => setMobileOpen(false)}
-                    className={cn(
-                      'flex min-h-11 items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                      active
-                        ? 'bg-white text-[var(--color-brand-hover)]'
-                        : 'text-white/78 hover:bg-white/10 hover:text-white'
-                    )}
-                  >
-                    <span>{item.label}</span>
-                    {active ? <span aria-hidden="true">•</span> : null}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      <div className="border-t border-white/10 p-4 space-y-2">
-        {currentUser ? (
-          <div className="rounded-lg bg-white/10 p-3 text-xs text-white">
-            <p className="font-semibold truncate">{currentUser.fullName}</p>
-            <p className="text-white/70 text-[11px] truncate">{currentUser.email}</p>
-            <span className="mt-1 inline-block rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-              {currentUser.role}
-            </span>
-          </div>
-        ) : null}
-        <Link
-          href="/"
-          className="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/15 px-4 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          ← Xem cửa hàng
-        </Link>
-      </div>
-    </>
-  );
-
-  return (
-    <div className="min-h-dvh bg-[var(--color-canvas)] lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="hidden min-h-dvh flex-col bg-[var(--color-brand-hover)] lg:sticky lg:top-0 lg:flex lg:h-dvh">
-        {sidebar}
-      </aside>
-
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div
+          className="dan-lan-nho absolute inset-x-0 -top-3 h-3"
+          aria-hidden="true"
+        />
+        <div className="grid grid-cols-5">
+          {adminDailyNavigation.map(({ href, label }) => {
+            const Icon = dailyIcons[href];
+            const isCurrent = isCurrentAdminPath(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={cn(barItem, isCurrent && 'text-[var(--color-sun)]')}
+              >
+                <Icon width={26} height={26} />
+                {label}
+              </Link>
+            );
+          })}
           <button
             type="button"
-            aria-label="Đóng menu quản trị"
-            className="absolute inset-0 bg-black/35"
-            onClick={() => {
-              setMobileOpen(false);
-              window.requestAnimationFrame(() => menuButtonRef.current?.focus());
-            }}
-          />
-          <aside className="relative flex h-full w-[min(18rem,86vw)] flex-col bg-[var(--color-brand-hover)] shadow-2xl">
-            {sidebar}
-          </aside>
+            aria-haspopup="dialog"
+            onClick={() => menu.current?.showModal()}
+            className={barItem}
+          >
+            <MenuIcon width={26} height={26} strokeWidth={3} />
+            Thêm
+          </button>
         </div>
-      ) : null}
+      </nav>
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-[var(--color-border)] bg-white/95 backdrop-blur">
-          <div className="flex min-h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                ref={menuButtonRef}
-                type="button"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--color-border)] text-lg text-[var(--color-primary)] hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] lg:hidden"
-                aria-label="Mở menu quản trị"
-                aria-expanded={mobileOpen}
-                onClick={() => setMobileOpen(true)}
-              >
-                ☰
-              </button>
-
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[var(--color-primary)]">
-                  Quản trị Gia Dụng Trâm Anh
-                </p>
-                <p className="truncate text-xs text-[var(--color-muted)]">
-                  Giao diện quản lý nội bộ
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {currentUser?.role === 'ADMIN' ? (
-                <span className="rounded-[var(--radius-pill)] bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Admin: {currentUser.fullName}
-                </span>
-              ) : (
-                <Link
-                  href={`/login?next=${pathname}`}
-                  className="rounded-[var(--radius-control)] bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
-                >
-                  🔑 Đăng nhập Admin
-                </Link>
-              )}
-
-              <Link
-                href="/"
-                className="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border border-[var(--color-border)] px-3 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-brand-soft)]"
-              >
-                Storefront
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        {/* Warning banner when not logged in as ADMIN */}
-        {authChecked && (!currentUser || currentUser.role !== 'ADMIN') && (
-          <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <span className="font-bold">⚠️ Chưa xác thực quyền Quản trị (Admin):</span>{' '}
-              Các thao tác tạo, sửa, xóa dữ liệu trên hệ thống yêu cầu đăng nhập bằng tài khoản Admin.
-            </div>
-            <Link
-              href={`/login?next=${pathname}`}
-              className="inline-flex w-fit items-center rounded bg-amber-800 px-3 py-1 font-semibold text-white hover:bg-amber-900 transition-colors whitespace-nowrap"
+      <dialog
+        ref={menu}
+        aria-label="Mục khác"
+        // Bấm ra ngoài bảng thì đóng; bấm vào nội dung thì đích là phần tử con.
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="mb-0 mt-auto w-full max-w-none bg-[var(--color-brand-hover)] text-white backdrop:bg-black/50 lg:hidden"
+      >
+        <div className="grid gap-1 px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+          <div className="flex items-center justify-between pl-3.5">
+            <p className="font-editorial text-2xl font-extrabold">Mục khác</p>
+            <button
+              type="button"
+              aria-label="Đóng"
+              onClick={() => menu.current?.close()}
+              className={`grid h-12 w-12 place-items-center rounded-[var(--radius-control)] ${focusOnDark}`}
             >
-              Đăng nhập Admin ngay
-            </Link>
+              <CloseIcon width={26} height={26} />
+            </button>
           </div>
-        )}
-
-        <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
-      </div>
+          <OtherLinks
+            pathname={pathname}
+            onNavigate={() => menu.current?.close()}
+          />
+        </div>
+      </dialog>
     </div>
+  );
+}
+
+function SideLink({
+  item: { href, label },
+  pathname,
+  onNavigate,
+  children,
+}: {
+  item: AdminNavItem;
+  pathname: string;
+  onNavigate?: () => void;
+  children?: React.ReactNode;
+}) {
+  const isCurrent = isCurrentAdminPath(pathname, href);
+  return (
+    <Link
+      href={href}
+      aria-current={isCurrent ? 'page' : undefined}
+      onClick={onNavigate}
+      className={cn(
+        sideItem,
+        isCurrent
+          ? 'bg-[var(--color-sun)] text-[var(--color-brand-hover)]'
+          : 'hover:bg-white/10'
+      )}
+    >
+      {children}
+      {label}
+    </Link>
+  );
+}
+
+function OtherLinks({
+  pathname,
+  onNavigate,
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState('');
+
+  const signOut = async () => {
+    try {
+      await logoutUser();
+      router.replace('/');
+    } catch {
+      setError('Chưa đăng xuất được. Kiểm tra mạng rồi bấm lại.');
+    }
+  };
+
+  return (
+    <>
+      {adminOtherNavigation.map((item) => (
+        <SideLink
+          key={item.href}
+          item={item}
+          pathname={pathname}
+          onNavigate={onNavigate}
+        />
+      ))}
+      <Link href="/" className={`${sideItem} hover:bg-white/10`}>
+        Xem web của shop
+      </Link>
+      <button
+        type="button"
+        onClick={signOut}
+        className={`${sideItem} hover:bg-white/10`}
+      >
+        Đăng xuất
+      </button>
+      <p role="alert" className="px-3.5 text-[15px] empty:hidden">
+        {error}
+      </p>
+    </>
+  );
+}
+
+function OwnerOnly({
+  pathname,
+  isSignedIn,
+}: {
+  pathname: string;
+  isSignedIn: boolean;
+}) {
+  return (
+    <main className="mx-auto max-w-md px-5 py-16">
+      <h1 className="font-editorial text-[34px] font-extrabold leading-[1.1] text-[var(--color-brand)]">
+        Trang dành cho chủ shop
+      </h1>
+      <p className="mt-3 text-[17px]">
+        {isSignedIn
+          ? 'Tài khoản đang dùng không phải tài khoản của shop.'
+          : 'Đăng nhập bằng tài khoản của shop để đăng hàng và xem đơn.'}
+      </p>
+      <Link
+        href={`/login?${new URLSearchParams({ next: pathname })}`}
+        className="mt-6 flex min-h-[52px] items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-sun)] px-5 text-[17px] font-bold text-[var(--color-brand-hover)] hover:bg-[#ffc71f] focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2"
+      >
+        {isSignedIn ? 'Đăng nhập tài khoản khác' : 'Đăng nhập'}
+      </Link>
+      <Link
+        href="/"
+        className="mt-3 flex min-h-11 items-center justify-center rounded-[var(--radius-control)] font-medium text-[var(--color-brand)] underline"
+      >
+        Về trang bán hàng
+      </Link>
+    </main>
   );
 }

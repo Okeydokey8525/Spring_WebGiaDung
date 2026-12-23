@@ -7,6 +7,11 @@ const apiOrigin = (
 const nextConfig: NextConfig = {
   async rewrites() {
     return [
+      // Ảnh món do shop tải lên; địa chỉ /media/... được lưu trong database.
+      {
+        source: '/media/:file',
+        destination: `${apiOrigin}/api/v1/images/:file`,
+      },
       {
         source: '/api/backend/:path*',
         destination: `${apiOrigin}/api/:path*`,

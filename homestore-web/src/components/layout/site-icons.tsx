@@ -159,6 +159,17 @@ export function BasketIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+export function CameraIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path
+        fillRule="evenodd"
+        d="M8.5 4h7l1.7 2.5H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2h2.8zM12 8.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"
+      />
+    </SolidIcon>
+  );
+}
+
 export function ReceiptIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <SolidIcon {...props}>

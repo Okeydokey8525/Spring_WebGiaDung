@@ -88,12 +88,13 @@ WEB_GIA_DUNG/
 | Thêm / sửa endpoint | `<context>/api/<X>Controller.java` | **Phải** khai báo trong `SecurityConfig.java:110-127`, nếu không sẽ bị 403 |
 | Sửa business rule | `<context>/application/<X>Service.java` | Giữ `@Transactional` |
 | Thêm / đổi trạng thái | `<context>/domain/<X>.java` + enum | Enum ⇒ **thêm migration** sửa CHECK constraint |
-| Thêm / sửa DB | `db/migration/V16__<ten>.sql` | Version kế tiếp là **16**. **Không** sửa V1–V15 |
+| Thêm / sửa DB | `db/migration/V17__<ten>.sql` | Version kế tiếp là **17**. **Không** sửa V1–V16 |
 | Đổi câu trả lời API | `<context>/api/<X>Response.java` | Kiểm tra frontend có đọc field đó không |
 | Đổi phân quyền | `identity/security/SecurityConfig.java` | Thứ tự matcher quan trọng — cái nào khớp trước thắng |
 | Đổi format lỗi | `common/error/GlobalExceptionHandler.java` | Phải trả `application/problem+json` |
 | Đổi port / DB URL | `application.yaml` | Sửa cả frontend nếu đổi port |
 | Đổi cách sinh slug | `common/text/SlugNormalizer.java` | Bỏ dấu tiếng Việt, dùng cho cả category/brand/product |
+| Màn đăng món của chủ shop | `catalog/goods/application/GoodsService.java`; giao diện ở `features/admin/goods/` | Một lời gọi lưu cả món, loại, số lượng, ảnh |
 | Sửa trạng thái đơn hàng | `order/application/OrderService.java:167-184` | ⚠️ Chưa có state machine — xem `DOMAIN.md` mục 6 |
 
 ### 3.2 Frontend
