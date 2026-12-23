@@ -78,7 +78,7 @@ git log --oneline -5        # hiểu vì sao code đang như vậy
 | Sửa 1 hàm, giữ signature | Đổi signature + mọi caller cùng lúc |
 | Thêm 1 endpoint mới | Refactor cả module |
 | Thêm test cho hành vi mới | Viết lại test cũ cho "sạch hơn" |
-| Thêm `V14` migration | Sửa `V13` |
+| Thêm `V15` migration | Sửa `V14` trở về trước |
 
 ### 2.2 Giữ hành vi
 
@@ -157,12 +157,12 @@ Nếu task chạm auth, cart, order, checkout:
 
 ```text
 □ Endpoint mới đã khai báo trong SecurityConfig chưa?
-□ Có endpoint nào bị denyAll() oan không? (KI-02 là ví dụ thật)
+□ Có endpoint nào bị denyAll() oan không? (KI-02 từng là ví dụ thật)
 □ Có input mới cần validate không?
 □ Có dữ liệu nhạy cảm lọt ra DTO không?
 □ Exception mới đã có handler + status đúng không?
 □ Test đã cover cả nhánh 401/403/404/409 chưa?
-□ Có ownership check không? (KI-01 là ví dụ thiếu)
+□ Có ownership check không? (KI-01 từng thiếu)
 ```
 
 ### 3.4 Cập nhật tài liệu

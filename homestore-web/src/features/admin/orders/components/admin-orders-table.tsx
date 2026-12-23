@@ -82,7 +82,7 @@ export function AdminOrdersTable() {
       order.orderNumber.toLowerCase().includes(q) ||
       order.customerName.toLowerCase().includes(q) ||
       order.customerPhone.toLowerCase().includes(q) ||
-      order.customerEmail.toLowerCase().includes(q)
+      (order.customerEmail ?? '').toLowerCase().includes(q)
     );
   });
 

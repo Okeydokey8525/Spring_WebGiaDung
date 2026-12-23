@@ -427,20 +427,9 @@ từng món.
 
 Bấm hủy lần thứ hai (khi đơn đã hủy) sẽ không hoàn kho thêm.
 
-### 9.2 ⚠️ Lỗi: hủy 2 lần sẽ hoàn kho 2 lần
+### 9.2 Trạng thái chỉ đi tới
 
-Hệ thống **không** có quy tắc chặn chuyển trạng thái sai thứ tự. Quản trị có thể:
-
-```text
-Chờ xác nhận → Đã hủy      (hoàn kho +10)
-Đã hủy → Đã gửi            (không chặn)
-Đã gửi → Đã hủy            (hoàn kho +10 lần nữa)
-```
-
-⇒ Một đơn 10 sản phẩm hoàn kho 20.
-
-**Đây là bug thật**, đọc code là thấy. Xem KI-08 trong
-[`AI_CURRENT_STATE.md`](AI_CURRENT_STATE.md).
+Đơn đã hủy hoặc đã giao thì không đổi trạng thái được nữa, nên một đơn chỉ hoàn kho đúng một lần.
 
 ### 9.3 Trạng thái thanh toán
 
@@ -492,27 +481,14 @@ Tài khoản mới **luôn** là khách hàng, không có lựa chọn đăng k�
 |---|---|
 | Quên mật khẩu | Form chỉ giả lập, không gửi email |
 | Đặt lại mật khẩu | Như trên |
-| Tự đổi mật khẩu | **Có trong hệ thống nhưng bị chặn bởi lỗi cấu hình** — xem KI-02 |
-| Sửa họ tên | Cũng bị chặn như trên |
+| ~~Tự đổi mật khẩu~~ | Đã dùng được từ 2026-12-23 |
+| ~~Sửa họ tên~~ | Đã dùng được từ 2026-12-23 |
 | Xoá tài khoản | Không có |
 | Xác thực email | Không có |
 
-### 10.4 Tài khoản quản trị mặc định
+### 10.4 Tài khoản quản trị đầu tiên
 
-Khi ứng dụng khởi động lần đầu, hệ thống tự tạo tài khoản quản trị với mật khẩu ghi sẵn trong
-mã nguồn.
-
-**Đây là vấn đề bảo mật nghiêm trọng** vì hai lý do:
-
-1. Mật khẩu đó nằm trong mã nguồn và đã được ghi trong tài liệu vận hành ⇒ bất kỳ ai đọc
-   repository đều biết.
-2. **Mỗi lần khởi động ứng dụng, mật khẩu bị ghi đè về giá trị đó.** Tức là kể cả khi quản trị
-   đã đổi mật khẩu, lần khởi động tiếp theo lại mất.
-
-Ngoài ra một địa chỉ email cá nhân trong mã nguồn cũng **tự động** được nâng lên quyền quản
-trị mỗi lần khởi động.
-
-Xem KI-03 và KI-14.
+Tạo một lần từ `ADMIN_EMAIL`, `ADMIN_PASSWORD` trong `infrastructure/.env`. Xem [`SECURITY.md`](SECURITY.md) mục 6.
 
 ## 11. Đơn vị hành chính
 
@@ -534,7 +510,7 @@ Xem KI-03 và KI-14.
 |---|---|---|
 | 1 | Không có bước "giữ chỗ" khi thêm vào giỏ | Hai người tranh nhau sản phẩm cuối cùng |
 | 2 | Giá trong giỏ không tự cập nhật | Có thể mua nhầm giá cũ (hoặc có lợi) |
-| 3 | Không chặn chuyển trạng thái đơn sai | Hoàn kho 2 lần |
+| 3 | ~~Không chặn chuyển trạng thái đơn sai~~ | Đã sửa 2026-12-23 |
 | 4 | Không có trang chi tiết đơn theo mã yêu cầu đăng nhập | Ai có mã đơn cũng xem được thông tin khách |
 | 5 | Không có phí vận chuyến | Tổng tiền không phản ánh thực tế |
 | 6 | Danh sách sản phẩm tải tối đa 100 rồi lọc tại trình duyệt | Chậm khi kho lớn |

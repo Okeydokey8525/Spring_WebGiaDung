@@ -44,4 +44,12 @@ public class AdminOrderController {
     ) {
         return orderService.adminUpdateOrderStatus(id, request);
     }
+
+    @PutMapping("/{id}/shipping-fee")
+    public OrderResponse updateShippingFee(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateShippingFeeRequest request
+    ) {
+        return orderService.adminUpdateShippingFee(id, request);
+    }
 }

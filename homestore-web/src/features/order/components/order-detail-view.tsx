@@ -1,10 +1,12 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Order, OrderStatus, PaymentStatus } from '../model/order';
+import { formatShippingAddress, formatShippingFee } from '../model/order-format';
 import { formatVND } from '@/lib/format-currency';
 
 interface OrderDetailViewProps {
   order: Order;
+  justPlaced?: boolean;
 }
 
 function getOrderStatusBadge(status: OrderStatus) {
@@ -37,13 +39,13 @@ function getPaymentStatusBadge(status: PaymentStatus) {
   }
 }
 
-export function OrderDetailView({ order }: OrderDetailViewProps) {
+export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewProps) {
   const isBankTransfer = order.paymentMethod === 'BANK_TRANSFER';
   const isPaid = order.paymentStatus === 'PAID';
 
   return (
     <div className="space-y-8">
-      {/* Success banner */}
+      {justPlaced && order.orderStatus === 'PENDING' && (
       <div className="flex flex-col items-center justify-center rounded-[var(--radius-surface-large)] border border-emerald-200 bg-emerald-50/70 p-6 text-center shadow-sm sm:p-8">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-2xl text-white shadow-sm">
           ✓
@@ -52,10 +54,11 @@ export function OrderDetailView({ order }: OrderDetailViewProps) {
           Đặt hàng thành công!
         </h2>
         <p className="mt-2 text-sm text-emerald-800">
-          Cảm ơn bạn đã mua sắm tại HomeStore. Mã đơn hàng của bạn là{' '}
+          Shop sẽ liên hệ số {order.customerPhone} để xác nhận. Hãy lưu lại mã đơn{' '}
           <strong className="font-mono text-base font-bold text-emerald-950">{order.orderNumber}</strong>.
         </p>
       </div>
+      )}
 
       {/* 2-Column layout */}
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
@@ -79,15 +82,15 @@ export function OrderDetailView({ order }: OrderDetailViewProps) {
                 <span className="text-xs uppercase tracking-wider text-[var(--color-muted)]">Người nhận</span>
                 <div className="font-semibold text-[var(--color-primary)]">{order.customerName}</div>
                 <div className="text-xs text-[var(--color-muted)]">{order.customerPhone}</div>
-                <div className="text-xs text-[var(--color-muted)]">{order.customerEmail}</div>
+                {order.customerEmail && (
+                  <div className="text-xs text-[var(--color-muted)]">{order.customerEmail}</div>
+                )}
               </div>
 
               <div>
                 <span className="text-xs uppercase tracking-wider text-[var(--color-muted)]">Địa chỉ giao hàng</span>
                 <div className="text-[var(--color-primary)]">
-                  {order.shippingAddressLine1}
-                  {order.shippingWard ? `, ${order.shippingWard}` : ''}
-                  {`, ${order.shippingDistrict}, ${order.shippingProvince}`}
+                  {formatShippingAddress(order)}
                 </div>
               </div>
 
@@ -100,37 +103,13 @@ export function OrderDetailView({ order }: OrderDetailViewProps) {
           </div>
 
           {/* Bank Transfer Instructions Card */}
-          {isBankTransfer && !isPaid && (
-            <div className="rounded-[var(--radius-surface-large)] border border-blue-200 bg-blue-50/60 p-6 shadow-sm">
-              <h3 className="font-editorial text-lg font-bold text-blue-950">
-                🏦 Hướng dẫn chuyển khoản ngân hàng
-              </h3>
-              <p className="mt-1 text-xs text-blue-800">
-                Vui lòng chuyển khoản theo thông tin dưới đây để đơn hàng được xác nhận nhanh nhất:
+          {isBankTransfer && !isPaid && order.orderStatus !== 'CANCELLED' && (
+            <div className="rounded-[var(--radius-surface-large)] border border-blue-200 bg-blue-50/60 p-6 text-sm leading-6 text-blue-900 shadow-sm">
+              <h3 className="text-lg font-bold text-blue-950">Chuyển khoản ngân hàng</h3>
+              <p className="mt-1">
+                Shop sẽ gửi số tài khoản và tổng tiền khi gọi xác nhận đơn. Vui lòng chưa chuyển tiền
+                trước lúc đó.
               </p>
-
-              <div className="mt-4 space-y-2 rounded-[var(--radius-surface)] border border-blue-200 bg-white p-4 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-xs text-[var(--color-muted)]">Ngân hàng:</span>
-                  <span className="font-semibold text-[var(--color-primary)]">MB Bank (TMCP Quân Đội)</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-xs text-[var(--color-muted)]">Số tài khoản:</span>
-                  <span className="font-mono font-bold text-[var(--color-brand-hover)] text-base">0987654321</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-xs text-[var(--color-muted)]">Chủ tài khoản:</span>
-                  <span className="font-semibold text-[var(--color-primary)]">HOMESTORE VIET NAM</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-xs text-[var(--color-muted)]">Số tiền:</span>
-                  <span className="font-bold text-[var(--color-brand-hover)]">{formatVND(order.totalAmount)}</span>
-                </div>
-                <div className="flex justify-between border-t border-dashed border-gray-200 pt-2">
-                  <span className="text-xs font-bold text-rose-600">Nội dung CK:</span>
-                  <span className="font-mono font-bold text-rose-600 text-base">{order.orderNumber}</span>
-                </div>
-              </div>
             </div>
           )}
         </div>
@@ -149,10 +128,8 @@ export function OrderDetailView({ order }: OrderDetailViewProps) {
                     {item.thumbnailUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={item.thumbnailUrl} alt={item.productName} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[10px] text-[var(--color-muted)]">No img</div>
-                    )}
-                    <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-[10px] font-bold text-white">
+                    ) : null}
+                    <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-xs font-bold text-white">
                       x{item.quantity}
                     </span>
                   </div>
@@ -161,7 +138,7 @@ export function OrderDetailView({ order }: OrderDetailViewProps) {
                     <div className="line-clamp-1 text-xs font-semibold text-[var(--color-primary)]">
                       {item.productName}
                     </div>
-                    <div className="text-[11px] text-[var(--color-muted)]">
+                    <div className="text-xs text-[var(--color-muted)]">
                       {item.variantTitle}
                     </div>
                     <div className="mt-0.5 text-xs font-bold text-[var(--color-brand-hover)]">
@@ -180,12 +157,10 @@ export function OrderDetailView({ order }: OrderDetailViewProps) {
               </div>
               <div className="flex justify-between pt-2.5 text-[var(--color-muted)]">
                 <span>Phí vận chuyển</span>
-                <span className="font-semibold text-emerald-600">
-                  {order.shippingFee === 0 ? 'Miễn phí' : formatVND(order.shippingFee)}
-                </span>
+                <span className="font-semibold text-[var(--color-primary)]">{formatShippingFee(order)}</span>
               </div>
               <div className="flex justify-between pt-2.5 text-base font-bold text-[var(--color-primary)]">
-                <span>Tổng cộng</span>
+                <span>{order.shippingFeeConfirmed ? 'Tổng cộng' : 'Tiền hàng (chưa gồm ship)'}</span>
                 <span className="text-xl text-[var(--color-brand-hover)]">{formatVND(order.totalAmount)}</span>
               </div>
             </div>

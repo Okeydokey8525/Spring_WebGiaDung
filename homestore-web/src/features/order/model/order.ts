@@ -38,11 +38,11 @@ export interface Order {
   orderNumber: string;
   userId?: number | null;
   customerName: string;
-  customerEmail: string;
+  customerEmail?: string | null;
   customerPhone: string;
   shippingAddressLine1: string;
   shippingWard?: string | null;
-  shippingDistrict: string;
+  shippingDistrict?: string | null;
   shippingProvince: string;
   shippingCountry: string;
   orderNotes?: string | null;
@@ -52,6 +52,8 @@ export interface Order {
   currency: string;
   subtotal: number;
   shippingFee: number;
+  /** false: the shop has not quoted the fee yet, so 0 does not mean free. */
+  shippingFeeConfirmed: boolean;
   discountAmount: number;
   totalAmount: number;
   items: OrderItem[];
@@ -61,12 +63,15 @@ export interface Order {
 
 export interface CheckoutPayload {
   customerName: string;
-  customerEmail: string;
+  customerEmail?: string;
   customerPhone: string;
   shippingAddressLine1: string;
-  shippingWard?: string;
-  shippingDistrict: string;
+  shippingWard: string;
   shippingProvince: string;
   orderNotes?: string;
   paymentMethod: PaymentMethod;
+  /** Same key for every submit of one form, so a repeated click never creates a second order. */
+  checkoutKey: string;
+  /** What the customer saw; the server refuses the order if the price has changed since. */
+  expectedSubtotal: number;
 }

@@ -1,13 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/features/cart/context/cart-context';
-import { submitCheckout } from '@/features/order/data/order-api';
+import { rememberRecentOrder, submitCheckout } from '@/features/order/data/order-api';
 import type { PaymentMethod } from '@/features/order/model/order';
 import { formatVND } from '@/lib/format-currency';
 import { ShoppingBagIcon } from '@/components/layout/site-icons';
+
+/** crypto.randomUUID() is missing on plain http, e.g. when a phone opens the dev server over Wi-Fi. */
+function createCheckoutKey(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
 
 export function CheckoutForm() {
   const router = useRouter();
@@ -16,13 +23,13 @@ export function CheckoutForm() {
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [shippingProvince, setShippingProvince] = useState('Hồ Chí Minh');
-  const [shippingDistrict, setShippingDistrict] = useState('');
+  const [shippingProvince, setShippingProvince] = useState('');
   const [shippingWard, setShippingWard] = useState('');
   const [shippingAddressLine1, setShippingAddressLine1] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
 
+  const checkoutKey = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -32,34 +39,38 @@ export function CheckoutForm() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!customerName.trim() || !customerEmail.trim() || !customerPhone.trim()) {
-      setErrorMessage('Vui lòng nhập đầy đủ thông tin người nhận (Họ tên, Email, Số điện thoại).');
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setErrorMessage('Vui lòng nhập đầy đủ thông tin người nhận (họ tên, số điện thoại).');
       return;
     }
 
-    if (!shippingAddressLine1.trim() || !shippingDistrict.trim() || !shippingProvince.trim()) {
-      setErrorMessage('Vui lòng nhập đầy đủ địa chỉ giao hàng (Tỉnh/Thành, Quận/Huyện, Địa chỉ chi tiết).');
+    if (!shippingAddressLine1.trim() || !shippingWard.trim() || !shippingProvince.trim()) {
+      setErrorMessage('Vui lòng nhập đầy đủ địa chỉ giao hàng (tỉnh/thành, phường/xã, địa chỉ chi tiết).');
       return;
     }
 
     try {
       setIsSubmitting(true);
+      checkoutKey.current ??= createCheckoutKey();
       const order = await submitCheckout({
         customerName: customerName.trim(),
-        customerEmail: customerEmail.trim(),
+        customerEmail: customerEmail.trim() || undefined,
         customerPhone: customerPhone.trim(),
         shippingProvince: shippingProvince.trim(),
-        shippingDistrict: shippingDistrict.trim(),
-        shippingWard: shippingWard.trim() || undefined,
+        shippingWard: shippingWard.trim(),
         shippingAddressLine1: shippingAddressLine1.trim(),
         orderNotes: orderNotes.trim() || undefined,
         paymentMethod,
+        checkoutKey: checkoutKey.current,
+        expectedSubtotal: subtotal,
       });
 
-      await refreshCart();
+      rememberRecentOrder(order.orderNumber, order.customerPhone);
       router.push(`/orders/${order.orderNumber}`);
+      void refreshCart();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Đã có lỗi xảy ra khi đặt hàng.');
+      void refreshCart();
       setIsSubmitting(false);
     }
   };
@@ -75,7 +86,7 @@ export function CheckoutForm() {
     );
   }
 
-  if (items.length === 0) {
+  if (items.length === 0 && !isSubmitting) {
     return (
       <div className="flex min-h-80 flex-col items-center justify-center rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-[var(--shadow-subtle)]">
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-brand-soft)] text-[var(--color-brand-hover)]">
@@ -118,21 +129,21 @@ export function CheckoutForm() {
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Ví dụ: Nguyễn Văn A"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Email nhận thông báo <span className="text-rose-500">*</span>
+                Email (không bắt buộc)
               </label>
               <input
                 type="email"
-                required
+                autoComplete="email"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 placeholder="email@example.com"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
@@ -142,11 +153,12 @@ export function CheckoutForm() {
               </label>
               <input
                 type="tel"
+                autoComplete="tel"
                 required
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="0987654321"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                placeholder="Shop sẽ gọi số này để xác nhận"
+                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
           </div>
@@ -158,7 +170,7 @@ export function CheckoutForm() {
             2. Địa chỉ giao hàng
           </h2>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
                 Tỉnh / Thành phố <span className="text-rose-500">*</span>
@@ -168,53 +180,40 @@ export function CheckoutForm() {
                 required
                 value={shippingProvince}
                 onChange={(e) => setShippingProvince(e.target.value)}
-                placeholder="Hồ Chí Minh"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                placeholder="Ví dụ: Thanh Hóa"
+                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Quận / Huyện <span className="text-rose-500">*</span>
+                Phường / Xã <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
-                value={shippingDistrict}
-                onChange={(e) => setShippingDistrict(e.target.value)}
-                placeholder="Quận 1"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Phường / Xã
-              </label>
-              <input
-                type="text"
                 value={shippingWard}
                 onChange={(e) => setShippingWard(e.target.value)}
-                placeholder="Phường Bến Nghé"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                placeholder="Ví dụ: Xã Quảng Lợi"
+                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Địa chỉ chi tiết (Số nhà, tên đường) <span className="text-rose-500">*</span>
+                Địa chỉ chi tiết (thôn/xóm, số nhà, đường) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={shippingAddressLine1}
                 onChange={(e) => setShippingAddressLine1(e.target.value)}
-                placeholder="Ví dụ: 123 Đường Lê Lợi"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                placeholder="Ví dụ: Thôn 3, gần nhà văn hóa"
+                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
                 Ghi chú giao hàng (Tùy chọn)
               </label>
@@ -223,7 +222,7 @@ export function CheckoutForm() {
                 value={orderNotes}
                 onChange={(e) => setOrderNotes(e.target.value)}
                 placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi đến..."
-                className="mt-1.5 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
           </div>
@@ -282,10 +281,10 @@ export function CheckoutForm() {
                 />
                 <div>
                   <div className="text-sm font-semibold text-[var(--color-primary)]">
-                    Chuyển khoản ngân hàng (QR / STK)
+                    Chuyển khoản ngân hàng
                   </div>
                   <div className="text-xs text-[var(--color-muted)]">
-                    Thông tin số tài khoản và cú pháp chuyển tiền sẽ hiển thị sau khi tạo đơn
+                    Shop gửi số tài khoản khi gọi xác nhận đơn
                   </div>
                 </div>
               </div>
@@ -310,10 +309,8 @@ export function CheckoutForm() {
                   {item.thumbnailUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.thumbnailUrl} alt={item.productName} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[10px] text-[var(--color-muted)]">No img</div>
-                  )}
-                  <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-[10px] font-bold text-white">
+                  ) : null}
+                  <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-xs font-bold text-white">
                     x{item.quantity}
                   </span>
                 </div>
@@ -322,7 +319,7 @@ export function CheckoutForm() {
                   <div className="line-clamp-1 text-xs font-semibold text-[var(--color-primary)]">
                     {item.productName}
                   </div>
-                  <div className="text-[11px] text-[var(--color-muted)]">
+                  <div className="text-xs text-[var(--color-muted)]">
                     {item.variantTitle}
                   </div>
                   <div className="mt-0.5 text-xs font-bold text-[var(--color-brand-hover)]">
@@ -342,17 +339,17 @@ export function CheckoutForm() {
 
             <div className="flex justify-between pt-2.5 text-[var(--color-muted)]">
               <span>Phí vận chuyển</span>
-              <span className="font-semibold text-emerald-600">Miễn phí</span>
+              <span className="font-semibold text-[var(--color-primary)]">Shop báo khi xác nhận</span>
             </div>
 
             <div className="flex justify-between pt-2.5 text-base font-bold text-[var(--color-primary)]">
-              <span>Tổng thanh toán</span>
+              <span>Tiền hàng (chưa gồm ship)</span>
               <span className="text-xl text-[var(--color-brand-hover)]">{formatVND(subtotal)}</span>
             </div>
           </div>
 
           {errorMessage && (
-            <div className="mt-4 rounded-[var(--radius-control)] border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+            <div role="alert" className="mt-4 rounded-[var(--radius-control)] border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
               {errorMessage}
             </div>
           )}

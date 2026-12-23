@@ -23,13 +23,13 @@ const STORAGE_KEY = 'homestore_payment_configs';
 const defaultPaymentConfig: PaymentConfig = {
   codEnabled: true,
   codMaxLimit: 15000000,
-  bankEnabled: true,
-  bankName: 'MB Bank (Ngân hàng Quân Đội)',
-  accountNumber: '0987654321',
-  accountHolder: 'CÔNG TY TNHH HOMESTORE VIETNAM',
-  branch: 'Chi nhánh Sài Gòn',
-  transferSyntax: 'HS [Mã đơn hàng]',
-  vnpayEnabled: true,
+  bankEnabled: false,
+  bankName: '',
+  accountNumber: '',
+  accountHolder: '',
+  branch: '',
+  transferSyntax: '[Mã đơn hàng]',
+  vnpayEnabled: false,
   vnpaySandbox: true,
 };
 
@@ -79,6 +79,10 @@ export function AdminPaymentsManager() {
   };
 
   const handleMarkAsPaid = async (order: Order) => {
+    if (!order.shippingFeeConfirmed && ['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.orderStatus)) {
+      alert('Đơn này chưa có phí ship. Hãy mở đơn và nhập phí ship trước (0 nếu miễn phí).');
+      return;
+    }
     if (!confirm(`Xác nhận đã nhận tiền thanh toán cho đơn hàng ${order.orderNumber}?`)) return;
     try {
       await updateAdminOrderStatus(order.id, {

@@ -5,9 +5,15 @@ SET XACT_ABORT ON;
 
 USE [master];
 
-IF DB_ID(N'HomeStoreDb') IS NULL
+IF DB_ID(N'$(HOMESTORE_DB_NAME)') IS NULL
 BEGIN
-    EXEC (N'CREATE DATABASE [HomeStoreDb]');
+    EXEC (N'CREATE DATABASE [$(HOMESTORE_DB_NAME)]');
+END;
+
+-- Readers must not wait for writers: without this, customers adding to their carts at the same moment deadlock.
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'$(HOMESTORE_DB_NAME)' AND is_read_committed_snapshot_on = 0)
+BEGIN
+    ALTER DATABASE [$(HOMESTORE_DB_NAME)] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
 END;
 
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'homestore_app')
@@ -36,8 +42,10 @@ IF EXISTS (
 BEGIN
     THROW 51000, 'Application and migration logins must not belong to fixed server roles.', 1;
 END;
+GO
 
-USE [HomeStoreDb];
+-- USE is resolved when its batch is compiled, so the database must exist before this batch starts.
+USE [$(HOMESTORE_DB_NAME)];
 
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'homestore_app')
 BEGIN

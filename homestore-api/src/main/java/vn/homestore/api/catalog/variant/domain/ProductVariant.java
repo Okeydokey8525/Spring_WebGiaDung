@@ -87,6 +87,7 @@ public class ProductVariant {
         this.sortOrder = sortOrder != null ? sortOrder : 0;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = this.createdAt;
+        syncArchivedAt();
     }
 
     public void update(
@@ -112,8 +113,18 @@ public class ProductVariant {
             this.currency = currency;
         }
         this.status = status != null ? status : this.status;
+        syncArchivedAt();
         this.sortOrder = sortOrder != null ? sortOrder : this.sortOrder;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    /** The database rejects a row whose status and archived_at disagree. */
+    private void syncArchivedAt() {
+        if (status != VariantStatus.ARCHIVED) {
+            archivedAt = null;
+        } else if (archivedAt == null) {
+            archivedAt = LocalDateTime.now();
+        }
     }
 
     public void archive() {

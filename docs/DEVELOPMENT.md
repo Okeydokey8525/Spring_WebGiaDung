@@ -129,11 +129,11 @@ Script này mở 2 cửa sổ PowerShell mới (một cho API, một cho web).
 
 Ứng dụng sẽ:
 
-1. Chạy Flyway migration **V1 → V13** tự động (vài giây)
-2. Tạo 2 tài khoản: `admin@homestore.vn` và một tài khoản có sẵn (xem
-   [`AI_SECURITY.md`](AI_SECURITY.md) mục 5.1)
+1. Chạy Flyway migration tự động (vài giây)
+2. Tạo tài khoản quản trị từ `ADMIN_EMAIL`, `ADMIN_PASSWORD` trong `infrastructure/.env` nếu chưa có
 
-> ⚠️ **Mật khẩu admin được ghi đè mỗi lần khởi động.** Xem KI-03.
+> Kéo code mới về thì chạy lại `infrastructure\bootstrap.ps1` một lần: nó tạo thêm database test và bật chế độ đọc
+> không chờ khóa. Chạy lại nhiều lần không mất dữ liệu.
 > ⚠️ Cần biết `MIGRATION_DB_USERNAME` / `MIGRATION_DB_PASSWORD` phải có trong `.env`,
 > nếu không app **không khởi động** (không có giá trị mặc định — chủ ý để fail sớm).
 
@@ -191,7 +191,7 @@ cd homestore-api
 
 .\mvnw.cmd -B -o test-compile     # compile main + test, KHÔNG cần DB
 .\mvnw.cmd -B test-compile        # bỏ -o nếu cần tải dependency mới
-.\mvnw.cmd test                   # chạy 176 test — CẦN SQL Server đang chạy
+.\mvnw.cmd test                   # chạy toàn bộ test — CẦN SQL Server đang chạy
 .\mvnw.cmd spring-boot:run        # chạy app (tương đương .\run-api.ps1)
 .\mvnw.cmd clean                  # xoá target/
 ```
@@ -224,30 +224,16 @@ Không có `npm test` — **frontend không có test nào**.
 | `npm run build` | ✅ **PASS** (exit 0) | 38 route build thành công |
 | `npm run lint` | ❌ **FAIL** (exit 1) | **10 errors, 5 warnings** |
 | `npm run format:check` | ⚠️ **CHƯA CHẠY** | — |
-| `.\mvnw.cmd test` | ⚠️ **CHƯA CHẠY** | Docker daemon không chạy |
+| `.\mvnw.cmd test` | ✅ **190/190** (2026-12-23) | Cần Docker và đã chạy `bootstrap.ps1` |
 
-### 7.1 Vì sao chưa chạy được 176 test backend
+### 7.1 Test backend cần SQL Server
 
-```text
-$ docker ps
-failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine;
-check if the path is correct and if the daemon is running
-```
+Mọi test chạy với SQL Server thật, không có H2 hay Testcontainers, nhưng ở database riêng `HomeStoreTestDb`
+(`src/test/resources/config/application.yaml`) nên không đụng dữ liệu của shop.
 
-Mọi test đều là `@SpringBootTest` không mock database:
+### 7.2 Lỗi lint có từ trước
 
-| Mục | Kết quả |
-|---|---|
-| Tổng test | **176** trong **14** file |
-| Framework | 100% `@SpringBootTest` + MockMvc |
-| `@Disabled` | 0 |
-| H2 / Testcontainers | **KHÔNG có** |
-| `src/test/resources` | **KHÔNG có** |
-| Profile test riêng | **KHÔNG có** |
-
-Nghĩa là: **không có cách nào chạy test mà không cần SQL Server thật.**
-
-### 7.2 15 lỗi lint
+> Danh sách chép ngày 2026-10-02; chạy `npm run lint` để xem hiện tại (10 lỗi, 4 cảnh báo).
 
 **10 errors** — cùng rule `react-hooks/set-state-in-effect`:
 
@@ -328,7 +314,7 @@ npm run start
 | `FlywayException: No password configured for user` | Thiếu `MIGRATION_DB_PASSWORD` | Thêm vào `.env`. App fail sớm — có chủ ý |
 | `Port 18080 was already in use` | Backend đang chạy | Tắt process cũ, hoặc đặt `SERVER_PORT` khác **và** sửa `HOMESTORE_API_ORIGIN` |
 | Trang admin báo 403 | Chưa đăng nhập, hoặc tài khoản không có role `ADMIN` | Đăng nhập tài khoản admin |
-| Sửa profile / đổi mật khẩu báo lỗi | **Bug KI-02** — endpoint bị `denyAll()` chặn | Xem [`AI_SECURITY.md`](AI_SECURITY.md) mục 2.1 |
+| Test báo không mở được `HomeStoreTestDb` | Chưa chạy lại `bootstrap.ps1` | `cd infrastructure; .\bootstrap.ps1` |
 | `docker compose up` không tạo DB | Đúng — compose chỉ chạy SQL Server | Chạy thêm `.\bootstrap.ps1` |
 | Test fail với lỗi kết nối DB | Docker daemon chưa chạy | `docker ps` phải ra danh sách |
 | `npm run build` lỗi font | `next/font/google` cần mạng | Kết nối mạng hoặc chạy lại khi có mạng |

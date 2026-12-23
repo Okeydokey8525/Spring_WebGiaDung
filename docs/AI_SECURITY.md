@@ -35,30 +35,16 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 | 6 | GET | `/api/v1/products`, `/api/v1/products/**` | `permitAll` | 114-120 |
 | 7 | ANY | `/api/v1/cart`, `/api/v1/cart/**` | `permitAll` | 121 |
 | 8 | POST | `/api/v1/checkout` | `permitAll` | 122 |
-| 9 | GET | `/api/v1/orders/my-orders` | `authenticated` | 123 |
-| 10 | GET | `/api/v1/orders/**` | `permitAll` | 124 |
+| 9 | POST | `/api/v1/orders/lookup` | `permitAll` (cần mã đơn + SĐT) | — |
+| 10 | GET | `/api/v1/orders/**` | `authenticated` (chỉ chủ đơn) | — |
 | 11 | ANY | `/api/v1/admin/**` | `hasRole("ADMIN")` | 125 |
-| 12 | GET | `/api/v1/auth/me` | `authenticated` | 126 |
+| 12 | GET / PUT | `/api/v1/auth/me`; `/api/v1/auth/profile`, `/api/v1/auth/password` | `authenticated` | — |
 | 13 | **ANY** | **mọi thứ khác** | **`denyAll`** | 127 |
 
 ### 2.1 Hệ quả của `denyAll()` mặc định
 
-Đây là **điểm tốt** (fail-closed). Nhưng nghĩa là endpoint mới không khai báo sẽ trả 403 dù code chạy đúng.
-
-**Endpoint ĐANG BỊ chặn oan** — không có dòng nào khớp:
-
-| Method | Path | Controller | Trạng thái |
-|---|---|---|---|
-| PUT | `/api/v1/auth/profile` | `AuthController.java:98` | **403 với mọi user, kể cả ADMIN** |
-| PUT | `/api/v1/auth/password` | `AuthController.java:103` | **403 với mọi user** |
-
-Cả 2 đều **được frontend gọi**: `features/account/data/account-api.ts:19` và `:44`.
-Frontend xử lý `!response.ok` ⇒ hiển thị lỗi chung, không phân biệt 403.
-
-**Đã verify:** Grep `auth/profile|auth/password` trong `homestore-api/src/test` → **0 kết quả**.
-⇒ Không có test nào cover 2 endpoint này, nên regression này không bị bắt.
-
-> **Đây là bug đã xác nhận (CONFIRMED), severity cao.** Xem mục 5, ID S2.
+Fail-closed: endpoint mới không khai báo sẽ trả 403 dù code đúng. `PUT /auth/profile` và `/auth/password` từng hỏng
+vì lý do này (S2, đã sửa 2026-12-23).
 
 ### 2.2 Endpoint `authenticated` nhưng còn check thủ công
 
@@ -74,30 +60,12 @@ thay vì 403. Nhưng vì dòng 123 chặn anonymous trước, nhánh này gần 
 
 ## 3. IDOR — endpoint không giới hạn theo chủ sở hữu
 
-### 3.1 `GET /api/v1/orders/{orderNumber}` — permitAll (S1, nghiêm trọng)
+### 3.1 Xem đơn hàng (S1, đã sửa 2026-12-23)
 
-```
-SecurityConfig.java:124   GET /api/v1/orders/**  →  permitAll
-OrderController.java:28-31  getOrder(orderNumber) → orderService.getOrderByOrderNumber(orderNumber)
-OrderService.java:135-141   findByOrderNumber(...).orElseThrow(ResourceNotFoundException)
-```
-
-**Không có kiểm tra `order.getUserId()` so với user hiện tại.** Ai biết `orderNumber` đều đọc được
-toàn bộ `OrderResponse`, gồm: `customerEmail`, `customerPhone`, `shippingAddressLine1`,
-`shippingWard`, `shippingDistrict`, `shippingProvince`, `orderNotes` (`OrderResponse` qua
-`OrderService.mapToOrderResponse()` `:221-245`).
-
-**Khả năng đoán order number:** `generateOrderNumber()` (`OrderService.java:248-252`) =
-`"HS-" + yyyyMMdd + "-" + 6 ký tự hex uppercase từ UUID`.
-
-```java
-String randomSuffix = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-```
-
-6 ký tự hex = 16^6 = **16.777.216** khả năng **cho mỗi ngày**. Không có rate limit
-(xem S5), không có CAPTCHA. Đây là **đường dẫn enumeration thực tế** tới PII khách hàng.
-
-**Trạng thái: CONFIRMED** (đọc code, không cần chạy).
+- `GET /orders/{orderNumber}`: phải đăng nhập và là chủ đơn, nếu không trả 404. Admin dùng `/admin/orders/**`.
+- `POST /orders/lookup` {orderNumber, phone}: cho khách không có tài khoản. Sai mã hay sai SĐT đều trả **cùng một** 404.
+  SĐT nằm trong body, không nằm trên URL.
+- Còn thiếu: giới hạn số lần thử (KI-27).
 
 ### 3.2 Cart — permitAll nhưng có owner check
 
@@ -196,59 +164,29 @@ Bảo vệ CSRF **đúng và đầy đủ** cho mọi endpoint. Điểm yếu kh
 
 | ID | Mức | Vấn đề | Evidence | Trạng thái |
 |---|---|---|---|---|
-| **S1** | **CAO** | `GET /api/v1/orders/{orderNumber}` permitAll, không check owner, order number đoán được (16^6/ngày) | `SecurityConfig.java:124`, `OrderController.java:28`, `OrderService.java:248-252` | **CONFIRMED** |
-| **S2** | **CAO** | `PUT /api/v1/auth/profile` và `/password` bị `denyAll()` chặn ⇒ tính năng hỏng, không có test cover | `SecurityConfig.java:127`, `AuthController.java:98,103`; grep test → 0 | **CONFIRMED** |
-| **S3** | **CAO** | Mật khẩu admin hardcode trong source, **ghi đè mỗi lần boot** | `AdminAccountInitializer.java:19,35,41,60` | **CONFIRMED** |
+| ~~S1~~ | — | Xem đơn chỉ bằng mã đơn | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
+| ~~S2~~ | — | `/auth/profile`, `/auth/password` bị chặn oan | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
+| ~~S3~~ | — | Mật khẩu admin trong source | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | **S4** | **TRUNG BÌNH** | Không rate limit login/register ⇒ brute force + account enumeration | Không có dependency rate-limit trong `pom.xml:32-88` | **CONFIRMED thiếu** |
 | **S5** | **TRUNG BÌNH** | `POST /api/v1/checkout` permitAll, không rate limit ⇒ tạo đơn giả hàng loạt, trừ kho thật | `SecurityConfig.java:122`, `OrderService.java:68-70` | **CONFIRMED thiếu** |
 | **S6** | **TRUNG BÌNH** | Cookie session và cart token không có `Secure`/`SameSite` | `CartController.java:116-120`; `application.yaml` không có config | **CONFIRMED thiếu** |
-| **S7** | **TRUNG BÌNH** | Email cá nhân hardcode, tự động bị nâng role `ADMIN` **mỗi lần boot** | `AdminAccountInitializer.java:18,58-63` | **CONFIRMED** |
+| ~~S7~~ | — | Email cá nhân tự lên `ADMIN` | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | **S8** | **TRUNG BÌNH** | `/admin` không có server-side auth guard; render UI admin cho mọi khách | `app/admin/layout.tsx:13-19` (chỉ `<AdminShell>`); `admin-shell.tsx:28-33` chỉ check client-side | **CONFIRMED** |
 | **S9** | **THẤP** | `/dev/design-system` public, không guard (chỉ `robots: noindex`) | `app/dev/design-system/page.tsx:13` | **CONFIRMED** |
 | **S10** | **THẤP** | Không có security header từ Next (`next.config.ts` không khai `headers()`) | `next.config.ts:7-16` | **CONFIRMED thiếu** |
-| **S11** | **THẤP** | Không optimistic lock ở `InventoryItem` ⇒ lost update kho | Grep `@Version` → 0 | **SUSPECTED** |
+| ~~S11~~ | — | Bán lố do không khóa tồn kho | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | **S12** | **THẤP** | `cost_price` không lộ ra public DTO | `PublicProductService.java:198-209` | **ĐÃ ĐÚNG** |
 | **S13** | **THẤP** | `AdminCustomerResponse` trả `totalSpent` cho admin — cần đảm bảo chỉ ADMIN thấy | `AdminCustomerController.java:19-22` + `SecurityConfig.java:125` | **ĐÃ ĐÚNG** |
 
-### 5.1 Chi tiết S3 — `AdminAccountInitializer`
+### 5.1 Tài khoản admin đầu tiên
 
-```java
-// AdminAccountInitializer.java:17-19
-public static final String DEFAULT_ADMIN_EMAIL = "admin@homestore.vn";
-public static final String DEFAULT_USER_EMAIL = "leducluong.08052005@gmail.com";
-public static final String DEFAULT_ADMIN_PASSWORD = "Admin@123456";
-```
+`AdminAccountInitializer` đọc `ADMIN_EMAIL`, `ADMIN_PASSWORD` (tối thiểu 12 ký tự). Chỉ tạo khi email chưa tồn tại;
+không ghi đè mật khẩu, không nâng quyền tài khoản có sẵn. Bỏ trống ⇒ không làm gì.
+Mật khẩu cũ vẫn còn trong lịch sử Git ⇒ coi như đã lộ, không dùng lại ở bất kỳ đâu.
 
-Chạy mỗi lần boot (`ApplicationRunner.run()` `:34`):
+### 5.2 Mã đơn hàng
 
-| Hành động | Dòng | Tác động |
-|---|---|---|
-| Set `role=ADMIN` + **ghi đè password** cho `admin@homestore.vn` | `:38-55` | Không rotate được mật khẩu admin qua app |
-| Set `role=ADMIN` + **ghi đè password** cho email cá nhân (nếu tồn tại) | `:58-63` | Tự động nâng quyền |
-| **KHÔNG có điều kiện profile** | — | Chạy ở mọi môi trường |
-
-Mật khẩu `Admin@123456` **đã bị document công khai** trong `HOW_TO_RUN.md:117`.
-
-Mâu thuẫn tài liệu: `infrastructure/BOOTSTRAP.md:31-32` nói
-*"Existing login passwords are deliberately not overwritten on rerun"* — đúng cho DB login,
-nhưng `AdminAccountInitializer` lại ghi đè **mật khẩu user ứng dụng** mỗi lần boot.
-
-### 5.2 Chi tiết S1 — order enumeration
-
-Order number format: `HS-{yyyyMMdd}-{6 hex uppercase}` (`OrderService.java:249-251`).
-
-```java
-String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-String randomSuffix = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-return "HS-" + datePart + "-" + randomSuffix;
-```
-
-6 ký tự từ UUID hex ⇒ **16.777.216** giá trị/ngày. Không rate limit, không lockout
-(`SecurityConfig.java:107-109` `IF_REQUIRED` + `ChangeSessionIdAuthenticationStrategy` — không có
-`SessionAuthenticationException` counter).
-
-Để khai thác cần: dự đoán ngày (biết) + thử 16.7M giá trị. Khả thi với script đơn giản nếu
-không có rate limit. **Chưa reproduce thực tế** vì cần môi trường chạy.
+`HS-{yyyyMMdd}-{6 hex}`: đoán được nếu thử đủ nhiều, nên mã đơn không bao giờ được dùng làm bằng chứng sở hữu.
 
 ## 6. Secret handling
 
@@ -260,17 +198,9 @@ không có rate limit. **Chưa reproduce thực tế** vì cần môi trường 
 | `infrastructure/sql/bootstrap/bootstrap.sql` | Dùng placeholder `$(HOMESTORE_APP_PASSWORD)` — an toàn |
 | `bootstrap.ps1` | Truyền secret qua **env var**, không qua argv (`BOOTSTRAP.md:21-23`) |
 
-### 6.1 SECRET DETECTED — KHÔNG ghi giá trị vào tài liệu
+### 6.1 Secret từng nằm trong source
 
-| File:dòng | Loại | Ghi chú |
-|---|---|---|
-| `AdminAccountInitializer.java:18` | Email tài khoản cá nhân | Bị nâng `ADMIN` mỗi lần boot (S7) |
-| `AdminAccountInitializer.java:19` | Mật khẩu admin plaintext | `ApplicationRunner`, mọi profile (S3) |
-| `HOW_TO_RUN.md:116-117` | Email + mật khẩu admin | Đã public trong repo |
-
-> Theo nguyên tắc `PROMPT_TEMPLATE_AI_DOCS.md` mục 0.6 và `nguyen-tac-lam-viec-dai.md` mục 2,
-> tài liệu audit **không tái ghi lại giá trị secret**. Ở đây giá trị đã nằm sẵn trong repo và
-> được trích dẫn theo `file:line` để maintainer tự kiểm tra — nhưng nên coi là đã lộ.
+Email và mật khẩu admin cũ đã bỏ khỏi source và tài liệu (2026-12-23), nhưng còn trong lịch sử Git.
 
 ## 7. Upload
 

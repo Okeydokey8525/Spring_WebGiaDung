@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import type { Order, OrderStatus, PaymentStatus } from '@/features/order/model/order';
-import { updateAdminOrderStatus } from '../data/admin-order-api';
+import { formatShippingAddress, formatShippingFee } from '@/features/order/model/order-format';
+import { updateAdminOrderStatus, updateAdminShippingFee } from '../data/admin-order-api';
 import { formatVND } from '@/lib/format-currency';
 
 interface AdminOrderDetailViewProps {
@@ -43,9 +44,38 @@ function getPaymentStatusBadge(status: PaymentStatus) {
 export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps) {
   const [order, setOrder] = useState<Order>(initialOrder);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [feeInput, setFeeInput] = useState(
+    initialOrder.shippingFeeConfirmed ? String(initialOrder.shippingFee) : ''
+  );
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  const canEditFee =
+    ['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.orderStatus) &&
+    order.paymentStatus === 'PENDING';
+
+  const handleSaveFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsUpdating(true);
+      setFeedback(null);
+      setOrder(await updateAdminShippingFee(order.id, Number(feeInput)));
+      setFeedback({ type: 'success', message: 'Đã lưu phí ship và tính lại tổng tiền.' });
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Không thể lưu phí ship.',
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   const handleStatusChange = async (newStatus: OrderStatus, newPaymentStatus?: PaymentStatus) => {
+    if (newStatus === 'SHIPPED' && !order.shippingFeeConfirmed) {
+      setFeedback({ type: 'error', message: 'Nhập phí ship trước (0 nếu miễn phí), vì sau bước này sẽ không sửa được nữa.' });
+      return;
+    }
+
     if (newStatus === 'CANCELLED') {
       if (!confirm('Bạn có chắc chắn muốn HỦY đơn hàng này? Toàn bộ số lượng sản phẩm trong đơn sẽ tự động được hoàn trả vào tồn kho kho hàng.')) {
         return;
@@ -72,6 +102,11 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
   };
 
   const handleMarkAsPaid = async () => {
+    if (canEditFee && !order.shippingFeeConfirmed) {
+      setFeedback({ type: 'error', message: 'Nhập phí ship trước (0 nếu miễn phí), vì sau bước này sẽ không sửa được nữa.' });
+      return;
+    }
+
     try {
       setIsUpdating(true);
       setFeedback(null);
@@ -230,6 +265,34 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
             </button>
           )}
         </div>
+
+        {canEditFee && (
+          <form onSubmit={handleSaveFee} className="mt-4 flex flex-wrap items-end gap-2.5 border-t border-slate-100 pt-4">
+            <label className="text-xs font-semibold text-slate-700">
+              Phí ship (đồng), nhập 0 nếu miễn phí
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                required
+                value={feeInput}
+                onChange={(e) => setFeeInput(e.target.value)}
+                className="mt-1 block h-10 w-56 rounded-lg border border-slate-300 px-3 text-sm font-bold text-slate-900 outline-none focus:border-slate-900"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={isUpdating}
+              className="h-10 rounded-lg bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              Lưu phí ship
+            </button>
+            {!order.shippingFeeConfirmed && (
+              <span className="pb-2.5 text-xs font-semibold text-amber-700">Chưa báo phí ship cho khách</span>
+            )}
+          </form>
+        )}
       </div>
 
       {/* 2-Column layout */}
@@ -241,15 +304,13 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
               <span className="font-bold uppercase tracking-wider text-slate-400">Khách hàng</span>
               <div className="mt-1 text-sm font-semibold text-slate-800">{order.customerName}</div>
               <div className="text-slate-600">{order.customerPhone}</div>
-              <div className="text-slate-600">{order.customerEmail}</div>
+              {order.customerEmail && <div className="text-slate-600">{order.customerEmail}</div>}
             </div>
 
             <div className="border-t border-slate-100 pt-3">
               <span className="font-bold uppercase tracking-wider text-slate-400">Địa chỉ nhận hàng</span>
               <div className="mt-1 text-slate-800">
-                {order.shippingAddressLine1}
-                {order.shippingWard ? `, ${order.shippingWard}` : ''}
-                {`, ${order.shippingDistrict}, ${order.shippingProvince}`}
+                {formatShippingAddress(order)}
               </div>
             </div>
 
@@ -329,8 +390,8 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>Phí vận chuyển</span>
-                  <span className="font-semibold text-emerald-600">
-                    {order.shippingFee === 0 ? 'Miễn phí' : formatVND(order.shippingFee)}
+                  <span className="font-semibold text-slate-800">
+                    {order.shippingFeeConfirmed ? formatShippingFee(order) : 'Chưa báo'}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900">

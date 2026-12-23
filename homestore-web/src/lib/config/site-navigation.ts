@@ -19,6 +19,7 @@ export const footerNavigation = {
     { label: 'Tất cả sản phẩm', href: '/products' },
     { label: 'Danh mục', href: '/products#catalog-categories' },
     { label: 'Tìm kiếm sản phẩm', href: '/products#catalog-search' },
+    { label: 'Tra cứu đơn hàng', href: '/orders' },
   ],
   brand: [
     { label: 'Trang chủ', href: '/' },

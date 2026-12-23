@@ -96,7 +96,7 @@ export function AdminProductsTable() {
                       {p.slug}
                     </td>
                     <td className="px-4 py-3.5">
-                      {p.active ? (
+                      {p.status === 'ACTIVE' ? (
                         <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
                           Đang bán
                         </span>

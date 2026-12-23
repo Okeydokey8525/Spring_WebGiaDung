@@ -1,9 +1,8 @@
 import { getCsrfToken } from '@/lib/auth/client';
 
 const ADMIN_PRODUCTS_ROOT = '/api/backend/v1/admin/products';
-const ADMIN_VARIANTS_ROOT = '/api/backend/v1/admin/variants';
-const ADMIN_INVENTORY_ROOT = '/api/backend/v1/admin/inventory';
-const ADMIN_MEDIA_ROOT = '/api/backend/v1/admin/media';
+
+export type CatalogStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
 export interface AdminProduct {
   id: number;
@@ -15,8 +14,7 @@ export interface AdminProduct {
   description?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
-  active: boolean;
-  archived: boolean;
+  status: CatalogStatus;
 }
 
 export interface AdminVariant {
@@ -29,7 +27,9 @@ export interface AdminVariant {
   compareAtPrice?: number | null;
   costPrice?: number | null;
   currency: string;
-  active: boolean;
+  status: CatalogStatus;
+  sortOrder: number;
+  attributes: { productAttributeId: number; attributeValueId: number }[];
 }
 
 export interface AdminMedia {
@@ -41,16 +41,6 @@ export interface AdminMedia {
   mediaType: string;
   isPrimary: boolean;
   sortOrder: number;
-}
-
-export interface AdminInventory {
-  id: number;
-  variantId: number;
-  quantityOnHand: number;
-  reservedQuantity: number;
-  availableQuantity: number;
-  lowStockThreshold: number;
-  allowBackorder: boolean;
 }
 
 export async function fetchAdminProducts(): Promise<AdminProduct[]> {
@@ -215,9 +205,9 @@ export async function updateAdminProduct(
     slug: string;
     shortDescription?: string;
     description?: string;
-    seoTitle?: string;
-    seoDescription?: string;
-    active: boolean;
+    seoTitle?: string | null;
+    seoDescription?: string | null;
+    status: CatalogStatus;
   }
 ): Promise<AdminProduct> {
   const csrf = await getCsrfToken();
@@ -243,20 +233,30 @@ export async function updateAdminProduct(
 }
 
 export async function updateAdminVariant(
-  variantId: number,
-  payload: {
-    sku: string;
-    barcode?: string;
-    title: string;
-    price: number;
-    compareAtPrice?: number;
-    costPrice?: number;
-    active: boolean;
-  }
+  variant: AdminVariant,
+  changes: Partial<Pick<AdminVariant, 'sku' | 'title' | 'price' | 'compareAtPrice' | 'costPrice' | 'status'>>
 ): Promise<AdminVariant> {
   const csrf = await getCsrfToken();
+  // The endpoint replaces the whole variant, so everything that did not change has to be sent back too.
+  const { sku, barcode, title, price, compareAtPrice, costPrice, currency, status, sortOrder } = variant;
+  const payload = {
+    sku,
+    barcode,
+    title,
+    price,
+    compareAtPrice,
+    costPrice,
+    currency,
+    status,
+    sortOrder,
+    attributes: variant.attributes.map(({ productAttributeId, attributeValueId }) => ({
+      productAttributeId,
+      attributeValueId,
+    })),
+    ...changes,
+  };
 
-  const response = await fetch(`${ADMIN_VARIANTS_ROOT}/${variantId}`, {
+  const response = await fetch(`${ADMIN_PRODUCTS_ROOT}/${variant.productId}/variants/${variant.id}`, {
     method: 'PUT',
     credentials: 'include',
     cache: 'no-store',
@@ -274,36 +274,6 @@ export async function updateAdminVariant(
   }
 
   return (await response.json()) as AdminVariant;
-}
-
-export async function updateAdminInventory(
-  variantId: number,
-  payload: {
-    quantityOnHand: number;
-    lowStockThreshold: number;
-    allowBackorder: boolean;
-  }
-): Promise<AdminInventory> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(`${ADMIN_INVENTORY_ROOT}/variant/${variantId}`, {
-    method: 'PUT',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể cập nhật tồn kho');
-  }
-
-  return (await response.json()) as AdminInventory;
 }
 
 export async function createAdminMedia(

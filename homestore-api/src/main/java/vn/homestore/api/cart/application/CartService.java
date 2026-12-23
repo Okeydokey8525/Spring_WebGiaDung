@@ -102,6 +102,11 @@ public class CartService {
         return mapToCartResponse(cartOpt.get());
     }
 
+    /** Serialises checkouts of one cart; must run inside the checkout transaction. */
+    public void lockForCheckout(String sessionToken, Long userId) {
+        findCart(sessionToken, userId).ifPresent(cart -> cartRepository.findByIdForUpdate(cart.getId()));
+    }
+
     public CartResponse addItem(String sessionToken, Long userId, AddToCartRequest request) {
         Cart cart = getOrCreateCartEntity(sessionToken, userId);
 
@@ -247,9 +252,13 @@ public class CartService {
 
             InventoryItem inv = inventoryMap.get(variant.getId());
             int availableQty = inv != null ? inv.getAvailableQuantity() : 999;
-            boolean inStock = inv == null || inv.getStatus() != InventoryStatus.OUT_OF_STOCK;
+            boolean onSale = variant.getStatus() == VariantStatus.ACTIVE
+                    && product != null && product.getStatus() == ProductStatus.ACTIVE;
+            boolean inStock = onSale && (inv == null || inv.getStatus() != InventoryStatus.OUT_OF_STOCK);
 
-            BigDecimal lineTotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+            // Always the current price: the one stored on the cart item may be days old.
+            BigDecimal unitPrice = variant.getPrice();
+            BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             totalItemCount += item.getQuantity();
             subtotal = subtotal.add(lineTotal);
 
@@ -264,7 +273,7 @@ public class CartService {
                     variant.getTitle(),
                     variant.getSku(),
                     thumbnailUrl,
-                    item.getUnitPrice(),
+                    unitPrice,
                     variant.getCompareAtPrice(),
                     item.getQuantity(),
                     lineTotal,

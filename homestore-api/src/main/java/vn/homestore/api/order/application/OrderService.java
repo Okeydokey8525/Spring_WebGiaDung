@@ -12,13 +12,16 @@ import vn.homestore.api.cart.api.CartItemResponse;
 import vn.homestore.api.cart.api.CartResponse;
 import vn.homestore.api.cart.application.CartService;
 import vn.homestore.api.common.error.InvalidRequestException;
+import vn.homestore.api.common.error.ResourceConflictException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
+import vn.homestore.api.common.text.PhoneNumbers;
 import vn.homestore.api.inventory.api.AdjustStockRequest;
 import vn.homestore.api.inventory.application.InventoryService;
 import vn.homestore.api.order.api.CheckoutRequest;
 import vn.homestore.api.order.api.OrderItemResponse;
 import vn.homestore.api.order.api.OrderResponse;
 import vn.homestore.api.order.api.UpdateOrderStatusRequest;
+import vn.homestore.api.order.api.UpdateShippingFeeRequest;
 import vn.homestore.api.order.domain.Order;
 import vn.homestore.api.order.domain.OrderItem;
 import vn.homestore.api.order.domain.OrderStatus;
@@ -30,8 +33,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -58,15 +64,46 @@ public class OrderService {
     }
 
     public OrderResponse checkout(String sessionToken, Long userId, CheckoutRequest request) {
+        String customerPhone = PhoneNumbers.normalize(request.customerPhone());
+        if (!PhoneNumbers.isValid(customerPhone)) {
+            throw new InvalidRequestException("Số điện thoại không hợp lệ, vui lòng kiểm tra lại");
+        }
+
+        // A second submit of the same cart waits here, then finds the order created by the first one.
+        cartService.lockForCheckout(sessionToken, userId);
+        if (request.checkoutKey() != null) {
+            Optional<Order> existing = orderRepository.findByCheckoutKey(request.checkoutKey());
+            if (existing.isPresent()) {
+                Order order = existing.get();
+                return mapToOrderResponse(order, orderItemRepository.findAllByOrderId(order.getId()));
+            }
+        }
+
         CartResponse cart = cartService.getCart(sessionToken, userId);
 
         if (cart.items() == null || cart.items().isEmpty()) {
-            throw new InvalidRequestException("Cannot place an order with an empty cart");
+            throw new InvalidRequestException("Giỏ hàng đang trống");
         }
 
-        // Deduct inventory for all items in the cart
         for (CartItemResponse item : cart.items()) {
-            inventoryService.deductStock(item.variantId(), item.quantity());
+            if (!item.inStock()) {
+                throw outOfStock(item);
+            }
+        }
+        if (request.expectedSubtotal() != null && request.expectedSubtotal().compareTo(cart.subtotal()) != 0) {
+            throw new ResourceConflictException("Giá hoặc giỏ hàng vừa thay đổi, vui lòng kiểm tra lại trước khi đặt");
+        }
+
+        // Fixed lock order, so two carts holding the same products cannot deadlock each other.
+        List<CartItemResponse> itemsInLockOrder = cart.items().stream()
+                .sorted(Comparator.comparing(CartItemResponse::variantId))
+                .toList();
+        for (CartItemResponse item : itemsInLockOrder) {
+            try {
+                inventoryService.deductStock(item.variantId(), item.quantity());
+            } catch (InvalidRequestException ex) {
+                throw outOfStock(item);
+            }
         }
 
         String orderNumber = generateOrderNumber();
@@ -78,14 +115,14 @@ public class OrderService {
                 orderNumber,
                 userId,
                 request.customerName().trim(),
-                request.customerEmail().trim(),
-                request.customerPhone().trim(),
+                trimToNull(request.customerEmail()),
+                customerPhone,
                 request.shippingAddressLine1().trim(),
-                request.shippingWard() != null ? request.shippingWard().trim() : null,
-                request.shippingDistrict().trim(),
+                request.shippingWard().trim(),
+                trimToNull(request.shippingDistrict()),
                 request.shippingProvince().trim(),
                 "VN",
-                request.orderNotes() != null ? request.orderNotes().trim() : null,
+                trimToNull(request.orderNotes()),
                 request.paymentMethod(),
                 PaymentStatus.PENDING,
                 OrderStatus.PENDING,
@@ -93,7 +130,8 @@ public class OrderService {
                 cart.subtotal(),
                 shippingFee,
                 discountAmount,
-                totalAmount
+                totalAmount,
+                request.checkoutKey()
         );
 
         order = orderRepository.save(order);
@@ -132,12 +170,26 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse getOrderByOrderNumber(String orderNumber) {
+    public OrderResponse getOwnOrder(String orderNumber, Long userId) {
         Order order = orderRepository.findByOrderNumber(orderNumber)
+                .filter(found -> userId.equals(found.getUserId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
         List<OrderItem> items = orderItemRepository.findAllByOrderId(order.getId());
         return mapToOrderResponse(order, items);
+    }
+
+    /** For guests. A wrong phone gives the same answer as an unknown order number. */
+    @Transactional(readOnly = true)
+    public OrderResponse lookupOrder(String orderNumber, String phone) {
+        String normalizedPhone = PhoneNumbers.normalize(phone);
+        Order order = orderRepository.findByOrderNumber(orderNumber.trim().toUpperCase(Locale.ROOT))
+                .filter(found -> PhoneNumbers.isValid(normalizedPhone)
+                        && normalizedPhone.equals(PhoneNumbers.normalize(found.getCustomerPhone())))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Không tìm thấy đơn hàng khớp với mã đơn và số điện thoại này"));
+
+        return mapToOrderResponse(order, orderItemRepository.findAllByOrderId(order.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -164,13 +216,30 @@ public class OrderService {
         return mapToOrderResponse(order, items);
     }
 
-    public OrderResponse adminUpdateOrderStatus(Long id, UpdateOrderStatusRequest request) {
-        Order order = orderRepository.findById(id)
+    public OrderResponse adminUpdateShippingFee(Long id, UpdateShippingFeeRequest request) {
+        Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        if (!order.getOrderStatus().isBeforeShipping() || order.getPaymentStatus() != PaymentStatus.PENDING) {
+            throw new ResourceConflictException("Chỉ sửa được phí ship khi đơn chưa giao và chưa thanh toán");
+        }
+
+        order.confirmShippingFee(request.shippingFee());
+        return mapToOrderResponse(orderRepository.save(order), orderItemRepository.findAllByOrderId(id));
+    }
+
+    public OrderResponse adminUpdateOrderStatus(Long id, UpdateOrderStatusRequest request) {
+        Order order = orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        if (!order.getOrderStatus().canTransitionTo(request.orderStatus())) {
+            throw new ResourceConflictException("Không thể chuyển đơn từ " + order.getOrderStatus()
+                    + " sang " + request.orderStatus());
+        }
 
         // If transitioning to CANCELLED from a non-cancelled state, return stock to inventory
         if (request.orderStatus() == OrderStatus.CANCELLED && order.getOrderStatus() != OrderStatus.CANCELLED) {
-            List<OrderItem> items = orderItemRepository.findAllByOrderId(order.getId());
+            List<OrderItem> items = orderItemRepository.findAllByOrderId(order.getId()).stream()
+                    .sorted(Comparator.comparing(OrderItem::getVariantId))
+                    .toList();
             for (OrderItem item : items) {
                 inventoryService.adjustStock(item.getVariantId(), new AdjustStockRequest(item.getQuantity()));
             }
@@ -237,12 +306,22 @@ public class OrderService {
                 order.getCurrency(),
                 order.getSubtotal(),
                 order.getShippingFee(),
+                order.isShippingFeeConfirmed(),
                 order.getDiscountAmount(),
                 order.getTotalAmount(),
                 itemResponses,
                 order.getCreatedAt(),
                 order.getUpdatedAt()
         );
+    }
+
+    private static ResourceConflictException outOfStock(CartItemResponse item) {
+        return new ResourceConflictException(
+                "\"" + item.productName() + "\" không còn đủ hàng, vui lòng giảm số lượng hoặc bỏ khỏi giỏ");
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String generateOrderNumber() {

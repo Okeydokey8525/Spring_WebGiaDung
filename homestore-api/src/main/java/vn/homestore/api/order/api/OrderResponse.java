@@ -27,6 +27,7 @@ public record OrderResponse(
         String currency,
         BigDecimal subtotal,
         BigDecimal shippingFee,
+        boolean shippingFeeConfirmed,
         BigDecimal discountAmount,
         BigDecimal totalAmount,
         List<OrderItemResponse> items,

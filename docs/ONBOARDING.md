@@ -38,8 +38,8 @@ WEB_GIA_DUNG/
 │       │   │   └── common/             ← code dùng chung
 │       │   └── resources/
 │       │       ├── application.yaml    ← config DUY NHẤT (29 dòng)
-│       │       └── db/migration/       ← 13 file SQL V1…V13 — MỞ KHÔNG SỬA
-│       └── test/java/…                14 file, 176 test (cần SQL Server)
+│       │       └── db/migration/       ← 14 file SQL V1…V14 — MỞ KHÔNG SỬA
+│       └── test/java/…                16 file, 190 test (cần SQL Server)
 │
 ├── homestore-web/                    ← FRONTEND
 │   ├── package.json                  Build config — nguồn sự thật về script + dependency
@@ -88,7 +88,7 @@ WEB_GIA_DUNG/
 | Thêm / sửa endpoint | `<context>/api/<X>Controller.java` | **Phải** khai báo trong `SecurityConfig.java:110-127`, nếu không sẽ bị 403 |
 | Sửa business rule | `<context>/application/<X>Service.java` | Giữ `@Transactional` |
 | Thêm / đổi trạng thái | `<context>/domain/<X>.java` + enum | Enum ⇒ **thêm migration** sửa CHECK constraint |
-| Thêm / sửa DB | `db/migration/V14__<ten>.sql` | Version kế tiếp là **14**. **Không** sửa V1–V13 |
+| Thêm / sửa DB | `db/migration/V15__<ten>.sql` | Version kế tiếp là **15**. **Không** sửa V1–V14 |
 | Đổi câu trả lời API | `<context>/api/<X>Response.java` | Kiểm tra frontend có đọc field đó không |
 | Đổi phân quyền | `identity/security/SecurityConfig.java` | Thứ tự matcher quan trọng — cái nào khớp trước thắng |
 | Đổi format lỗi | `common/error/GlobalExceptionHandler.java` | Phải trả `application/problem+json` |
@@ -113,7 +113,7 @@ WEB_GIA_DUNG/
 
 ### 4.1 Migration đã apply là bất biến
 
-`V1`…`V13` đã chạy trên database. Sửa bất kỳ file nào trong đó ⇒ ứng dụng **không khởi động được**
+`V1`…`V14` đã chạy trên database. Sửa bất kỳ file nào trong đó ⇒ ứng dụng **không khởi động được**
 (Flyway so checksum). Sai thì viết `V14`.
 
 Bảng đã tạo: `categories`, `brands`, `attributes`, `attribute_values`, `products`,

@@ -77,10 +77,10 @@ Nguồn duy nhất: `identity/security/SecurityConfig.java:110-127`
 | `GET /api/v1/products`, `/api/v1/products/**` | **Ai cũng được** | Xem sản phẩm đang bán |
 | **Mọi** `/api/v1/cart/**` | **Ai cũng được** | Giỏ hàng cho khách chưa đăng nhập |
 | `POST /api/v1/checkout` | **Ai cũng được** | Đặt hàng không cần đăng nhập |
-| `GET /api/v1/orders/my-orders` | **Cần đăng nhập** | Lịch sử mua hàng |
-| `GET /api/v1/orders/**` | **Ai cũng được** | ⚠️ Xem mục 4 |
+| `POST /api/v1/orders/lookup` | **Ai cũng được** | Tra cứu đơn, phải đúng cả mã đơn và số điện thoại |
+| `GET /api/v1/orders/**` | **Cần đăng nhập** | Chỉ xem được đơn của chính mình |
 | **`/api/v1/admin/**`** | **Chỉ quản trị** | Toàn bộ chức năng quản trị |
-| `GET /api/v1/auth/me` | **Cần đăng nhập** | Thông tin tài khoản hiện tại |
+| `GET /api/v1/auth/me`, `PUT /api/v1/auth/profile`, `PUT /api/v1/auth/password` | **Cần đăng nhập** | Tài khoản của mình |
 | **Mọi thứ khác** | **Bị chặn** | Mặc định — xem mục 2.3 |
 
 ### 2.2 Nguyên tắc "chặn mặc định"
@@ -96,20 +96,9 @@ Nghĩa là: **bất kỳ đường dẫn nào không được khai báo đều b
 Đây là cách an toàn — nếu ai đó thêm endpoint mới mà quên khai báo quyền, endpoint đó sẽ bị
 chặn chứ không bị mở.
 
-### 2.3 ⚠️ Hệ quả: 2 chức năng đang hỏng
+### 2.3 Hệ quả
 
-Vì nguyên tắc trên, hai chức năng sau **không** có trong danh sách cho phép, nên bị chặn
-với **mọi** tài khoản, kể cả quản trị viên:
-
-| Chức năng | Đường dẫn | Trạng thái |
-|---|---|---|
-| Sửa họ tên | `PUT /api/v1/auth/profile` | ❌ **403** |
-| Đổi mật khẩu | `PUT /api/v1/auth/password` | ❌ **403** |
-
-Trang "Thông tin tài khoản" gọi cả hai. Vì không có kiểm thử nào bao phủ nên lỗi này
-không bị phát hiện.
-
-**Sửa:** thêm `authenticated()` cho hai đường dẫn này trong cấu hình.
+Thêm endpoint mà quên khai báo quyền thì nó trả 403. Sửa họ tên và đổi mật khẩu từng hỏng vì lý do này, đã sửa 2026-12-23.
 
 ### 2.4 Thứ tự khớp rất quan trọng
 
@@ -117,7 +106,7 @@ Spring Security dùng **quy tắc khớp đầu tiên**. Nếu thêm sai thứ t
 rơi vào quy tắc sai.
 
 Ví dụ: `GET /api/v1/orders/my-orders` phải **đứng trước** `GET /api/v1/orders/**`.
-Nếu đảo lại, mọi người đều đọc được lịch sử mua hàng của nhau.
+Hiện cả hai đều cần đăng nhập, nhưng vẫn nên giữ quy tắc hẹp đứng trước quy tắc rộng.
 
 ## 3. Mã chống giả mạo phiên (CSRF)
 
@@ -183,25 +172,11 @@ Kiểm chứng: không có cấu hình miễn trừ nào trong `SecurityConfig.j
 
 **Không có** bước kiểm tra đơn hàng này có thuộc về người đang hỏi hay không.
 
-### 4.2 Khó có thể đoán được
+### 4.2 Mã đơn không phải là mật khẩu
 
-Mã đơn hàng có dạng:
-
-```text
-HS-20261002-A1B2C3
-     │        └── 6 ký tự từ hệ 16 (0-9, A-F)
-     └── ngày đặt hàng — ai cũng đoán được
-```
-
-6 ký tự hệ 16 ⇒ **16.777.216** khả năng **cho mỗi ngày**.
-
-Kết hợp với việc **không giới hạn số lần gọi**, viết một đoạn script thử tuần tự là tìm được
-đơn hàng của người khác và đọc thông tin cá nhân của họ.
-
-**Mức độ:** cao.
-
-**Cách sửa (chưa thực hiện):** yêu cầu đăng nhập, hoặc so khớp mã đơn với tài khoản đang
-đăng nhập, hoặc yêu cầu thêm thông tin xác minh.
+Mã đơn có dạng `HS-20261002-A1B2C3`: ngày ai cũng biết, 6 ký tự còn lại chỉ có khoảng 16,8 triệu khả năng mỗi ngày.
+Vì vậy từ 2026-12-23, muốn xem đơn phải đăng nhập đúng tài khoản đặt, hoặc nhập **cả mã đơn và số điện thoại**.
+Nhập sai cái nào cũng nhận cùng một câu trả lời. Còn thiếu: giới hạn số lần thử.
 
 ### 4.3 Giỏ hàng — đã kiểm tra đúng
 
@@ -262,7 +237,7 @@ Hệ thống **không có** cơ chế giới hạn tần suất gọi (rate limi
 | `POST /api/v1/auth/login` | ✅ | **Thử mật khẩu liên tục** (brute force) |
 | `POST /api/v1/auth/register` | ✅ | Tạo hàng loạt tài khoản rác |
 | `POST /api/v1/checkout` | ✅ | Tạo hàng loạt đơn hàng giả, làm cạn kho |
-| `GET /api/v1/orders/{mã}` | ✅ | Dò mã đơn (mục 4.2) |
+| `POST /api/v1/orders/lookup` | ✅ | Dò mã đơn kèm số điện thoại |
 | `GET /api/v1/products` | ✅ | Gây tải máy chủ |
 
 **Chưa có** tính năng khóa tài khoản sau N lần thất bại. Bảng tài khoản không có cột
@@ -270,45 +245,12 @@ Hệ thống **không có** cơ chế giới hạn tần suất gọi (rate limi
 
 **Đề xuất (chưa thực hiện):** thêm giới hạn theo địa chỉ IP cho đăng nhập và tra cứu đơn hàng.
 
-## 6. ⚠️ Mật khẩu quản trị nằm trong mã nguồn
+## 6. Tài khoản quản trị đầu tiên
 
-### 6.1 Vấn đề
+Đặt `ADMIN_EMAIL` và `ADMIN_PASSWORD` (ít nhất 12 ký tự) trong `infrastructure/.env` rồi khởi động API. Tài khoản chỉ
+được tạo **một lần**; sau đó đổi mật khẩu trên web thì khởi động lại vẫn giữ mật khẩu mới.
 
-Một đoạn mã chạy mỗi lần ứng dụng khởi động:
-
-```java
-// AdminAccountInitializer.java:17-19
-public static final String DEFAULT_ADMIN_EMAIL = "admin@homestore.vn";
-public static final String DEFAULT_USER_EMAIL = "leducluong.08052005@gmail.com";
-public static final String DEFAULT_ADMIN_PASSWORD = "Admin@123456";
-```
-
-Nó làm **ba** việc:
-
-1. Tạo tài khoản quản trị nếu chưa có
-2. **Ghi đè** quyền và **mật khẩu** của tài khoản quản trị đó **mỗi lần khởi động**
-3. **Tự động nâng quyền** một địa chỉ email cá nhân lên `ADMIN` mỗi lần khởi động
-
-### 6.2 Hai hệ quả nghiêm trọng
-
-**a) Ai đọc mã nguồn cũng biết mật khẩu quản trị.**
-Mật khẩu này còn được ghi trong tài liệu vận hành của dự án — tức là đã công khai.
-
-**b) Không thể đổi mật khẩu quản trị.**
-Quản trị đổi mật khẩu thành mật khẩu mạnh ⇒ lần khởi động tiếp theo, mật khẩu bị ghi đè
-về giá trị yếu trong mã nguồn.
-
-### 6.3 Không có điều kiện môi trường
-
-Đoạn mã này chạy ở **mọi** môi trường — không có cờ bật/tắt theo profile.
-
-**Khuyến nghị (chưa thực hiện):**
-
-1. Xoá mật khẩu và email khỏi mã nguồn
-2. Đọc từ biến môi trường
-3. Chỉ tạo tài khoản lần đầu, **không** ghi đè nếu đã tồn tại
-4. Tắt hẳn ở môi trường thật
-5. Xoá địa chỉ email cá nhân
+Trước 2026-12-23 mật khẩu nằm trong mã nguồn và còn trong lịch sử Git, nên không dùng lại mật khẩu đó ở đâu cả.
 
 ## 7. Kiểm tra dữ liệu đầu vào
 

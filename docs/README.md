@@ -15,7 +15,7 @@ Frontend gọi backend **qua Next.js rewrite** nên request luôn cùng origin �
 cần cấu hình CORS ở backend ([`ARCHITECTURE.md`](ARCHITECTURE.md) mục 3).
 
 **3. Muốn chạy được thì cần SQL Server.**
-Toàn bộ 176 test backend và mọi tính năng đều cần database thật. Không có H2, không có
+Toàn bộ test backend và mọi tính năng đều cần database thật. Không có H2, không có
 Testcontainers, không có dữ liệu mẫu tự động ([`DEVELOPMENT.md`](DEVELOPMENT.md) mục 3).
 
 ## Đọc gì trước
@@ -86,11 +86,13 @@ Dự án **đang phát triển**, chưa sẵn sàng production. Ba điều nên 
 
 | Vấn đề | Mức độ |
 |---|---|
-| **Không có CI/CD.** 176 test backend phải chạy tay, cần SQL Server. Lint đang **fail 10 lỗi**. | Cao |
-| **Mật khẩu admin hardcode trong source** và bị ghi đè mỗi lần khởi động. | Cao |
-| **Đơn hàng không có state machine** — hủy 2 lần sẽ hoàn kho 2 lần. | Trung bình |
+| **Không có CI/CD.** 190 test backend phải chạy tay, cần SQL Server. Lint đang **fail 10 lỗi**. | Cao |
+| **Banner, phí ship, tài khoản ngân hàng trong trang quản trị chỉ lưu trên trình duyệt**, khách không thấy. | Cao |
+| **Chưa giới hạn số lần đăng nhập, tra cứu đơn, đặt hàng.** | Trung bình |
 
-Danh sách đầy đủ 26 vấn đề: [`AI_CURRENT_STATE.md`](AI_CURRENT_STATE.md) mục 5.
+Kế hoạch làm tiếp: [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md) · Thương hiệu, nội dung: [`THUONG_HIEU_VA_NOI_DUNG.md`](THUONG_HIEU_VA_NOI_DUNG.md) · Pháp lý: [`PHAP_LY_VAN_HANH.md`](PHAP_LY_VAN_HANH.md)
+
+Danh sách đầy đủ vấn đề: [`AI_CURRENT_STATE.md`](AI_CURRENT_STATE.md) mục 5.
 
 ## Cập nhật tài liệu
 

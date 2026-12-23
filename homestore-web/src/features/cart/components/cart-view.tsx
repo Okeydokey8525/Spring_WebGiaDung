@@ -207,11 +207,11 @@ export function CartView() {
 
             <div className="flex justify-between pt-3 text-[var(--color-muted)]">
               <span>Phí vận chuyển</span>
-              <span className="font-semibold text-emerald-600">Miễn phí</span>
+              <span className="font-semibold text-[var(--color-primary)]">Shop báo khi xác nhận</span>
             </div>
 
             <div className="flex justify-between pt-3 text-base font-bold text-[var(--color-primary)]">
-              <span>Tổng thanh toán</span>
+              <span>Tiền hàng (chưa gồm ship)</span>
               <span className="text-xl text-[var(--color-brand-hover)]">{formatVND(subtotal)}</span>
             </div>
           </div>
@@ -230,21 +230,6 @@ export function CartView() {
             >
               ← Tiếp tục mua sắm
             </Link>
-          </div>
-
-          <div className="mt-6 rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-4 text-xs text-[var(--color-muted)] space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-emerald-600">✓</span>
-              <span>Bảo đảm 100% hàng chính hãng</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-emerald-600">✓</span>
-              <span>Đổi trả miễn phí trong vòng 7 ngày</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-emerald-600">✓</span>
-              <span>Giao hàng nhanh toàn quốc</span>
-            </div>
           </div>
         </div>
       </div>

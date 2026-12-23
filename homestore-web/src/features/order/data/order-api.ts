@@ -13,6 +13,56 @@ export interface CustomerOrderPageResponse {
   number: number;
 }
 
+const RECENT_ORDER_KEY = 'homestore_recent_order';
+
+/** Kept for this browser tab only, so the page after checkout does not ask for the phone again. */
+export function rememberRecentOrder(orderNumber: string, phone: string): void {
+  try {
+    sessionStorage.setItem(RECENT_ORDER_KEY, JSON.stringify({ orderNumber, phone }));
+  } catch {
+    // Storage may be blocked; the order page then asks for the phone number.
+  }
+}
+
+export function getRecentOrderPhone(orderNumber: string): string | null {
+  try {
+    const recent = JSON.parse(sessionStorage.getItem(RECENT_ORDER_KEY) ?? 'null');
+    return recent?.orderNumber === orderNumber ? recent.phone : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+  const problem = await response.json().catch(() => null);
+  const fieldError = Object.values(problem?.errors ?? {})[0];
+  return typeof fieldError === 'string' ? fieldError : problem?.detail || fallback;
+}
+
+/** For customers without an account: the order number and the phone used to place it must both match. */
+export async function lookupOrder(orderNumber: string, phone: string): Promise<Order> {
+  const csrf = await getCsrfToken();
+  const response = await fetch(`${ORDERS_API_ROOT}/lookup`, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      [csrf.headerName]: csrf.token,
+    },
+    body: JSON.stringify({ orderNumber, phone }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, 'Không tra cứu được đơn hàng. Vui lòng thử lại.')
+    );
+  }
+
+  return (await response.json()) as Order;
+}
+
 export async function submitCheckout(payload: CheckoutPayload): Promise<Order> {
   const csrf = await getCsrfToken();
   const token = getStoredCartToken();
@@ -35,8 +85,9 @@ export async function submitCheckout(payload: CheckoutPayload): Promise<Order> {
   });
 
   if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể xử lý đặt hàng. Vui lòng thử lại.');
+    throw new Error(
+      await readErrorMessage(response, 'Không thể xử lý đặt hàng. Vui lòng thử lại.')
+    );
   }
 
   return (await response.json()) as Order;

@@ -1,18 +1,13 @@
 # AI_CURRENT_STATE
 
 > **File dynamic.** Cập nhật mỗi khi có thay đổi quan trọng.
-> Lần verify cuối: **2026-10-02**. Branch: `main` @ `d7f5014`.
+> Lần verify cuối: **2026-12-23**, trên working tree chưa commit (nền là `main` @ `928fbb1`).
 
 ## 1. Milestone hiện tại
 
-| Mục | Giá trị |
-|---|---|
-| Nhánh | `main` |
-| HEAD | `d7f5014` — *"feat: implement full-stack e-commerce core features..."* |
-| Trạng thái push | **sạch** — `main` khớp `origin/main` |
-| Commit chưa push | **0** |
-| Ngày verify | 2026-10-02 |
-| Giai đoạn | **Tính năng cốt lõi đã chạy. Chưa có CI, chưa có test tự động, chưa sẵn sàng production.** |
+Dự án đang chuyển thành web bán hàng thật cho shop **Gia Dụng Trâm Anh**.
+Thứ tự việc nằm ở [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md). Giai đoạn 1 (sửa nền) đã xong;
+giai đoạn 2 (thương hiệu, trang chủ, danh mục) chưa bắt đầu. Chưa có CI, chưa sẵn sàng production.
 
 ## 2. Kết quả validation — ĐO THẬT
 
@@ -22,101 +17,31 @@
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test-compile` | **BUILD SUCCESS** (exit 0) | Chạy offline (`-o`), không cần DB |
-| `.\mvnw.cmd test` | **NOT VERIFIED** | Docker daemon **không chạy** — xem mục 2.4 |
-
-Maven repo local dùng cho phiên audit: `C:\Users\leduc\AppData\Local\Temp\opencode\m2repo`
+| `.\mvnw.cmd -B -o test` | **190/190 PASS** (2026-12-23) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
 
 | Lệnh | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run typecheck` (`tsc --noEmit`) | **PASS** (exit 0) | Không output |
-| `npm run build` | **PASS** (exit 0) | 38 route build thành công |
-| `npm run lint` | **FAIL** (exit 1) | **10 errors, 5 warnings** |
+| `npm run typecheck` | **PASS** | 2026-12-23 |
+| `npm run build` | **PASS** | 2026-12-23 |
+| `npm run lint` | **FAIL** | 10 errors, 4 warnings; đều có từ trước |
 | `npm run format:check` | **NOT VERIFIED** | Chưa chạy |
 
-### 2.3 Chi tiết 15 lỗi lint
+Đã chạy thử bằng Edge thật ở 390×844 và 1440×900: giỏ hàng → đặt hàng → trang đơn → tra cứu bằng SĐT →
+admin xác nhận, nhập phí ship, sửa sản phẩm, đổi giá, đổi tồn kho.
 
-**10 errors** — tất cả cùng rule `react-hooks/set-state-in-effect`:
+### 2.3 Lỗi lint còn lại
 
-| File | Dòng |
-|---|---|
-| `src/components/layout/search-autocomplete.tsx` | 50 |
-| `src/features/account/components/customer-address-manager.tsx` | 40 |
-| `src/features/admin/banners/components/admin-banners-table.tsx` | 84 |
-| `src/features/admin/banners/components/admin-homepage-sections-manager.tsx` | 62 |
-| `src/features/admin/orders/components/admin-order-detail-container.tsx` | 36 |
-| `src/features/admin/payments/components/admin-payments-manager.tsx` | 46 |
-| `src/features/admin/attributes/components/admin-attributes-table.tsx` | 46 |
-| `src/features/admin/taxonomy/components/admin-categories-table.tsx` | 41 |
-| `src/features/admin/taxonomy/components/admin-brands-table.tsx` | 36 |
-| `src/features/wishlist/context/wishlist-context.tsx` | 28 |
+10 lỗi cùng rule `react-hooks/set-state-in-effect` (gọi `setState` đồng bộ trong `useEffect`), 4 cảnh báo
+biến không dùng. Chạy `npm run lint` để xem danh sách hiện tại.
 
-**5 warnings** — `@typescript-eslint/no-unused-vars`:
+### 2.4 Test backend
 
-| File | Dòng | Biến |
-|---|---|---|
-| `src/features/admin/inventory/components/admin-inventory-table.tsx` | 20 | `adjustDelta`, `setAdjustDelta` |
-| `src/features/admin/products/components/admin-product-editor-container.tsx` | 55 | `setCostPrice` |
-| `src/features/admin/products/data/admin-product-api.ts` | 6 | `ADMIN_MEDIA_ROOT` |
-| `src/features/catalog/components/catalog-filters.tsx` | 4 | `CatalogCategoryKey` |
-| *(một warning nữa trong nhóm admin products)* | — | — |
-
-> **Đánh giá:** `react-hooks/set-state-in-effect` là rule của React Compiler trong ESLint 9 +
-> `eslint-config-next` 16.3. Lỗi **thực sự** — gọi `setState` đồng bộ trong `useEffect` gây cascading
-> render. Không phải false positive của rule cũ.
->
-> **Ưu tiên sửa:** `wishlist-context.tsx:28` và `admin-banners-table.tsx:84` — đọc `localStorage`
-> trong effect là pattern sai, nên khởi tạo bằng lazy `useState(() => ...)`.
-
-### 2.4 Test backend — 176 test, KHÔNG chạy được
-
-| Mục | Kết quả |
-|---|---|
-| Số file test | **14** `.java` trong `homestore-api/src/test/java/vn/homestore/api/` |
-| Tổng `@Test` | **176** (đếm bằng `Select-String -Pattern '@Test'`) |
-| Test bị `@Disabled` | **0** |
-| Framework | **100%** `@SpringBootTest` + MockMvc (`webAppContextSetup` + `springSecurity()`) |
-| Có `@DataJpaTest`/`@WebMvcTest` | **KHÔNG** |
-| Có Mockito | **KHÔNG** |
-| Có `src/test/resources` | **KHÔNG** |
-| Có profile test | **KHÔNG** — chỉ `application.yaml` |
-| Có H2 / Testcontainers | **KHÔNG** — `pom.xml:80-86` chỉ `spring-boot-starter-test` + `spring-security-test` |
-
-Phân bố:
-
-| File | Số test |
-|---|---|
-| `ProductAttributeIntegrationTests.java` | 44 |
-| `AttributeIntegrationTests.java` | 24 |
-| `BrandIntegrationTests.java` | 20 |
-| `ProductIntegrationTests.java` | 17 |
-| `CategoryIntegrationTests.java` | 16 |
-| `ProductVariantIntegrationTests.java` | 12 |
-| `AuthIntegrationTests.java` | 8 |
-| `InventoryIntegrationTests.java` | 7 |
-| `CartIntegrationTests.java` | 7 |
-| `ProductMediaIntegrationTests.java` | 8 |
-| `PublicProductIntegrationTests.java` | 4 |
-| `OrderIntegrationTests.java` | 3 |
-| `FoundationTests.java` | 6 |
-| `HomestoreApiApplicationTests.java` | 1 |
-| **Tổng** | **176** |
-
-**Lý do không chạy được:** Docker daemon không chạy.
-
-```text
-$ docker ps
-failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine;
-check if the path is correct and if the daemon is running
-```
-
-Mọi test `@SpringBootTest` sẽ nối SQL Server thật (`application.yaml:11-15` không có default cho
-`DB_PASSWORD`) + chạy Flyway V1–V13. Không có đường chạy test **không cần DB**.
-
-> **Đây là vấn đề kiến trúc test nghiêm trọng.** 176 test là con số tốt cho project nhỏ, nhưng
-> **không tự động hóa được** vì phụ thuộc hạ tầng ngoài. Không có CI để chạy chúng.
+Toàn bộ là `@SpringBootTest` + MockMvc trên SQL Server thật; không có H2, Testcontainers hay Mockito.
+`src/test/resources/config/application.yaml` trỏ test sang `HomeStoreTestDb`, nên dữ liệu của shop không ảnh hưởng
+test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật nên không rollback được; nó tự xóa đúng các dòng nó tạo.
 
 ### 2.5 Test frontend
 
@@ -130,7 +55,7 @@ Mọi test `@SpringBootTest` sẽ nối SQL Server thật (`application.yaml:11-
 
 | # | Hạng mục | Bằng chứng | Test cover |
 |---|---|---|---|
-| 1 | Flyway foundation, 13 migration, tách credential | `db/migration/V1..V13`, `application.yaml:16-24` | — |
+| 1 | Flyway foundation, 14 migration, tách credential | `db/migration/V1..V14`, `application.yaml:16-24` | — |
 | 2 | Category phân cấp + chặn cycle | `CategoryService.validateNoCycle()` `:231-254` | `CategoryIntegrationTests` (16) |
 | 3 | Brand + validate website URL | `BrandService.validateWebsiteUrl()` `:170-191` | `BrandIntegrationTests` (20) |
 | 4 | Attribute + AttributeValue | `AttributeService` | `AttributeIntegrationTests` (24) |
@@ -158,7 +83,7 @@ Mọi test `@SpringBootTest` sẽ nối SQL Server thật (`application.yaml:11-
 | 4 | Forgot/reset password | **`setTimeout` giả** | `forgot-password/page.tsx:18`, `reset-password/page.tsx:32` |
 | 5 | Admin banner/homepage/settings | **localStorage** | `admin-banners-table.tsx:80`, `admin-store-settings-form.tsx:44` |
 | 6 | Wishlist/addresses | **localStorage** | `wishlist-context.tsx:26`, `customer-address-manager.tsx:38` |
-| 7 | `PUT /auth/profile`, `/auth/password` | **Bị 403** (S2) | `SecurityConfig.java:127` |
+| 7 | ~~`PUT /auth/profile`, `/auth/password`~~ | Đã mở | KI-02 |
 | 8 | Catalog fallback fixture | **Vẫn dùng** khi API rỗng | `products/page.tsx:94-95` |
 | 9 | `NEXT_PUBLIC_API_BASE_URL` | **Dead config + sai port** | `lib/config/index.ts:2` default `8080` vs thật `18080` |
 | 10 | 5 lỗi lint `no-unused-vars` | **Chưa dọn** | Mục 2.3 |
@@ -167,20 +92,20 @@ Mọi test `@SpringBootTest` sẽ nối SQL Server thật (`application.yaml:11-
 
 | ID | Mức | Vấn đề | Evidence | Loại |
 |---|---|---|---|---|
-| **KI-01** | **CAO** | `GET /orders/{orderNumber}` permitAll, không check owner, order number đoán được | `SecurityConfig.java:124`, `OrderService.java:248-252` | SECURITY |
-| **KI-02** | **CAO** | `PUT /auth/profile` + `/auth/password` bị `denyAll()` chặn ⇒ frontend gọi vào luôn lỗi | `SecurityConfig.java:127`, `AuthController.java:98,103` | FUNCTIONAL |
-| **KI-03** | **CAO** | Mật khẩu admin hardcode, ghi đè mỗi lần boot | `AdminAccountInitializer.java:19,41,60` | SECURITY |
-| **KI-04** | **CAO** | 176 test không chạy được không có Docker; không có CI | Mục 2.4 | PROCESS |
-| **KI-05** | **TRUNG BÌNH** | Frontend gọi `/admin/variants/{id}` — **endpoint không tồn tại** ở backend | `admin-product-api.ts:259` vs `AdminProductVariantController.java:19` | CONTRACT |
-| **KI-06** | **TRUNG BÌNH** | Frontend gọi `/admin/inventory/variant/{id}` (số ít) — backend dùng `/variants/{id}` | `admin-product-api.ts:289` vs `AdminInventoryController.java:30` | CONTRACT |
-| **KI-07** | **TRUNG BÌNH** | `AdminProduct` TS interface khai `active`/`archived`, backend trả `status` | `admin-product-api.ts:18-19` vs `ProductResponse.java:16` | CONTRACT |
-| **KI-08** | **TRUNG BÌNH** | Order không có state machine ⇒ hủy 2 lần hoàn kho 2 lần | `Order.java:136-144`, `OrderService.java:172-177` | BUG |
+| ~~KI-01~~ | ĐÃ SỬA | Xem đơn chỉ bằng mã đơn. Nay cần đăng nhập đúng chủ đơn, hoặc `POST /orders/lookup` với mã đơn + SĐT | 2026-12-23, xem `AI_CHANGELOG.md` | — |
+| ~~KI-02~~ | ĐÃ SỬA | `PUT /auth/profile`, `/auth/password` bị chặn. Nay `authenticated()` | 2026-12-23, xem `AI_CHANGELOG.md` | — |
+| ~~KI-03~~ | ĐÃ SỬA | Mật khẩu admin trong source. Nay lấy từ `ADMIN_EMAIL`/`ADMIN_PASSWORD`, chỉ tạo lần đầu, không ghi đè | 2026-12-23, xem `AI_CHANGELOG.md` | — |
+| **KI-04** | **TRUNG BÌNH** | Chưa có CI; test phải chạy tay và cần Docker | Mục 2.4 | PROCESS |
+| ~~KI-05~~ | ĐÃ SỬA | Sai đường dẫn cập nhật biến thể | 2026-12-23, xem `AI_CHANGELOG.md` | — |
+| ~~KI-06~~ | ĐÃ SỬA | Sai đường dẫn cập nhật tồn kho | 2026-12-23, xem `AI_CHANGELOG.md` | — |
+| ~~KI-07~~ | ĐÃ SỬA | UI gửi `active` trong khi backend cần `status` | 2026-12-23, xem `AI_CHANGELOG.md` | — |
+| ~~KI-08~~ | ĐÃ SỬA | Hủy đơn hoàn kho 2 lần. Nay `OrderStatus.canTransitionTo()` chặn | 2026-12-23, xem `AI_CHANGELOG.md` | — |
 | **KI-09** | **TRUNG BÌNH** | `PublicProductAttributeQueryService` nuốt exception, trả list rỗng | `:58-60,105-107` | BUG |
 | **KI-10** | **TRUNG BÌNH** | `PublicProductService.listActiveProducts` gọi `findAll()` toàn bảng variant | `:118` | PERF |
 | **KI-11** | **TRUNG BÌNH** | `orders.*` enum không có CHECK constraint | `V13:14-16` | DATA |
 | **KI-12** | **TRUNG BÌNH** | `CategoryService.isAncestryActive` gọi `findAll()` mỗi request | `:208-211` | PERF |
 | **KI-13** | **TRUNG BÌNH** | Cookie không có `Secure`/`SameSite` | `CartController.java:116-120` | SECURITY |
-| **KI-14** | **TRUNG BÌNH** | Email cá nhân hardcode, tự động lên `ADMIN` mỗi boot | `AdminAccountInitializer.java:18,58-63` | SECURITY |
+| ~~KI-14~~ | ĐÃ SỬA | Email cá nhân tự lên `ADMIN`. Nay không còn | 2026-12-23, xem `AI_CHANGELOG.md` | — |
 | **KI-15** | **TRUNG BÌNH** | Lint fail 10 errors | Mục 2.3 | QUALITY |
 | **KI-16** | **TRUNG BÌNH** | Admin bị chặn sai status: gán thuộc tính trả 409, variant/media trả 400 | `ProductService.java:149` vs `ProductVariantService.java:178` | CONSISTENCY |
 | **KI-17** | **THẤP** | `product_media.is_primary` không có unique partial index | `V11:8` | DATA |
@@ -189,10 +114,13 @@ Mọi test `@SpringBootTest` sẽ nối SQL Server thật (`application.yaml:11-
 | **KI-20** | **THẤP** | `getAvailableQuantity` không xét `allowBackorder` | `InventoryItem.java:59-61` vs `:63-72` | CONSISTENCY |
 | **KI-21** | **THẤP** | 5 timestamp dùng `now()` (giờ máy) thay vì `now(UTC)` | `Product.java:72`, `Order.java:132`, `Cart.java:42`… | DATA |
 | **KI-22** | **THẤP** | `reserve()`/`release()` không có caller | Grep: chỉ tự tham chiếu | DEAD |
-| **KI-23** | **THẤP** | `/orders/[orderNumber]` ngoài `(storefront)` ⇒ mất header/footer | Đường dẫn file | UX |
+| ~~KI-23~~ | ĐÃ SỬA | Trang đơn hàng ngoài `(storefront)`. Nay đã nằm trong | 2026-12-23, xem `AI_CHANGELOG.md` | — |
 | **KI-24** | **THẤP** | Token drift: `/dev/design-system` ghi hex khác `tokens.css` | `dev/design-system/page.tsx:35` vs `tokens.css:2` | DOC |
 | **KI-25** | **THẤP** | `SlugNormalizer.java:20` có 2 `replace()` giống hệt nhau | `:20` | DEAD |
 | **KI-26** | **THẤP** | `/dev/design-system` public, không guard | `dev/design-system/page.tsx:13` | SECURITY |
+| **KI-27** | **TRUNG BÌNH** | Không giới hạn số lần gọi `/auth/login`, `/orders/lookup`, `/checkout` | `SecurityConfig` | SECURITY |
+| **KI-28** | **THẤP** | Hủy đơn của hàng cho đặt trước (`allowBackorder`) có thể cộng dư tồn kho | `InventoryItem.deduct()` chặn ở 0 nhưng hủy đơn cộng lại đủ số đặt | BUG |
+| **KI-29** | **TRUNG BÌNH** | Phí ship, tài khoản ngân hàng ở `/admin/settings`, `/admin/payments` chỉ lưu `localStorage`, khách không thấy | mục 4 | FUNCTIONAL |
 
 Chi tiết security: [`AI_SECURITY.md`](AI_SECURITY.md) mục 5.
 
@@ -221,7 +149,7 @@ Chi tiết security: [`AI_SECURITY.md`](AI_SECURITY.md) mục 5.
 
 | # | Nghi ngờ | Cần gì để verify |
 |---|---|---|
-| SD-1 | Lost update tồn kho khi 2 checkout đồng thời | Concurrency test với SQL Server |
+| ~~SD-1~~ | Đã xác nhận là lỗi thật và đã sửa (bán lố món cuối) | `OrderConcurrencyTests` |
 | SD-2 | `IncorrectResultSizeDataAccessException` khi user có 2 cart | Test tạo 2 cart cùng `user_id` |
 | SD-3 | Thêm variant trùng SKU trong request song song ⇒ cả 2 pass `existsBySku` | Concurrent POST test |
 | SD-4 | Thiếu index `(status, created_at)` trên `products` làm storefront chậm khi dữ liệu lớn | Benchmark với >10k sản phẩm |
@@ -229,30 +157,17 @@ Chi tiết security: [`AI_SECURITY.md`](AI_SECURITY.md) mục 5.
 | SD-6 | `OrderService.checkout` trừ kho trước, tạo order sau — nếu insert order lỗi thì rollback đúng, nhưng nếu `attributes_json` lỗi thì order vẫn tạo với `null` | Test với attribute không serialize được |
 | SD-7 | `product_media.url` không validate scheme ⇒ nếu render sai chỗ thì XSS | Kiểm tra cách render trong frontend |
 
-## 7. Việc tiếp theo — đề xuất theo thứ tự
+## 7. Việc tiếp theo
 
-> Đây là **khuyến nghị**, không phải trạng thái. Maintainer quyết định.
-
-| # | Việc | Lý do | Ước lượng |
-|---|---|---|---|
-| 1 | **Sửa KI-02** — thêm `authenticated()` cho `PUT /api/v1/auth/profile` + `/password` | Tính năng hỏng cho người dùng thật | S, 2 dòng |
-| 2 | **Sửa KI-03/KI-14** — bỏ hardcode admin account khỏi source | Secret leak + không rotate được | M |
-| 3 | **Thêm Docker + CI** để chạy 176 test | Không có cách verify thay đổi | M |
-| 4 | **Sửa KI-01** — thêm ownership check cho `GET /orders/{orderNumber}` | Lộ PII khách hàng | M |
-| 5 | **Sửa KI-05/06/07** — đồng bộ 3 contract lệch frontend↔backend | Admin UI gọi sai endpoint | M |
-| 6 | **Sửa KI-08** — thêm state machine cho Order | Bug hoàn kho 2 lần | M + test |
-| 7 | **Sửa KI-15** — 10 lỗi lint | Chặn CI nếu thêm lint step | S |
-| 8 | **Thêm migration V14** — CHECK constraint cho `orders` enum (KI-11) | DB nhận giá trị lạ | S |
-| 9 | **Sửa KI-09/10/12** — bỏ `findAll()` và nuốt exception | Chất lượng + hiệu năng | M |
-| 10 | **Server-side guard cho `/admin`** | Defense in depth | S |
+Xem [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md).
 
 ## 8. Câu hỏi mở — cần maintainer trả lời
 
 | # | Câu hỏi | Tại sao quan trọng |
 |---|---|---|
-| Q1 | `AdminAccountInitializer` còn giữ hay bỏ? Nếu giữ, credential lấy từ biến môi trường thế nào? | Quyết định production security |
+| ~~Q1~~ | Đã quyết: giữ, đọc từ biến môi trường, chỉ tạo lần đầu | — |
 | Q2 | Giá trị `VNPAY`/`MOMO` trong `PaymentMethod` có dùng trong tương lai không? Nếu không, có nên bỏ? | Ảnh hưởng schema migration |
-| Q3 | Cart lưu giá snapshot (C4 ở `AI_DOMAIN_RULES.md`) là **ý muốn** hay **sơ suất**? | Ảnh hưởng logic checkout |
+| ~~Q3~~ | Đã quyết: giỏ và đơn luôn dùng giá hiện tại; giá đổi thì khách phải xem lại | — |
 | Q4 | Frontend dùng taxonomy tĩnh hay API category? Hiện cả hai cùng tồn tại. | Ảnh hưởng toàn bộ storefront |
 | Q5 | `totalSpent` của khách hàng tính theo "đã đặt" hay "đã thanh toán"? | Ảnh hưởng `AdminCustomerService` |
 | Q6 | Có kế hoạch bán multi-vendor không? Cần thêm cột `tenant_id`/`branch_id` sớm không? | Ảnh hưởng 15 bảng |
@@ -265,11 +180,8 @@ Các file sau **mâu thuẫn với code**. Theo `PROMPT_TEMPLATE_AI_DOCS.md` m�
 
 | File | Claim sai | Thực tế | Evidence |
 |---|---|---|---|
-| `HOW_TO_RUN.md:12` | "Spring Boot **3.4.3**" | **4.1.0** | `pom.xml:8`; m2 repo chỉ có `spring-boot-starter-parent/4.1.0` |
-| `HOW_TO_RUN.md:116-117` | Công bố mật khẩu admin `Admin@123456` | Secret leak, ghi đè mỗi boot | KI-03 |
 | `HOW_TO_RUN.md:99-109` | 11 route storefront "được cam kết hoạt động" | Có route nhưng `/account/wishlist`, `/account/addresses` chỉ localStorage | `wishlist-context.tsx:26` |
 | `HOW_TO_RUN.md:123-136` | 14 route admin hoạt động | `/admin/media`, `/admin/pricing` là stub | `admin/media/page.tsx:46` |
-| `infrastructure/BOOTSTRAP.md:10,35-36` | "Flyway migrations **V1-V6**" | **V1–V13** | `db/migration/` có 13 file |
 | `infrastructure/README.md` | Không nhắc `bootstrap.ps1` | Có `bootstrap.ps1` + `BOOTSTRAP.md` | `infrastructure/` |
 | `docs/backend-architecture.md:41-43` | "Authentication implementation is **deferred**", "No JWT implementation", roles `CUSTOMER/STAFF/ADMIN` | Session auth **đã** implement; **không có** `STAFF` | `SecurityConfig.java`, `UserRole.java:3-6` |
 | `docs/backend-architecture.md:65` | "CorsConfigurationSource implementation is deferred until a frontend requires cross-origin" | Grep `Cors` → **0 kết quả**; giải quyết bằng Next rewrite | `next.config.ts:8-15` |
@@ -291,54 +203,7 @@ Các file sau **mâu thuẫn với code**. Theo `PROMPT_TEMPLATE_AI_DOCS.md` m�
 
 ## 10. Working tree hiện tại
 
-`git status --short` (đo thật):
-
-**14 file modified:**
-
-| File |
-|---|
-| `HOW_TO_RUN.md` |
-| `homestore-api/src/main/java/vn/homestore/api/identity/domain/UserAccount.java` |
-| `homestore-web/src/app/(storefront)/forgot-password/page.tsx` |
-| `homestore-web/src/app/(storefront)/reset-password/page.tsx` |
-| `homestore-web/src/app/admin/products/new/page.tsx` |
-| `homestore-web/src/components/account/account-shell.tsx` |
-| `homestore-web/src/components/admin/admin-shell.tsx` |
-| `homestore-web/src/components/admin/catalog/category-editor.tsx` |
-| `homestore-web/src/components/admin/catalog/entity-create-preview.tsx` |
-| `homestore-web/src/components/admin/content/banner-create-preview.tsx` |
-| `homestore-web/src/components/auth/auth-field.tsx` |
-| `homestore-web/src/components/auth/login-form.tsx` |
-| `homestore-web/src/components/layout/site-header.tsx` |
-| `homestore-web/src/features/admin/products/data/admin-product-api.ts` |
-
-**9 file untracked:**
-
-| File | Ghi chú |
-|---|---|
-| `docs/AI_WORK_OPTIMIZATION_RULE.md` | Tài liệu quy trình |
-| `docs/PROMPT_TEMPLATE_AI_DOCS.md` | Template (nên xoá sau khi dùng) |
-| `docs/nguyen-tac-lam-viec-dai.md` | Nguyên tắc làm việc |
-| `homestore-api/run-web.ps1` | Trùng nội dung root (TD-11) |
-| `homestore-api/src/main/java/vn/homestore/api/identity/infrastructure/AdminAccountInitializer.java` | **KI-03, KI-14** — chưa commit |
-| `homestore-web/src/features/admin/products/components/admin-create-product-form.tsx` | |
-| `run-all.ps1` | |
-| `run-web.ps1` | |
-| `AGENTS.md` + `docs/AI_*.md` + `docs/*.md` (bộ mới) | Tạo trong phiên audit này |
-
-**1 thay đổi backend đáng chú ý:**
-
-```diff
-// UserAccount.java — thêm setter role
-+    public void setRole(UserRole role) {
-+        this.role = role;
-+    }
-```
-
-Thêm để phục vụ `AdminAccountInitializer` (KI-03). Chưa có test nào cover hành vi nâng quyền này.
-
-> **Không có file nào bị xoá** (`D`). Toàn bộ 14 file modified là công việc đang dở của developer.
-> Không tự ý revert.
+Chạy `git status`; không chép danh sách vào đây vì sẽ cũ ngay.
 
 ## 11. Môi trường audit
 
@@ -349,7 +214,7 @@ Thêm để phục vụ `AdminAccountInitializer` (KI-03). Chưa có test nào c
 | Node.js | **v24.18.0** |
 | npm | **11.16.0** |
 | Docker CLI | **29.6.2** |
-| Docker daemon | **KHÔNG chạy** |
+| Docker daemon | 29.8.1, chạy được (2026-12-23) |
 | Maven | qua `mvnw.cmd` (wrapper) — `.mvn/wrapper/maven-wrapper.properties` |
 
 Version dependency xác nhận từ m2 repo cache:

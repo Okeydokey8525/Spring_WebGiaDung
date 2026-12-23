@@ -7,7 +7,7 @@ For a new development SQL Server instance:
 
 1. Copy `.env.example` to the ignored `.env` file and replace every placeholder.
 2. Start only the `sqlserver` Compose service.
-3. Review Flyway migrations V1-V6 before their first execution against the new database.
+3. Review Flyway migrations V1-V14 before their first execution against the new database.
 4. Run the bootstrap explicitly from the `infrastructure` directory:
 
 ```powershell
@@ -32,5 +32,5 @@ Existing login passwords are deliberately not overwritten on rerun. If credentia
 need synchronization, use a separately reviewed credential-rotation procedure.
 The bootstrap fails on unexpected login/user mappings or forbidden elevated roles.
 
-After bootstrap succeeds, Flyway may apply immutable V1-V6 in order using
+After bootstrap succeeds, Flyway may apply immutable V1-V14 in order using
 `homestore_migrator`. Application runtime continues to use `homestore_app`.

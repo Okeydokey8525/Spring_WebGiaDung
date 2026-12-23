@@ -8,6 +8,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $expectedContainer = 'homestore-sqlserver'
+# Integration tests use their own database, so they never see or change shop data.
+$databases = @('HomeStoreDb', 'HomeStoreTestDb')
 $envPath = Join-Path $PSScriptRoot '.env'
 $sqlPath = Join-Path $PSScriptRoot 'sql\bootstrap\bootstrap.sql'
 
@@ -121,6 +123,10 @@ try {
 
     $deadline = [DateTime]::UtcNow.AddSeconds($ReadinessTimeoutSeconds)
     $ready = $false
+    # PowerShell 5.1 turns redirected native stderr into a terminating error under 'Stop',
+    # which would abort the first "not ready yet" probe instead of retrying it.
+    $probeEap = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
     do {
         & docker exec -e SQLCMDPASSWORD $expectedContainer /opt/mssql-tools18/bin/sqlcmd `
             -S localhost -U sa -C -b -Q 'SET NOCOUNT ON; SELECT 1;' *> $null
@@ -130,6 +136,7 @@ try {
         }
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $deadline)
+    $ErrorActionPreference = $probeEap
 
     if (-not $ready) {
         throw "SQL Server did not become ready within $ReadinessTimeoutSeconds seconds."
@@ -137,21 +144,38 @@ try {
 
     $bootstrapSql = [System.IO.File]::ReadAllText($sqlPath, [System.Text.Encoding]::UTF8)
     $prevEap = $ErrorActionPreference
-    $ErrorActionPreference = 'SilentlyContinue'
-    $bootstrapSql | & docker exec -i `
-        -e SQLCMDPASSWORD `
-        -e HOMESTORE_APP_PASSWORD `
-        -e HOMESTORE_MIGRATOR_PASSWORD `
-        $expectedContainer `
-        /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -r 0 2>$null
-    $ErrorActionPreference = $prevEap
+    $prevInputEncoding = [Console]::InputEncoding
+    $ErrorActionPreference = 'Continue'
+    # A UTF-8 console encoding with a preamble makes PowerShell 5.1 prepend a BOM to piped input,
+    # and sqlcmd then rejects the first line of the script.
+    [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
+    try {
+        foreach ($database in $databases) {
+            $bootstrapOutput = $bootstrapSql | & docker exec -i `
+                -e SQLCMDPASSWORD `
+                -e HOMESTORE_APP_PASSWORD `
+                -e HOMESTORE_MIGRATOR_PASSWORD `
+                -e "HOMESTORE_DB_NAME=$database" `
+                $expectedContainer `
+                /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b 2>&1 | Out-String
+            $bootstrapExitCode = $LASTEXITCODE
+            if ($bootstrapExitCode -ne 0) { break }
+        }
+    }
+    finally {
+        [Console]::InputEncoding = $prevInputEncoding
+        $ErrorActionPreference = $prevEap
+    }
 
-    if ($LASTEXITCODE -ne 0) {
-        throw 'SQL Server development bootstrap failed.'
+    if ($bootstrapExitCode -ne 0) {
+        foreach ($secret in @($saPassword, $runtimePassword, $migratorPassword)) {
+            $bootstrapOutput = $bootstrapOutput.Replace($secret, '***')
+        }
+        throw "SQL Server development bootstrap failed.`n$bootstrapOutput"
     }
 
     Write-Host 'HomeStore SQL Server development bootstrap completed.'
-    Write-Host 'Next step: review V1-V6, then run Flyway through the backend startup workflow.'
+    Write-Host 'Next step: start the backend; Flyway applies the migrations on startup.'
 }
 finally {
     [Environment]::SetEnvironmentVariable('SQLCMDPASSWORD', $previousSqlcmdPassword, 'Process')

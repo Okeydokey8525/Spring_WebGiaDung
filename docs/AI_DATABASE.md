@@ -30,7 +30,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
-**15 bảng**, tất cả trong `dbo`. Tổng: **21 FK**, **25 index/unique index**, khai báo qua 13 migration.
+**15 bảng**, tất cả trong `dbo`. Tổng: **21 FK**, **25 index/unique index**, khai báo qua 13 migration đầu; V14 thêm cột và 1 unique index cho `orders`.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |
 |---|---|---|---|---|
@@ -212,10 +212,13 @@ session token — nó ưu tiên cart theo user (`:69-72`) nên không tạo cart
 `CHECK (quantity > 0)` — nhưng `CartService.updateItem()` (`:149-155`) xoá dòng khi `quantity <= 0`
 thay vì set 0 ⇒ không vi phạm CHECK.
 
-### 3.10 `orders` / `order_items` — V13
+### 3.10 `orders` / `order_items` — V13, V14
 
 | Cột | Ghi chú |
 |---|---|
+| `customer_email`, `shipping_district` | Nullable từ V14 |
+| `checkout_key VARCHAR(64)` | V14, `UX_orders_checkout_key` chỉ tính dòng khác NULL ⇒ chống gửi trùng |
+| `shipping_fee_confirmed BIT` | V14, 0 = shop chưa báo phí |
 | `order_number VARCHAR(32)` | `UX_orders_order_number` |
 | `user_id` nullable | Guest checkout không cần login |
 | `FK_orders_user` | **`ON DELETE SET NULL`** — xoá user giữ đơn hàng |
@@ -395,7 +398,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 14  (V1..V13 đã apply)
+1. Version kế tiếp = 15  (V1..V14 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

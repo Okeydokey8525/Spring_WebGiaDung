@@ -12,12 +12,15 @@ import {
   fetchAdminProductMedia,
   updateAdminProduct,
   updateAdminVariant,
-  updateAdminInventory,
   createAdminMedia,
   type AdminProduct,
   type AdminVariant,
   type AdminMedia,
 } from '../data/admin-product-api';
+import {
+  adjustAdminStock,
+  fetchAdminVariantStock,
+} from '@/features/admin/inventory/data/admin-inventory-api';
 import { formatVND } from '@/lib/format-currency';
 
 interface AdminProductEditorContainerProps {
@@ -72,7 +75,7 @@ export function AdminProductEditorContainer({
         setSlug(prod.slug);
         setShortDesc(prod.shortDescription || '');
         setDesc(prod.description || '');
-        setActive(prod.active);
+        setActive(prod.status === 'ACTIVE');
       }
       setVariants(vars);
       setMedia(meds);
@@ -99,7 +102,10 @@ export function AdminProductEditorContainer({
         slug: slug.trim(),
         shortDescription: shortDesc.trim() || undefined,
         description: desc.trim() || undefined,
-        active,
+        seoTitle: product.seoTitle,
+        seoDescription: product.seoDescription,
+        // Unticking hides a product on sale; a draft or archived product keeps its own status.
+        status: active ? 'ACTIVE' : product.status === 'ACTIVE' ? 'INACTIVE' : product.status,
       });
       setProduct(updated);
       setFeedback({ type: 'success', message: 'Lưu thông tin sản phẩm thành công!' });
@@ -146,15 +152,7 @@ export function AdminProductEditorContainer({
     try {
       setIsSaving(true);
       setFeedback(null);
-      const updated = await updateAdminVariant(v.id, {
-        sku: v.sku,
-        barcode: v.barcode || undefined,
-        title: v.title,
-        price: newPrice,
-        compareAtPrice: v.compareAtPrice || undefined,
-        costPrice: v.costPrice || undefined,
-        active: v.active,
-      });
+      const updated = await updateAdminVariant(v, { price: newPrice });
       setVariants(variants.map((item) => (item.id === v.id ? updated : item)));
       setFeedback({ type: 'success', message: `Đã cập nhật giá biến thể ${v.sku}!` });
     } catch (err: unknown) {
@@ -167,16 +165,22 @@ export function AdminProductEditorContainer({
     }
   };
 
-  const handleUpdateInventoryStock = async (variantId: number, qty: number) => {
+  const handleUpdateStock = async (v: AdminVariant) => {
     try {
       setIsSaving(true);
       setFeedback(null);
-      await updateAdminInventory(variantId, {
-        quantityOnHand: qty,
-        lowStockThreshold: 5,
-        allowBackorder: false,
-      });
-      setFeedback({ type: 'success', message: `Đã cập nhật tồn kho biến thể #${variantId}!` });
+      const current = (await fetchAdminVariantStock(v.id)).quantityOnHand;
+      const answer = prompt(`Số lượng tồn kho mới của ${v.sku}:`, String(current));
+      if (answer === null) return;
+
+      const wanted = Number(answer);
+      if (answer.trim() === '' || !Number.isInteger(wanted) || wanted < 0) {
+        throw new Error('Tồn kho phải là số nguyên từ 0 trở lên.');
+      }
+      // Send the difference, so an order placed while the dialog was open is not overwritten.
+      const quantity =
+        wanted === current ? current : (await adjustAdminStock(v.id, wanted - current)).quantityOnHand;
+      setFeedback({ type: 'success', message: `Tồn kho ${v.sku} hiện là ${quantity}.` });
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
@@ -335,8 +339,14 @@ export function AdminProductEditorContainer({
                     <td className="px-4 py-3 font-mono text-slate-500">{v.sku}</td>
                     <td className="px-4 py-3 font-bold text-blue-600">{formatVND(v.price)}</td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
-                        Hoạt động
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                          v.status === 'ACTIVE'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {v.status === 'ACTIVE' ? 'Đang bán' : 'Không bán'}
                       </span>
                     </td>
                   </tr>
@@ -394,12 +404,8 @@ export function AdminProductEditorContainer({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const str = prompt('Nhập số lượng tồn kho mới:', '100');
-                    if (str && !isNaN(Number(str))) {
-                      handleUpdateInventoryStock(v.id, Number(str));
-                    }
-                  }}
+                  disabled={isSaving}
+                  onClick={() => handleUpdateStock(v)}
                   className="rounded bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white"
                 >
                   Điều chỉnh số lượng tồn kho

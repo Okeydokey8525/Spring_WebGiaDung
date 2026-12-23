@@ -80,6 +80,30 @@ export async function fetchAdminOrder(id: number): Promise<Order | null> {
   }
 }
 
+/** A fee of 0 means free shipping. */
+export async function updateAdminShippingFee(id: number, shippingFee: number): Promise<Order> {
+  const csrf = await getCsrfToken();
+
+  const response = await fetch(`${ADMIN_ORDERS_API_ROOT}/${id}/shipping-fee`, {
+    method: 'PUT',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      [csrf.headerName]: csrf.token,
+    },
+    body: JSON.stringify({ shippingFee }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.errors?.shippingFee || err?.detail || 'Không thể lưu phí ship');
+  }
+
+  return (await response.json()) as Order;
+}
+
 export async function updateAdminOrderStatus(
   id: number,
   payload: {

@@ -120,10 +120,11 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/v1/cart", "/api/v1/cart/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/checkout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/my-orders").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/orders/lookup").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/orders/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/auth/profile", "/api/v1/auth/password").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)

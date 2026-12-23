@@ -1,0 +1,11 @@
+# Overrides the main application.yaml for tests only: a separate database, and no initial admin account.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreTestDb;encrypt=true;trustServerCertificate=true}
+  flyway:
+    url: ${TEST_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreTestDb;encrypt=true;trustServerCertificate=true}
+
+homestore:
+  admin:
+    email: ""
+    password: ""

@@ -71,6 +71,7 @@ public class Product {
         this.seoDescription = seoDescription;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = this.createdAt;
+        syncArchivedAt();
     }
 
     public void update(Long categoryId, Long brandId, String name, String slug, String shortDescription, String description, ProductStatus status, String seoTitle, String seoDescription) {
@@ -81,9 +82,19 @@ public class Product {
         this.shortDescription = shortDescription;
         this.description = description;
         this.status = status;
+        syncArchivedAt();
         this.seoTitle = seoTitle;
         this.seoDescription = seoDescription;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    /** The database rejects a row whose status and archived_at disagree. */
+    private void syncArchivedAt() {
+        if (status != ProductStatus.ARCHIVED) {
+            archivedAt = null;
+        } else if (archivedAt == null) {
+            archivedAt = LocalDateTime.now();
+        }
     }
 
     public void archive() {

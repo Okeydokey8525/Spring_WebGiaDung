@@ -49,12 +49,12 @@ Luồng chính: Browser → Next rewrite → Spring Security filter chain → Co
 cd homestore-api; .\mvnw.cmd -B -o test-compile          # VERIFIED: BUILD SUCCESS
 
 # Backend — chạy test (CẦN SQL Server đang chạy)
-cd homestore-api; .\mvnw.cmd test                        # NOT VERIFIED: cần Docker daemon
+cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-23: 190/190
 
 # Frontend
 cd homestore-web; npm run typecheck                      # VERIFIED: exit 0
 cd homestore-web; npm run build                          # VERIFIED: exit 0
-cd homestore-web; npm run lint                           # VERIFIED: FAIL, 10 errors + 5 warnings
+cd homestore-web; npm run lint                           # VERIFIED: FAIL, 10 errors + 4 warnings (có từ trước)
 ```
 
 ## 5. Quy tắc bắt buộc khi sửa code
@@ -119,6 +119,9 @@ Chi tiết: [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md).
 
 | File | Nội dung |
 |---|---|
+| [`docs/KE_HOACH_PHAT_TRIEN.md`](docs/KE_HOACH_PHAT_TRIEN.md) | **Làm gì tiếp theo**, quyết định của chủ dự án |
+| [`docs/THUONG_HIEU_VA_NOI_DUNG.md`](docs/THUONG_HIEU_VA_NOI_DUNG.md) | Tên shop, giọng văn, ảnh, bài viết |
+| [`docs/PHAP_LY_VAN_HANH.md`](docs/PHAP_LY_VAN_HANH.md) | Điều kiện trước khi mở bán, sao lưu |
 | [`docs/README.md`](docs/README.md) | Entry point, đọc gì trước |
 | [`docs/ONBOARDING.md`](docs/ONBOARDING.md) | Cấu trúc, "sửa X thì mở file nào" |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Cài đặt, chạy, lệnh, troubleshooting |

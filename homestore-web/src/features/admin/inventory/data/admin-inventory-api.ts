@@ -67,6 +67,21 @@ export async function fetchAdminLowStockInventory(): Promise<InventoryItemRespon
   }
 }
 
+export async function fetchAdminVariantStock(variantId: number): Promise<InventoryItemResponse> {
+  const response = await fetch(`${ADMIN_INVENTORY_ROOT}/variants/${variantId}`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error('Không đọc được tồn kho hiện tại');
+  }
+
+  return (await response.json()) as InventoryItemResponse;
+}
+
 export async function adjustAdminStock(
   variantId: number,
   delta: number

@@ -8,7 +8,7 @@
 
 | Actor | Được làm |
 |---|---|
-| Khách vụ (không đăng nhập) | Xem catalog ACTIVE, thêm giỏ hàng (guest cart), checkout, tra cứu đơn bằng mã |
+| Khách vụ (không đăng nhập) | Xem catalog ACTIVE, thêm giỏ hàng (guest cart), checkout, tra cứu đơn bằng mã + SĐT |
 | `CUSTOMER` | Tất cả trên + xem lịch sử đơn của mình, sửa profile, đổi mật khẩu |
 | `ADMIN` | Quản lý catalog, tồn kho, trạng thái đơn, khóa/mở khách hàng |
 
@@ -190,21 +190,18 @@ Cart **không có status**. Vòng đời là chuỗi cộng dồn item.
 | C1 | `GET /cart` không tạo cart — trả `CartResponse.empty()` | `CartService.java:98-101` |
 | C2 | `POST`/`PUT`/`DELETE` mới tạo cart nếu chưa có | `getOrCreateCartEntity()` `:67-94` |
 | C3 | 1 variant chỉ có **1 dòng** trong cart — thêm lại là **cộng dồn số lượng** | `UX_cart_items_cart_variant` `V12:30`; `CartService.java:122-136` |
-| C4 | Giá lưu **snapshot** tại thời điểm thêm | `CartService.java:131,134` `updateUnitPrice(variant.getPrice())` |
+| C4 | Giá luôn là **giá hiện tại** của variant | `CartService.mapToCartResponse()` |
 | C5 | `PUT` với `quantity <= 0` ⇒ **xoá dòng** (không set 0) | `:149-155` |
 | C6 | Kiểm tra tồn kho dựa trên **tổng trong giỏ**, không chỉ phần thêm | `:123-126` `targetQty = currentQtyInCart + request.quantity()` |
 | C7 | Giỏ guest hợp nhất vào user khi đăng nhập | `:78` `cart.linkUser(userId)` |
 | C8 | Checkout **xoá sạch** giỏ | `OrderService.java:129` `clearCart()` |
 | C9 | Không tự xoá giỏ hết hạn — token tồn tại mãi | `V12:4` không có TTL |
+| C10 | Variant hoặc sản phẩm ngừng bán ⇒ `inStock=false`, không checkout được | `CartService.mapToCartResponse()` |
 
-### 5.2 Vì sao C4 lưu giá snapshot
+### 5.2 Vì sao C4 dùng giá hiện tại
 
-Giá variant có thể đổi giữa lúc thêm vào giỏ và lúc checkout. C4 bảo đảm giỏ không tự đổi giá.
-Nhưng khi đặt hàng, `order_items.unit_price` lấy từ `cart_item.unit_price` (`OrderService.java:119`)
-⇒ đơn hàng chốt **giá cũ**. Admin tăng giá ⇒ khách vẫn mua giá cũ nếu đã bỏ vào giỏ trước đó.
-
-**Trạng thái: OBSERVED** — là quyết định có chủ đích (bảo vệ khách) nhưng không có tài liệu nói rõ.
-Cần maintainer xác nhận đây là **ý muốn** hay **sơ suất**.
+Trước 2026-12-23 đơn chốt theo giá lúc thêm vào giỏ, có thể đã cũ nhiều ngày. Nay giỏ và đơn dùng giá hiện tại; frontend gửi
+`expectedSubtotal`, lệch với server thì trả 409 để khách xem lại chứ không âm thầm đổi giá.
 
 ### 5.3 Vì sao C9 không có TTL
 
@@ -238,30 +235,24 @@ stateDiagram-v2
 | O2 | `orderNumber` = `HS-{yyyyMMdd}-{6 hex}` | `:248-252` |
 | O3 | Giỏ rỗng ⇒ không cho checkout | `:63-65` → `InvalidRequestException` |
 | O4 | Trừ tồn kho **trước** khi tạo order (cùng transaction) | `:68-70` |
-| O5 | `shippingFee = 0`, `discountAmount = 0` — **chưa implement** | `:73-74` |
+| O5 | Đơn mới có `shippingFee = 0`, `shippingFeeConfirmed = false` (**chưa báo phí**, không phải miễn phí). Admin nhập phí trước khi giao và trước khi thanh toán | `OrderService.adminUpdateShippingFee()` |
 | O6 | `totalAmount = subtotal + shippingFee - discountAmount` | `:75` |
 | O7 | `currency` lấy từ cart | `:92` |
 | O8 | Order item **snapshot** tên/slug/sku/giá/thumbnail | `:111-124` |
 | O9 | `attributes_json` serialize từ variant attributes | `:103-109` |
 | O10 | Checkout **không yêu cầu đăng nhập** | `SecurityConfig.java:122` `permitAll` |
 | O11 | Xoá cart sau khi tạo order | `:129` |
-| O12 | **Chưa** có state machine — admin đổi trạng thái tự do | `Order.updateStatus()` `Order.java:136-144` |
+| O12 | Trạng thái chỉ đi tới (được bỏ bước); `CANCELLED` từ mọi trạng thái trừ `DELIVERED`; `DELIVERED`, `CANCELLED` là cuối | `OrderStatus.canTransitionTo()` |
 | O13 | Hủy từ trạng thái khác ⇒ **hoàn kho** | `OrderService.java:172-177` |
-| O14 | Hủy lần 2 (đã CANCELLED) ⇒ **không** hoàn kho lần nữa | `:172` guard |
+| O14 | Hủy lần 2 ⇒ **không** hoàn kho lần nữa | `OrderService.adminUpdateOrderStatus()` |
+| O15 | Cùng `checkoutKey` ⇒ trả lại đơn đã tạo, không tạo đơn mới | `UX_orders_checkout_key` (V14) |
+| O16 | Khóa dòng tồn kho khi trừ, theo thứ tự `variantId` | `InventoryService.lockInventoryItem()` |
+| O17 | SĐT chuẩn hóa về dạng `0xxxxxxxxx`; email và quận/huyện không bắt buộc | `PhoneNumbers`, `CheckoutRequest` |
 
-### 6.2 O12 + O13 = bug hoàn kho 2 lần
+### 6.2 Hoàn kho đúng một lần
 
-Không có state machine ⇒ admin có thể đi vòng:
-
-```text
-PENDING → CANCELLED   (hoàn kho lần 1: +10)
-CANCELLED → SHIPPED   (không chặn)
-SHIPPED → CANCELLED   (hoàn kho lần 2: +10)  ⇒ tồn kho +20 cho 1 đơn 10 sản phẩm
-```
-
-Guard ở `:172` chỉ so `order.getOrderStatus() != CANCELLED` — đúng ở lần 2 nhưng sai nghiệp vụ.
-
-**Trạng thái: OBSERVED bug** — logic đọc là đủ để kết luận, chưa reproduce runtime.
+Vì `CANCELLED` là trạng thái cuối và dòng đơn bị khóa khi đổi trạng thái, một đơn chỉ hoàn kho tối đa một lần.
+Lỗi hoàn kho 2 lần (KI-08) đã sửa 2026-12-23.
 
 ### 6.3 O9 nuốt lỗi serialize
 
@@ -281,7 +272,8 @@ Nếu serialize lỗi ⇒ order vẫn tạo, `attributes_json = null`, **không 
 
 | Endpoint | Quyền | Ownership check | Evidence |
 |---|---|---|---|
-| `GET /orders/{orderNumber}` | `permitAll` | **KHÔNG** | `OrderController.java:28-31` — xem `AI_SECURITY.md` S1 |
+| `GET /orders/{orderNumber}` | `authenticated` | **CÓ** — không phải chủ đơn thì 404 | `OrderService.getOwnOrder()` |
+| `POST /orders/lookup` | `permitAll` | Mã đơn + SĐT phải khớp | `OrderService.lookupOrder()` |
 | `GET /orders/my-orders` | `authenticated` | **CÓ** — `findAllByUserIdOrderByCreatedAtDesc` | `OrderService.java:145` |
 
 ### 6.5 PaymentMethod — giá trị chưa dùng
@@ -501,12 +493,11 @@ fallback fixture (`app/(storefront)/products/page.tsx:94-95`).
 |---|---|---|
 | `Product` | **CÓ** — `archive()` + guard | Ổn định |
 | `ProductVariant` | **CÓ** — `archive()` + guard | Ổn định |
-| `Order` | **KHÔNG** | Bug hoàn kho 2 lần (mục 6.2) |
+| `Order` | **CÓ** — `OrderStatus.canTransitionTo()` | Ổn định |
 | `Category` | `is_active` boolean, không có transition guard | Ổn |
 | `Brand` | `is_active` boolean | Ổn |
 | `Attribute` | `active` boolean | Ổn |
 | `Cart` | Không có status | Ổn |
 | `Inventory` | Status tính toán | Ổn |
 
-⇒ **`Order` là thực thể duy nhất thiếu state machine.** Đây là ứng viên sửa đầu tiên
-khi thêm test cho nghiệp vụ order.
+

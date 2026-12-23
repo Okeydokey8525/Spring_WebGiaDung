@@ -29,7 +29,7 @@ public class Order {
     @Column(name = "customer_name", nullable = false, length = 120)
     private String customerName;
 
-    @Column(name = "customer_email", nullable = false, length = 320)
+    @Column(name = "customer_email", length = 320)
     private String customerEmail;
 
     @Column(name = "customer_phone", nullable = false, length = 20)
@@ -41,7 +41,7 @@ public class Order {
     @Column(name = "shipping_ward", length = 100)
     private String shippingWard;
 
-    @Column(name = "shipping_district", nullable = false, length = 100)
+    @Column(name = "shipping_district", length = 100)
     private String shippingDistrict;
 
     @Column(name = "shipping_province", nullable = false, length = 100)
@@ -73,6 +73,13 @@ public class Order {
 
     @Column(name = "shipping_fee", nullable = false, precision = 19, scale = 2)
     private BigDecimal shippingFee;
+
+    /** False until the shop has quoted the fee; a fee of zero is only "free" once this is true. */
+    @Column(name = "shipping_fee_confirmed", nullable = false)
+    private boolean shippingFeeConfirmed;
+
+    @Column(name = "checkout_key", length = 64, updatable = false)
+    private String checkoutKey;
 
     @Column(name = "discount_amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal discountAmount;
@@ -108,7 +115,8 @@ public class Order {
             BigDecimal subtotal,
             BigDecimal shippingFee,
             BigDecimal discountAmount,
-            BigDecimal totalAmount
+            BigDecimal totalAmount,
+            String checkoutKey
     ) {
         this.orderNumber = orderNumber;
         this.userId = userId;
@@ -129,6 +137,7 @@ public class Order {
         this.shippingFee = shippingFee != null ? shippingFee : BigDecimal.ZERO;
         this.discountAmount = discountAmount != null ? discountAmount : BigDecimal.ZERO;
         this.totalAmount = totalAmount != null ? totalAmount : BigDecimal.ZERO;
+        this.checkoutKey = checkoutKey;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = this.createdAt;
     }
@@ -140,6 +149,13 @@ public class Order {
         if (newPaymentStatus != null) {
             this.paymentStatus = newPaymentStatus;
         }
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void confirmShippingFee(BigDecimal fee) {
+        this.shippingFee = fee;
+        this.shippingFeeConfirmed = true;
+        this.totalAmount = subtotal.add(fee).subtract(discountAmount);
         this.updatedAt = LocalDateTime.now();
     }
 
@@ -213,6 +229,10 @@ public class Order {
 
     public BigDecimal getShippingFee() {
         return shippingFee;
+    }
+
+    public boolean isShippingFeeConfirmed() {
+        return shippingFeeConfirmed;
     }
 
     public BigDecimal getDiscountAmount() {

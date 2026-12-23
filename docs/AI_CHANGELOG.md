@@ -7,6 +7,41 @@
 
 ---
 
+## 2026-12-23 — Sửa nền trước khi làm giao diện shop
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Món cuối cùng | 2 khách cùng mua được 1 món | Khóa dòng tồn kho (`flush` + `refresh` với `PESSIMISTIC_WRITE`), chỉ 1 khách mua được |
+| Bấm đặt hàng nhiều lần | Mỗi lần bấm một đơn | `checkoutKey` ⇒ trả lại đúng đơn đã tạo |
+| Nhiều khách mới thêm giỏ cùng lúc | Deadlock, báo lỗi | `READ_COMMITTED_SNAPSHOT ON` trong `bootstrap.sql` |
+| Trạng thái đơn | Đổi tự do | Chỉ đi tới; `DELIVERED`, `CANCELLED` là cuối |
+| Xem đơn | Ai có mã cũng xem được | Chủ đơn đăng nhập, hoặc mã + SĐT |
+| Email, quận/huyện | Bắt buộc | Không bắt buộc (V14) |
+| Phí ship | Luôn 0, ghi "Miễn phí" | Shop nhập từng đơn; `shipping_fee_confirmed` phân biệt "chưa báo" với "miễn phí" |
+| Giá trong giỏ | Giá lúc thêm vào giỏ | Giá hiện tại; lệch với giá khách đang thấy ⇒ 409 |
+| Admin đầu tiên | Email, mật khẩu trong source | `ADMIN_EMAIL`, `ADMIN_PASSWORD` |
+| Test | Chung database với shop | `HomeStoreTestDb` |
+| Số tài khoản ngân hàng giả | Hiện cho khách | Bỏ; nối tài khoản thật ở giai đoạn quản trị |
+
+### Files
+
+`V14__checkout_reliability.sql`, module `order`, `cart`, `inventory`, `SecurityConfig`, `AdminAccountInitializer`,
+`infrastructure/bootstrap.*`; frontend `features/order`, `features/checkout`, `features/admin/{orders,products,payments,inventory}`.
+
+### Quyết định đang hiệu lực
+
+- Không đổi sang NoSQL: đơn hàng, tồn kho, tiền cần transaction và khóa dòng.
+- Khóa tồn kho luôn theo thứ tự `variantId` tăng dần để hai giỏ không khóa chéo nhau.
+- Production cũng phải bật `READ_COMMITTED_SNAPSHOT`.
+
+### Tests
+
+Backend 190/190 PASS. Chi tiết ở `AI_CURRENT_STATE.md` mục 2.
+
+---
+
 ## 2026-10-02 — Audit & xây dựng AI Knowledge Base
 
 ### Change
@@ -278,7 +313,7 @@ Chấp nhận đánh đổi này hiện tại; cần Docker + CI để khắc ph
 
 **Quyết định (ý định):** credential admin phải từ biến môi trường hoặc quy trình bootstrap riêng.
 
-**Vi phạm đang tồn tại:** `AdminAccountInitializer.java:17-19` hardcode email + mật khẩu,
+**Vi phạm cũ, đã sửa 2026-12-23:** `AdminAccountInitializer` từng hardcode email + mật khẩu,
 ghi đè mỗi lần boot (KI-03, KI-14).
 
 **Trạng thái:** quyết định **chưa được thực thi**. Cần maintainer quyết định hướng xử lý (Q1).

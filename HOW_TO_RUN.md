@@ -9,8 +9,8 @@ Tài liệu này cung cấp hướng dẫn toàn diện để cài đặt, khở
 Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách rõ ràng giữa Frontend, Backend và Database:
 
 - **Frontend (`homestore-web`)**: Next.js 16.3 (Turbopack, App Router, React 19, TypeScript, Tailwind CSS).
-- **Backend API (`homestore-api`)**: Spring Boot 3.4.3 (Java 17, Spring Security với CSRF & Cookie-based Session, Spring Data JPA, Jakarta Validation).
-- **Database (`infrastructure`)**: Microsoft SQL Server 2022 chạy qua Docker Compose, quản lý cấu trúc dữ liệu tự động bằng Flyway Migrations (từ V1 đến V13).
+- **Backend API (`homestore-api`)**: Spring Boot 4.1.0 (Java 17, Spring Security với CSRF & Cookie-based Session, Spring Data JPA, Jakarta Validation).
+- **Database (`infrastructure`)**: Microsoft SQL Server 2022 chạy qua Docker Compose, quản lý cấu trúc dữ liệu tự động bằng Flyway Migrations (V1 đến V14).
 
 ---
 
@@ -32,7 +32,7 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
    cd infrastructure
    ```
 
-2. Nếu chưa có file `.env`, sao chép từ `.env.example`:
+2. Nếu chưa có file `.env`, sao chép từ `.env.example` rồi thay mọi `CHANGE_ME`, điền `ADMIN_EMAIL` và `ADMIN_PASSWORD` (ít nhất 12 ký tự):
 
    ```bash
    cp .env.example .env
@@ -45,6 +45,12 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
    ```
 
    *(SQL Server sẽ chạy tại cổng `1433`)*
+
+4. Tạo database và tài khoản SQL (lần đầu, và chạy lại sau khi kéo code mới; không mất dữ liệu):
+
+   ```powershell
+   .\bootstrap.ps1
+   ```
 
 ---
 
@@ -70,7 +76,7 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
      export $(cat ../infrastructure/.env | xargs) && ./mvnw spring-boot:run
      ```
 
-   *(Backend API sẽ tự động xác thực Flyway migrations V1 $\rightarrow$ V13 và phục vụ tại `http://localhost:18080`)*
+   *(Backend API sẽ tự động xác thực Flyway migrations V1 $\rightarrow$ V14 và phục vụ tại `http://localhost:18080`)*
 
 ---
 
@@ -78,7 +84,8 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
 
 1. Mở một **Terminal mới** (giữ nguyên Terminal đang chạy Backend) và di chuyển vào thư mục `homestore-web`:
    ```powershell
-   cd "C:\LeDucLuong\HK VII\WEB_GIA_DUNG\homestore-web"
+   cd homestore-web
+   npm.cmd ci        # chỉ lần đầu
    ```
 
 2. Khởi chạy máy chủ giao diện Web:
@@ -101,7 +108,8 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
 | `http://localhost:3000/products/[slug]` | Chi tiết sản phẩm: Bộ sưu tập ảnh media, Chọn biến thể thuộc tính, Giá theo biến thể, Thả tim, Thêm giỏ hàng. |
 | `http://localhost:3000/cart` | Giỏ hàng: Xem sản phẩm đã chọn, Tăng/giảm số lượng, Kiểm tra tồn kho, Xóa mục. |
 | `http://localhost:3000/checkout` | Thanh toán: Nhập địa chỉ giao hàng, Chọn hình thức (COD / Chuyển khoản), Đặt hàng và trừ tồn kho tự động. |
-| `http://localhost:3000/orders/[orderNumber]` | Xác nhận đơn hàng: Chi tiết đơn hàng, Thông tin chuyển khoản ngân hàng, Trạng thái đơn. |
+| `http://localhost:3000/orders` | Tra cứu đơn hàng bằng mã đơn và số điện thoại. |
+| `http://localhost:3000/orders/[orderNumber]` | Chi tiết đơn hàng; người lạ phải nhập đúng số điện thoại mới xem được. |
 | `http://localhost:3000/account/orders` | Lịch sử mua hàng: Danh sách các đơn hàng đã đặt của tài khoản. |
 | `http://localhost:3000/account/wishlist` | Sản phẩm yêu thích: Quản lý danh sách sản phẩm đã thả tim (lưu trữ localStorage). |
 | `http://localhost:3000/account/addresses` | Sổ địa chỉ nhận hàng: Thêm, Sửa, Xóa và Đặt địa chỉ mặc định (Nhà riêng / Văn phòng). |
@@ -112,10 +120,8 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
 
 ### B. Dành Cho Quản Trị Viên (Admin Dashboard)
 
-> 🔑 **Tài khoản Quản trị viên (Admin mặc định):**
-> - **Email:** `admin@homestore.vn`
-> - **Mật khẩu:** `Admin@123456`
-> - *(Bạn cần đăng nhập bằng tài khoản này tại `/login` để có toàn quyền Thêm / Sửa / Xóa dữ liệu quản trị).*
+> 🔑 **Tài khoản quản trị:** lấy từ `ADMIN_EMAIL`, `ADMIN_PASSWORD` trong `infrastructure/.env`, đăng nhập tại `/login`.
+> Không ghi mật khẩu vào tài liệu này.
 
 
 | Đường dẫn | Chức năng |

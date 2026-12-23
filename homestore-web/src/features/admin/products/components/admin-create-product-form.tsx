@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import {
   createAdminProduct,
   createAdminVariant,
-  updateAdminInventory,
   createAdminMedia,
 } from '../data/admin-product-api';
+import { updateAdminInventory } from '@/features/admin/inventory/data/admin-inventory-api';
 import {
   fetchAdminCategories,
   fetchAdminBrands,
@@ -142,6 +142,7 @@ export function AdminCreateProductForm() {
       };
 
       const newProduct = await createAdminProduct(productPayload);
+      const problems: string[] = [];
 
       // 2. Tạo Variant mặc định (nếu có giá/sku)
       const numPrice = parseFloat(price) || 0;
@@ -165,10 +166,10 @@ export function AdminCreateProductForm() {
             quantityOnHand: stockQty,
             lowStockThreshold: 5,
             allowBackorder: false,
-          }).catch(() => null);
+          }).catch(() => problems.push('tồn kho'));
         }
       } catch {
-        // Variant creation warning (optional)
+        problems.push('giá bán và tồn kho');
       }
 
       // 4. Thêm ảnh nếu có URL
@@ -182,8 +183,16 @@ export function AdminCreateProductForm() {
             sortOrder: 1,
           });
         } catch {
-          // Ignore media error
+          problems.push('ảnh');
         }
+      }
+
+      if (problems.length > 0) {
+        setFeedback({
+          type: 'error',
+          message: `Đã tạo sản phẩm "${newProduct.name}" nhưng chưa lưu được: ${problems.join(', ')}. Hãy mở sản phẩm trong danh sách để bổ sung, đừng tạo lại.`,
+        });
+        return;
       }
 
       setFeedback({

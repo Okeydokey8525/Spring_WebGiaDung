@@ -291,10 +291,6 @@ src/app/
 Dấu ngoặc `(storefront)` **không xuất hiện trong URL** — `/products` chứ không phải
 `/(storefront)/products`.
 
-**Ghi chú phát hiện được:** trang `/orders/[orderNumber]` nằm trong `(storefront)` nhưng lại
-**không** có header/footer như các trang khác. Có thể là do route này được thêm sau mà quên
-đặt chỗ. Xem KI-23.
-
 ### 7.2 Rác frontend
 
 ```mermaid
@@ -429,6 +425,6 @@ vì thông báo có ý nghĩa. Chi tiết: [`AI_DATABASE.md`](AI_DATABASE.md) m�
 | 5 | Tiền tệ dùng `BigDecimal` | Tránh sai số làm tròn |
 | 6 | Mọi cột enum có ràng buộc `CHECK` | Database không nhận giá trị lạ |
 | 7 | Không bỏ qua tầng | `api → application → domain` |
-| 8 | Không tạo cụm chuyển trạng thái cho đơn hàng — **cần bổ sung** | Hiện admin đổi trạng thái tự do ⇒ bug hoàn kho 2 lần |
+| 8 | Quy tắc chuyển trạng thái đơn nằm trong `OrderStatus.canTransitionTo()` | Đủ dùng, không cần thư viện state machine |
 
 Danh sách đầy đủ + bằng chứng: [`AI_ARCHITECTURE.md`](AI_ARCHITECTURE.md), [`AI_CHANGELOG.md`](AI_CHANGELOG.md).

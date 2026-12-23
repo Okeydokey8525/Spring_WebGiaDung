@@ -49,8 +49,8 @@ Chạy:
 java -jar target\homestore-api-0.0.1-SNAPSHOT.jar
 ```
 
-> **Chưa kiểm chứng:** việc đóng gói với `-DskipTests` **được** coi là hợp lệ vì 176 test
-> cần SQL Server. Trong phiên audit chỉ chạy `test-compile`, **không** chạy `package`.
+> **Chưa kiểm chứng:** việc đóng gói với `-DskipTests` **được** coi là hợp lệ vì test
+> cần SQL Server. Chưa từng chạy `package`.
 > Xem mục "Điều chưa xác minh".
 
 ### 2.2 Frontend
@@ -183,8 +183,8 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
   □ Đặt cookie Secure + SameSite
   □ Thêm header bảo mật
   □ Thêm giới hạn tần suất gọi
-  □ Sửa tra cứu đơn hàng: kiểm tra chủ sở hữu
-  □ Xoá mật khẩu quản trị khỏi mã nguồn (KI-03)
+  □ Đặt ADMIN_EMAIL, ADMIN_PASSWORD mới (mật khẩu cũ còn trong lịch sử Git)
+  □ Bật READ_COMMITTED_SNAPSHOT cho database
   □ Bật ghi nhật ký có cấu trúc
   □ Chạy trên dịch vụ có quản lý (systemd, container, service)
 
@@ -208,9 +208,9 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
 
 | # | Rủi ro | Mức | Ghi chú |
 |---|---|---|---|
-| 1 | Mật khẩu quản trị yếu, **ghi đè mỗi lần khởi động** | **Cao** | Bất kỳ ai đọc mã nguồn đều biết. Xem KI-03 |
-| 2 | Tài khoản quản trị dùng email cá nhân tự động lên quyền | **Cao** | Xem KI-14 |
-| 3 | Tra cứu đơn hàng lộ thông tin cá nhân | **Cao** | Xem KI-01 |
+| 1 | Mật khẩu quản trị cũ còn trong lịch sử Git | **Cao** | Đặt `ADMIN_PASSWORD` mới, mạnh, trước lần chạy đầu |
+| 2 | ~~Email cá nhân tự lên quyền~~ | — | Đã sửa 2026-12-23 |
+| 3 | ~~Tra cứu đơn hàng lộ thông tin cá nhân~~ | — | Đã sửa 2026-12-23; còn thiếu giới hạn số lần thử (KI-27) |
 | 4 | Không giới hạn tần suất gọi | Trung bình | Có thể bị nghi phạm |
 | 5 | Ứng dụng giữ quyền đổi cấu trúc bảng | Trung bình | Xem mục 4.2 |
 | 6 | Cookie không có `Secure`/`SameSite` | Trung bình | Phiên đăng nhập có thể bị chặn |
@@ -244,7 +244,7 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
 | 4 | Hiệu năng khi có dữ liệu lớn | Chưa có dữ liệu thật | Nạp vài nghìn sản phẩm, đo thời gian phản hồi |
 | 5 | Hành vi khi SQL Server mất kết nối | Chưa thử | Dừng SQL Server giữa chừng rồi gọi API |
 | 6 | Kích thước tệp `.jar` | Chưa đóng gói | Xem sau khi `package` |
-| 7 | Thời gian chạy 13 migration trên database thật | Docker daemon không chạy | Khởi động SQL Server và đo |
+| 7 | Thời gian chạy migration trên database có nhiều dữ liệu | Mới chạy trên database trống | Đo khi có dữ liệu thật |
 | 8 | Có nên đặt SQL Server cùng máy chủ với ứng dụng không | Chưa có quyết định | Cần maintainer quyết định |
 | 9 | Chi phí hạ tầng | Không có thông tin | Cần thông tin từ maintainer |
 | 10 | Quy trình phát hành cụ thể (lịch, người phụ trách) | Chưa có tài liệu | Cần maintainer cung cấp |
@@ -256,8 +256,7 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
 ### Giai đoạn 1 — Đủ để triển khai nội bộ
 
 ```text
-□ Sửa lỗ hổng mật khẩu quản trị (KI-03, KI-14)
-□ Sửa tra cứu đơn hàng (KI-01)
+□ Giới hạn số lần đăng nhập, tra cứu đơn, đặt hàng (KI-27)
 □ Đặt cookie Secure + SameSite
 □ Tách migration khỏi ứng dụng
 □ Tạo Dockerfile cho backend và frontend
@@ -268,7 +267,7 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
 ### Giai đoạn 2 — Đủ để chịu tải thật
 
 ```text
-□ CI: chạy 176 test + lint + typecheck
+□ CI: chạy test backend + lint + typecheck
 □ Tài khoản SQL chỉ có quyền cần thiết
 □ Giới hạn tần suất gọi
 □ Header bảo mật

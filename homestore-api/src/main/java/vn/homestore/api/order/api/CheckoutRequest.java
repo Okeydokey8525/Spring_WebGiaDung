@@ -3,42 +3,51 @@ package vn.homestore.api.order.api;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import vn.homestore.api.order.domain.PaymentMethod;
 
+import java.math.BigDecimal;
+
 public record CheckoutRequest(
-        @NotBlank(message = "Customer name is required")
-        @Size(max = 120, message = "Customer name must not exceed 120 characters")
+        @NotBlank(message = "Vui lòng nhập họ tên người nhận")
+        @Size(max = 120, message = "Họ tên không được vượt quá 120 ký tự")
         String customerName,
 
-        @NotBlank(message = "Customer email is required")
-        @Email(message = "Invalid email format")
-        @Size(max = 320, message = "Customer email must not exceed 320 characters")
+        @Email(message = "Email không hợp lệ")
+        @Size(max = 320, message = "Email không được vượt quá 320 ký tự")
         String customerEmail,
 
-        @NotBlank(message = "Customer phone is required")
-        @Size(max = 20, message = "Customer phone must not exceed 20 characters")
+        @NotBlank(message = "Vui lòng nhập số điện thoại")
+        @Size(max = 20, message = "Số điện thoại không hợp lệ")
         String customerPhone,
 
-        @NotBlank(message = "Shipping address is required")
-        @Size(max = 255, message = "Shipping address must not exceed 255 characters")
+        @NotBlank(message = "Vui lòng nhập địa chỉ nhận hàng")
+        @Size(max = 255, message = "Địa chỉ không được vượt quá 255 ký tự")
         String shippingAddressLine1,
 
-        @Size(max = 100, message = "Ward must not exceed 100 characters")
+        @NotBlank(message = "Vui lòng nhập phường/xã")
+        @Size(max = 100, message = "Phường/xã không được vượt quá 100 ký tự")
         String shippingWard,
 
-        @NotBlank(message = "District is required")
-        @Size(max = 100, message = "District must not exceed 100 characters")
+        @Size(max = 100, message = "Quận/huyện không được vượt quá 100 ký tự")
         String shippingDistrict,
 
-        @NotBlank(message = "Province/City is required")
-        @Size(max = 100, message = "Province must not exceed 100 characters")
+        @NotBlank(message = "Vui lòng nhập tỉnh/thành phố")
+        @Size(max = 100, message = "Tỉnh/thành phố không được vượt quá 100 ký tự")
         String shippingProvince,
 
-        @Size(max = 500, message = "Order notes must not exceed 500 characters")
+        @Size(max = 500, message = "Ghi chú không được vượt quá 500 ký tự")
         String orderNotes,
 
-        @NotNull(message = "Payment method is required")
-        PaymentMethod paymentMethod
+        @NotNull(message = "Vui lòng chọn cách thanh toán")
+        PaymentMethod paymentMethod,
+
+        /* Same key on a repeated submit returns the order that was already created. */
+        @Pattern(regexp = "[A-Za-z0-9-]{16,64}", message = "Mã phiên đặt hàng không hợp lệ")
+        String checkoutKey,
+
+        /* Subtotal the customer was looking at; a mismatch stops the order instead of charging another price. */
+        BigDecimal expectedSubtotal
 ) {
 }

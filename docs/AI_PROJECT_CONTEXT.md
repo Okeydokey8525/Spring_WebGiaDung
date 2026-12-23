@@ -116,7 +116,7 @@ order-api.ts:29  POST /api/backend/v1/checkout  (credentials:'include' + CSRF he
 
 `OrderService.adminUpdateOrderStatus()` (`:167-184`): nếu chuyển sang `CANCELLED` **từ trạng thái khác**,
 gọi `inventoryService.adjustStock(variantId, new AdjustStockRequest(quantity))` cho từng item (`:172-177`).
-Điều kiện `order.getOrderStatus() != CANCELLED` chống hoàn kho 2 lần khi set CANCELLED lần 2.
+`CANCELLED` là trạng thái cuối (`OrderStatus.canTransitionTo()`) nên một đơn chỉ hoàn kho một lần.
 
 ### 7.3 Giỏ hàng guest → user
 
@@ -159,7 +159,7 @@ erDiagram
 ## 9. Database tổng quan
 
 - Engine: **Microsoft SQL Server 2022**, chạy trong Docker (`infrastructure/docker-compose.yml:3`)
-- Migration: **Flyway**, `classpath:db/migration`, **13 file V1–V13** đã apply
+- Migration: **Flyway**, `classpath:db/migration`, **14 file V1–V14** đã apply
 - Hibernate: `ddl-auto: none` (`application.yaml:28`) — Hibernate **không** được tạo schema
 - Tách credential: app chạy `homestore_app`, Flyway chạy `homestore_migrator` (`application.yaml:13,19`)
 - Chi tiết: [`AI_DATABASE.md`](AI_DATABASE.md)

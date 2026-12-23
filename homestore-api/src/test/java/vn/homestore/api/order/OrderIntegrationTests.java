@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -26,6 +27,7 @@ import vn.homestore.api.common.web.RequestCorrelationFilter;
 import vn.homestore.api.inventory.domain.InventoryItem;
 import vn.homestore.api.inventory.infrastructure.InventoryRepository;
 import vn.homestore.api.order.api.CheckoutRequest;
+import vn.homestore.api.order.api.OrderLookupRequest;
 import vn.homestore.api.order.api.UpdateOrderStatusRequest;
 import vn.homestore.api.order.domain.OrderStatus;
 import vn.homestore.api.order.domain.PaymentMethod;
@@ -112,7 +114,7 @@ class OrderIntegrationTests {
                 "Quận 1",
                 "TP. Hồ Chí Minh",
                 "Giao giờ hành chính",
-                PaymentMethod.COD
+                PaymentMethod.COD, null, null
         );
 
         MvcResult result = mockMvc.perform(post("/api/v1/checkout")
@@ -149,8 +151,11 @@ class OrderIntegrationTests {
                 .andExpect(jsonPath("$.itemCount").value(0))
                 .andExpect(jsonPath("$.items", hasSize(0)));
 
-        // 5. Verify public order lookup
+        // 5. The order number alone reveals nothing; number + phone does
         mockMvc.perform(get("/api/v1/orders/{orderNumber}", orderNumber))
+                .andExpect(status().isUnauthorized());
+        lookup(orderNumber, "0911111111").andExpect(status().isNotFound());
+        lookup(orderNumber.toLowerCase(), "+84 987 654 321")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orderNumber").value(orderNumber))
                 .andExpect(jsonPath("$.customerName").value("Nguyễn Văn A"));
@@ -167,7 +172,7 @@ class OrderIntegrationTests {
                 "Quận 3",
                 "TP. Hồ Chí Minh",
                 null,
-                PaymentMethod.BANK_TRANSFER
+                PaymentMethod.BANK_TRANSFER, null, null
         );
 
         mockMvc.perform(post("/api/v1/checkout")
@@ -195,7 +200,7 @@ class OrderIntegrationTests {
         CheckoutRequest checkoutReq = new CheckoutRequest(
                 "Lê Thị C", "lethic@example.com", "0909090909",
                 "789 Điện Biên Phủ", "Phường 25", "Bình Thạnh", "TP. Hồ Chí Minh",
-                null, PaymentMethod.COD
+                null, PaymentMethod.COD, null, null
         );
 
         MvcResult result = mockMvc.perform(post("/api/v1/checkout")
@@ -224,5 +229,137 @@ class OrderIntegrationTests {
 
         InventoryItem inventoryRefunded = inventoryRepository.findByVariantId(variant.getId()).orElseThrow();
         assertThat(inventoryRefunded.getQuantityOnHand()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldCheckoutWithoutEmailAndDistrictAndLeaveShippingFeeUnconfirmed() throws Exception {
+        addToCart("session-no-email", 1);
+        checkout("session-no-email", request("0912 345 678", null, null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customerEmail").doesNotExist())
+                .andExpect(jsonPath("$.shippingDistrict").doesNotExist())
+                .andExpect(jsonPath("$.customerPhone").value("0912345678"))
+                .andExpect(jsonPath("$.shippingFeeConfirmed").value(false));
+    }
+
+    @Test
+    void shouldRejectInvalidPhone() throws Exception {
+        addToCart("session-bad-phone", 1);
+        checkout("session-bad-phone", request("12345", null, null)).andExpect(status().isBadRequest());
+        assertThat(stock()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldReturnSameOrderWhenCheckoutKeyIsRepeated() throws Exception {
+        String key = "0f9e7f6a-1111-4222-8333-abcdefabcdef";
+        addToCart("session-repeat", 2);
+        String first = body(checkout("session-repeat", request("0912345678", key, null)).andExpect(status().isCreated()));
+        String second = body(checkout("session-repeat", request("0912345678", key, null)).andExpect(status().isCreated()));
+
+        assertThat(objectMapper.readTree(second).get("orderNumber")).isEqualTo(objectMapper.readTree(first).get("orderNumber"));
+        assertThat(stock()).isEqualTo(18);
+    }
+
+    @Test
+    void shouldUseCurrentPriceAndStopWhenCustomerSawAnotherOne() throws Exception {
+        addToCart("session-price", 1);
+        variant.update(variant.getSku(), null, variant.getTitle(), BigDecimal.valueOf(280000), null, null, null, null, null);
+        productVariantRepository.saveAndFlush(variant);
+
+        checkout("session-price", request("0912345678", null, BigDecimal.valueOf(250000))).andExpect(status().isConflict());
+        checkout("session-price", request("0912345678", null, BigDecimal.valueOf(280000)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.subtotal").value(280000));
+    }
+
+    @Test
+    void shouldRejectCheckoutWhenVariantIsNoLongerSold() throws Exception {
+        addToCart("session-archived", 1);
+        variant.archive();
+        productVariantRepository.saveAndFlush(variant);
+
+        checkout("session-archived", request("0912345678", null, null)).andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldNotReopenCancelledOrderOrReturnStockTwice() throws Exception {
+        addToCart("session-reopen", 4);
+        long id = orderId(checkout("session-reopen", request("0912345678", null, null)));
+
+        changeStatus(id, OrderStatus.CANCELLED).andExpect(status().isOk());
+        changeStatus(id, OrderStatus.PENDING).andExpect(status().isConflict());
+        changeStatus(id, OrderStatus.CANCELLED).andExpect(status().isOk());
+        assertThat(stock()).isEqualTo(20);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldLetAdminQuoteShippingFeeOnlyBeforeShipping() throws Exception {
+        addToCart("session-fee", 1);
+        long id = orderId(checkout("session-fee", request("0912345678", null, null)));
+
+        quoteFee(id, "-1").andExpect(status().isBadRequest());
+        quoteFee(id, "30000")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shippingFeeConfirmed").value(true))
+                .andExpect(jsonPath("$.totalAmount").value(280000));
+
+        changeStatus(id, OrderStatus.SHIPPED).andExpect(status().isOk());
+        quoteFee(id, "0").andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void shouldForbidCustomerFromQuotingShippingFee() throws Exception {
+        quoteFee(1, "0").andExpect(status().isForbidden());
+    }
+
+    private static CheckoutRequest request(String phone, String checkoutKey, BigDecimal expectedSubtotal) {
+        return new CheckoutRequest("Khách Quê", null, phone, "Thôn 1", "Xã Thử", null, "Thanh Hóa",
+                null, PaymentMethod.COD, checkoutKey, expectedSubtotal);
+    }
+
+    private void addToCart(String token, int quantity) throws Exception {
+        mockMvc.perform(post("/api/v1/cart/items").with(csrf()).header("X-Cart-Token", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new AddToCartRequest(variant.getId(), quantity))))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions checkout(String token, CheckoutRequest request) throws Exception {
+        return mockMvc.perform(post("/api/v1/checkout").with(csrf()).header("X-Cart-Token", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)));
+    }
+
+    private ResultActions lookup(String orderNumber, String phone) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/lookup").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new OrderLookupRequest(orderNumber, phone))));
+    }
+
+    private ResultActions changeStatus(long id, OrderStatus target) throws Exception {
+        return mockMvc.perform(put("/api/v1/admin/orders/{id}/status", id).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UpdateOrderStatusRequest(target, null))));
+    }
+
+    private ResultActions quoteFee(long id, String fee) throws Exception {
+        return mockMvc.perform(put("/api/v1/admin/orders/{id}/shipping-fee", id).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"shippingFee\":" + fee + "}"));
+    }
+
+    private static String body(ResultActions actions) throws Exception {
+        return actions.andReturn().getResponse().getContentAsString();
+    }
+
+    private long orderId(ResultActions actions) throws Exception {
+        return objectMapper.readTree(body(actions.andExpect(status().isCreated()))).get("id").asLong();
+    }
+
+    private int stock() {
+        return inventoryRepository.findByVariantId(variant.getId()).orElseThrow().getQuantityOnHand();
     }
 }

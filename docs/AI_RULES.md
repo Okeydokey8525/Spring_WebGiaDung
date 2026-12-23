@@ -136,7 +136,7 @@ Chi tiết nợ bảo mật: [`AI_SECURITY.md`](AI_SECURITY.md).
 | 10.1 | Đặt tại `homestore-api/src/main/resources/db/migration/` | `application.yaml:21` |
 | 10.2 | Tên `V<version>__<description>.sql`, snake_case | `validate-migration-naming: true` `application.yaml:24` |
 | 10.3 | **Bất biến sau khi apply.** Sai ⇒ viết `V<n+1>` | `docs/database-migrations.md:32` |
-| 10.4 | Version kế tiếp = **14** (đã dùng V1–V13) | 13 file trong thư mục |
+| 10.4 | Version kế tiếp = **15** (đã dùng V1–V14) | `db/migration/` |
 | 10.5 | Mỗi migration dùng `GO` sau mỗi batch DDL | `V5:37,41`, `V8:23,26,42,45` |
 | 10.6 | Đặt tên constraint rõ ràng, dùng prefix bảng: `PK_`, `FK_`, `UX_`, `CK_`, `IX_`, `DF_` | VD `UX_products_slug`, `CK_products_status` |
 | 10.7 | Mọi enum cột phải có `CHECK` constraint | `V5:28`, `V7:12`, `V8:16`, `V11:16` |
@@ -195,7 +195,7 @@ Danh sách ngắn, tuyệt đối. Vi phạm = regression.
 | N2 | **NEVER** đặt `spring.jpa.hibernate.ddl-auto` khác `none` | Hibernate đè schema, phá Flyway history |
 | N3 | **NEVER** bỏ `clean-disabled: true` | Cho phép xoá toàn bộ DB |
 | N4 | **NEVER** commit secret, password, token, `.env` thật | `.gitignore` root `:2-4` chặn; bypass = lộ |
-| N5 | **NEVER** hardcode mật khẩu/email tài khoản trong source | Đã xảy ra — `AdminAccountInitializer.java:18-19` |
+| N5 | **NEVER** hardcode mật khẩu/email tài khoản trong source | Đã từng xảy ra, sửa 2026-12-23 |
 | N6 | **NEVER** bật CORS wildcard `allowedOrigins("*")` | `docs/backend-architecture.md:64` |
 | N7 | **NEVER** thêm endpoint mà không khai báo trong `SecurityConfig` | `anyRequest().denyAll()` ⇒ 403 |
 | N8 | **NEVER** trả JPA entity thẳng từ controller | Lộ cấu trúc DB, vi phạm `docs/backend-architecture.md:22` |

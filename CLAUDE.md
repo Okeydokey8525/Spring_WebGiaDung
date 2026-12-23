@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+`AGENTS.md` (import ở trên) là nguồn chính cho phiên bản, quy tắc bắt buộc, điều cấm và bản đồ `docs/`. File này chỉ bổ sung lệnh còn thiếu và những luồng phải đọc nhiều file mới thấy; không chép lại nội dung `AGENTS.md`.
+
+## Lệnh bổ sung
+
+Khởi tạo DB lần đầu. `bootstrap.ps1` tạo `HomeStoreDb`, `HomeStoreTestDb` và hai login SQL; chạy lại không mất dữ liệu:
+
+```powershell
+cd infrastructure
+Copy-Item .env.example .env   # rồi thay mọi placeholder
+docker compose up -d
+.\bootstrap.ps1
+```
+
+Frontend cần `npm ci` trong `homestore-web` trước lần chạy đầu; thiếu `node_modules` thì `typecheck`/`lint`/`build` báo không tìm thấy lệnh, không phải lỗi code.
+
+Chạy ứng dụng từ thư mục gốc: `.\run-api.ps1` (tự nạp `infrastructure/.env`), `.\run-web.ps1`, hoặc `.\run-all.ps1` cho cả hai.
+
+Test backend cần SQL Server đang chạy và biến môi trường từ `.env`. Gọi `mvnw` trực tiếp thì phải tự nạp, vì `DB_PASSWORD` và `MIGRATION_DB_*` không có giá trị mặc định:
+
+```powershell
+cd homestore-api
+Get-Content ..\infrastructure\.env | Where-Object { $_ -match '^\s*[^#\s].*=' } | ForEach-Object {
+  $k, $v = $_ -split '=', 2; Set-Item "env:$($k.Trim())" $v.Trim()
+}
+.\mvnw.cmd test "-Dtest=OrderIntegrationTests"                                                             # một class
+.\mvnw.cmd test "-Dtest=OrderIntegrationTests#shouldCheckoutSuccessfullyAndDeductStockAndClearCart"        # một method
+```
+
+Frontend chưa có test runner. Lint một file: `npx eslint src/path/to/file.tsx`; định dạng: `npm run format:check`.
+
+## Kiến trúc xuyên nhiều file
+
+**Hai đường frontend → backend.** Chọn theo nơi code chạy:
+- Client Component gọi `/api/backend/v1/...` qua rewrite trong `next.config.ts`, kèm `credentials: 'include'`.
+- Server Component gọi thẳng `${HOMESTORE_API_ORIGIN}/api/v1/...` trong module `server-only` (`lib/auth/server.ts`, `features/catalog/data/catalog-api.ts`) và phải tự chuyển tiếp cookie nếu cần đăng nhập.
+
+Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Request ghi dữ liệu gọi `getCsrfToken()` từ `lib/auth/client.ts` trước, rồi gửi token bằng đúng `headerName` mà server trả về.
+
+**Backend tắt vẫn trông như đang chạy.** Các hàm đọc trong `catalog-api.ts` nuốt lỗi và trả rỗng; `/products` khi đó hiển thị `catalog-fixtures.ts`. Thấy sản phẩm trên trang không chứng minh API hoạt động. Trang này cũng chỉ tải 100 sản phẩm đầu rồi lọc và sắp xếp trong Next, không phải ở backend.
+
+**Đăng nhập.** `formLogin` bị tắt; `AuthController.login()` tự xác thực, đổi session và lưu `SecurityContext`. `/admin` chỉ được chặn ở client (`admin-shell.tsx`); lớp bảo vệ thật là `hasRole("ADMIN")` trên `/api/v1/admin/**`.
+
+**Giỏ hàng → đơn hàng.** Khách vãng lai được nhận diện bằng header `X-Cart-Token`, lưu ở `localStorage`. Khi đăng nhập, `CartService.getOrCreateCartEntity()` ưu tiên giỏ sẵn có của user; chỉ gắn giỏ khách vào tài khoản nếu user chưa có giỏ, **không** gộp sản phẩm của hai giỏ. `OrderService.checkout()` chạy trong một transaction: khóa giỏ → tìm đơn cùng `checkoutKey` → đọc giỏ → khóa và trừ kho theo thứ tự `variantId` → lưu order và snapshot từng item → xóa giỏ. Hủy đơn thì hoàn kho.
+
+**Khóa tồn kho.** Mọi thay đổi kho phải đi qua `InventoryService.lockInventoryItem()` (`flush` rồi `refresh` với `PESSIMISTIC_WRITE`). Chỉ dùng truy vấn có khóa là chưa đủ: giỏ hàng đã nạp entity trước đó nên Hibernate giữ số lượng cũ.
+
+**Phí ship.** `shippingFee = 0` chỉ là miễn phí khi `shippingFeeConfirmed = true`; nếu không thì shop chưa báo phí. Hiển thị qua `formatShippingFee()`.
+
+**Entity liên kết bằng ID thô** (`Long categoryId`), không dùng `@ManyToOne`. Service phải tự nạp dữ liệu liên quan theo lô (xem `OrderService.mapPageToResponse()`); đừng thêm quan hệ JPA chỉ để tránh một truy vấn.
+
+**Hai tài khoản SQL.** App chạy bằng `homestore_app`, Flyway chạy bằng `homestore_migrator`. Lỗi quyền khi migrate thường nằm ở tài khoản thứ hai.
+
+**Test dùng SQL Server thật** nhưng ở database riêng `HomeStoreTestDb` (`src/test/resources/config/application.yaml`), không có H2 hay Testcontainers. Class ghi dữ liệu dùng `@Transactional` để rollback; test mới cũng phải làm vậy. Ngoại lệ là `OrderConcurrencyTests`: nhiều luồng nên phải commit thật và tự dọn.
+
+**Jackson 3.** Spring Boot 4 dùng `tools.jackson.*`, không phải `com.fasterxml.jackson.databind`.
+
+## Cạm bẫy
+
+- Việc tiếp theo và các quyết định của chủ dự án nằm ở `docs/KE_HOACH_PHAT_TRIEN.md`; đọc trước khi đề xuất tính năng.
+- Không tự đặt chính sách, số khuyến mãi, số tài khoản hay số điện thoại trên giao diện; thiếu thì để trống.
+- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (banner, homepage, settings, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
+- Lỗi đã biết có mã `KI-xx` ở mục 5 cùng file. Đối chiếu lại với code vì danh sách có thể cũ.
+- Trước khi viết code Next.js, đọc `homestore-web/AGENTS.md`: bản này khác các bản cũ, tài liệu đúng nằm trong `node_modules/next/dist/docs/`.

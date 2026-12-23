@@ -14,7 +14,7 @@
 | **Số bảng** | **15** |
 | Khoá ngoại | **21** |
 | Index | **25** |
-| Công cụ migration | **Flyway** — **13** file `V1`…`V13`, đã áp dụng hết |
+| Công cụ migration | **Flyway** — **14** file `V1`…`V14`, đã áp dụng hết |
 | Dữ liệu mẫu | **KHÔNG có** — phải nhập tay |
 
 **Không có** cột nào cho "chi nhánh" hay "nhiều chủ cửa hàng". Đây là mô hình một cửa hàng.
@@ -378,7 +378,7 @@ trước. Hiện chưa có công cụ hỗ trợ việc này trong giao diện q
 ### 5.1 Trước khi viết
 
 ```text
-□ Migration kế tiếp là V14 (V1…V13 đã áp dụng hết)
+□ Migration kế tiếp là V15 (V1…V14 đã áp dụng hết)
 □ Đọc lại schema hiện tại trong database để chắc chắn
 □ Nếu thêm cột enum mới → kèm ràng buộc CHECK
 □ Nếu đổi tên constraint → kiểm tra code có dò tên cũ không
