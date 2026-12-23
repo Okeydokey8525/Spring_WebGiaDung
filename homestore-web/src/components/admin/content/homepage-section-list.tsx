@@ -19,7 +19,7 @@ const homepageSections = [
   },
   {
     key: 'values',
-    title: 'Giá trị HomeStore',
+    title: 'Giá trị Gia Dụng Trâm Anh',
     source: 'HomeValues',
     purpose: 'Truyền đạt các nguyên tắc mua sắm và trải nghiệm của cửa hàng.',
   },

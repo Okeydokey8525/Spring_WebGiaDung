@@ -1,96 +1,102 @@
-import React from 'react';
-import type { ProductDetailItem } from './product-detail-summary';
-import { ProductMediaPlaceholder } from '@/features/catalog/components/product-media-placeholder';
-import type { MediaVariantKey } from '@/features/catalog/model/catalog-item';
-import type { PublicMedia } from '@/features/catalog/model/public-product';
+'use client';
 
-interface ProductMediaPanelProps {
-  item: ProductDetailItem;
-  mediaVariant?: MediaVariantKey;
-  mediaList?: PublicMedia[];
-  activeMediaIndex?: number;
-  onSelectMediaIndex?: (index: number) => void;
-}
+import React, { useEffect, useRef } from 'react';
+import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
+import type { PublicProductDetail } from '@/features/catalog/model/public-product';
+import { cn } from '@/lib/utils/cn';
 
+const focusRing =
+  'focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)]';
+
+/** Vuốt ngang để xem ảnh; hàng ảnh nhỏ bên dưới bấm để nhảy tới. Chưa có ảnh thì hiện hình vẽ. */
 export function ProductMediaPanel({
-  item,
-  mediaVariant = 'neutral',
-  mediaList,
-  activeMediaIndex = 0,
-  onSelectMediaIndex,
-}: ProductMediaPanelProps) {
-  const isPublic = 'category' in item && typeof item.category === 'object';
-  const effectiveMediaList =
-    mediaList || (isPublic && item.media ? item.media : []);
+  product,
+  activeIndex,
+  onActiveIndexChange,
+}: {
+  product: PublicProductDetail;
+  activeIndex: number;
+  onActiveIndexChange: (index: number) => void;
+}) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const media = product.media ?? [];
 
-  const activeMedia =
-    effectiveMediaList.length > 0
-      ? effectiveMediaList[Math.min(activeMediaIndex, effectiveMediaList.length - 1)]
-      : null;
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const left = activeIndex * strip.clientWidth;
+    if (Math.abs(strip.scrollLeft - left) > strip.clientWidth / 2)
+      strip.scrollTo({ left });
+  }, [activeIndex]);
 
-  const variant =
-    'mediaVariant' in item && item.mediaVariant
-      ? item.mediaVariant
-      : mediaVariant;
+  if (media.length === 0) {
+    return (
+      <div className="grid aspect-[4/3] place-items-center rounded-[var(--radius-surface)] bg-[var(--color-accent-warm)] lg:aspect-square">
+        <GoodsArt
+          name={pickGoodsArt(product.name, product.category?.name)}
+          className="h-[78%] w-[78%]"
+        />
+      </div>
+    );
+  }
 
   return (
-    <section aria-label={`Hình ảnh ${item.name}`} className="w-full">
-      <div className="overflow-hidden rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]">
-        <div className="relative aspect-square w-full overflow-hidden bg-[var(--color-surface-subtle)]">
-          {activeMedia ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={activeMedia.url}
-              alt={activeMedia.altText || item.name}
-              className="h-full w-full object-cover transition-opacity duration-300"
-            />
-          ) : (
-            <ProductMediaPlaceholder
-              variant={variant}
-              className="h-full w-full"
-            />
-          )}
-
-          {activeMedia?.isPrimary && (
-            <span className="absolute left-3 top-3 rounded-[var(--radius-pill)] bg-white/90 px-3 py-1 text-xs font-semibold text-[var(--color-brand-hover)] shadow-sm backdrop-blur">
-              Ảnh chính
-            </span>
-          )}
-        </div>
+    <section aria-label={`Ảnh ${product.name}`}>
+      <div
+        ref={stripRef}
+        tabIndex={media.length > 1 ? 0 : undefined}
+        role="group"
+        aria-label="Ảnh lớn"
+        onScroll={({ currentTarget: strip }) => {
+          const index = Math.round(strip.scrollLeft / strip.clientWidth);
+          const isSettled =
+            Math.abs(strip.scrollLeft - index * strip.clientWidth) < 2;
+          if (isSettled && index !== activeIndex) onActiveIndexChange(index);
+        }}
+        className={`flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-[var(--radius-surface)] bg-[var(--color-brand-soft)] [scrollbar-width:none] ${focusRing}`}
+      >
+        {media.map((item, index) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={item.id}
+            src={item.url}
+            alt={item.altText || `${product.name}, ảnh ${index + 1}`}
+            width={600}
+            height={600}
+            loading={index === 0 ? 'eager' : 'lazy'}
+            fetchPriority={index === 0 ? 'high' : 'auto'}
+            className="h-full w-full shrink-0 snap-center object-cover"
+          />
+        ))}
       </div>
 
-      {effectiveMediaList.length > 1 && (
-        <div className="mt-4 flex gap-2.5 overflow-x-auto pb-1">
-          {effectiveMediaList.map((media, idx) => {
-            const isActive = idx === activeMediaIndex;
-            return (
+      {media.length > 1 && (
+        <ul className="mt-2.5 flex flex-wrap gap-2.5">
+          {media.map((item, index) => (
+            <li key={item.id}>
               <button
-                key={media.id}
                 type="button"
-                onClick={() => onSelectMediaIndex?.(idx)}
-                className={`relative aspect-square h-20 flex-shrink-0 overflow-hidden rounded-[var(--radius-surface)] border-2 bg-[var(--color-surface-subtle)] transition-all ${
-                  isActive
-                    ? 'border-[var(--color-brand-hover)] shadow-sm ring-2 ring-[var(--color-brand-soft)]'
-                    : 'border-[var(--color-border)] opacity-70 hover:opacity-100'
-                }`}
-                aria-label={`Xem ảnh ${idx + 1}`}
+                onClick={() => onActiveIndexChange(index)}
+                aria-label={`Xem ảnh ${index + 1}`}
+                aria-current={index === activeIndex ? 'true' : undefined}
+                className={cn(
+                  'block h-16 w-16 overflow-hidden rounded-[var(--radius-control)] border-3 lg:h-20 lg:w-20',
+                  index === activeIndex
+                    ? 'border-[var(--color-brand)]'
+                    : 'border-[var(--color-brand-soft)] hover:border-[var(--color-sun)]',
+                  focusRing
+                )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={media.url}
-                  alt={media.altText || `Ảnh thu nhỏ ${idx + 1}`}
+                  src={item.url}
+                  alt=""
                   className="h-full w-full object-cover"
                 />
               </button>
-            );
-          })}
-        </div>
-      )}
-
-      {effectiveMediaList.length === 0 && (
-        <div className="mt-3 rounded-[var(--radius-control)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-6 text-[var(--color-muted)]">
-          Hình ảnh sản phẩm sẽ được hiển thị tại khu vực này khi có dữ liệu ảnh.
-        </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

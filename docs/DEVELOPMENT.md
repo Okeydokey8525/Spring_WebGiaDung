@@ -173,6 +173,8 @@ Nguồn: `application.yaml:1-29`, `infrastructure/.env.example`.
 | Tên | Bắt buộc | Mặc định | Dùng cho |
 |---|---|---|---|
 | `HOMESTORE_API_ORIGIN` | Không | `http://localhost:18080` | Đích gọi API từ server |
+| `HOMESTORE_SHOP_PHONE` | Không | trống | Số cho nút Gọi shop; trống thì ẩn nút |
+| `HOMESTORE_SHOP_ZALO` | Không | trống | Số cho nút Nhắn Zalo; trống thì ẩn nút |
 
 Nguồn: `homestore-web/.env.example:1`, `next.config.ts:4`, `src/lib/auth/server.ts:7`.
 
@@ -224,7 +226,7 @@ Không có `npm test` — **frontend không có test nào**.
 | `npm run build` | ✅ **PASS** (exit 0) | 38 route build thành công |
 | `npm run lint` | ❌ **FAIL** (exit 1) | **10 errors, 5 warnings** |
 | `npm run format:check` | ⚠️ **CHƯA CHẠY** | — |
-| `.\mvnw.cmd test` | ✅ **190/190** (2026-12-23) | Cần Docker và đã chạy `bootstrap.ps1` |
+| `.\mvnw.cmd test` | ✅ **203/203** (2026-12-24) | Cần Docker và đã chạy `bootstrap.ps1` |
 
 ### 7.1 Test backend cần SQL Server
 
@@ -233,7 +235,7 @@ Mọi test chạy với SQL Server thật, không có H2 hay Testcontainers, nh�
 
 ### 7.2 Lỗi lint có từ trước
 
-> Danh sách chép ngày 2026-10-02; chạy `npm run lint` để xem hiện tại (10 lỗi, 4 cảnh báo).
+> Danh sách chép ngày 2026-10-02; chạy `npm run lint` để xem hiện tại (9 lỗi, 3 cảnh báo; `search-autocomplete.tsx` đã sửa).
 
 **10 errors** — cùng rule `react-hooks/set-state-in-effect`:
 
@@ -257,7 +259,6 @@ Mọi test chạy với SQL Server thật, không có H2 hay Testcontainers, nh�
 | `src/features/admin/inventory/components/admin-inventory-table.tsx` | 20 (`adjustDelta`, `setAdjustDelta`) |
 | `src/features/admin/products/components/admin-product-editor-container.tsx` | 55 (`setCostPrice`) |
 | `src/features/admin/products/data/admin-product-api.ts` | 6 (`ADMIN_MEDIA_ROOT`) |
-| `src/features/catalog/components/catalog-filters.tsx` | 4 (`CatalogCategoryKey`) |
 | nhóm admin products | thêm 1 warning |
 
 > **Sửa nhanh 2 lỗi đầu:** đọc `localStorage` trong `useEffect` là pattern sai.
@@ -318,7 +319,7 @@ npm run start
 | `docker compose up` không tạo DB | Đúng — compose chỉ chạy SQL Server | Chạy thêm `.\bootstrap.ps1` |
 | Test fail với lỗi kết nối DB | Docker daemon chưa chạy | `docker ps` phải ra danh sách |
 | `npm run build` lỗi font | `next/font/google` cần mạng | Kết nối mạng hoặc chạy lại khi có mạng |
-| Trang `/products` hiện sản phẩm giả | Database rỗng, fallback fixture | Nhập sản phẩm qua `/admin/products` |
+| Trang `/products` báo "Chưa tải được danh sách món" | API chưa chạy | `.\run-api.ps1`, rồi tải lại trang |
 | Sửa migration không có tác dụng | Flyway đã tính checksum | **Sửa file `V<n>` cũ không bao giờ có tác dụng.** Tạo `V14` |
 | `docker compose down -v` xoá mất dữ liệu | `-v` xoá named volume | Chỉ dùng `down` (không `-v`) |
 

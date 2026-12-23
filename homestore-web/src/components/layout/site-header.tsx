@@ -1,130 +1,99 @@
 import React from 'react';
 import Link from 'next/link';
 import { Container } from '@/components/ui';
-import { MobileNavigation } from './mobile-navigation';
-import { primaryNavigation } from '@/lib/config/site-navigation';
-import { SearchIcon, ShoppingBagIcon, UserIcon } from './site-icons';
 import { CartBadge } from '@/features/cart/components/cart-badge';
+import { SHOP_NAME, type ShopContact } from '@/lib/config/shop';
+import { CategoryMenuButton } from './category-menu-button';
 import { SearchAutocomplete } from './search-autocomplete';
-import { getServerAuthUser } from '@/lib/auth/server';
+import { BasketIcon, ChatIcon, GridIcon, PhoneIcon, UserIcon } from './site-icons';
 
-const navigationLinkClass =
-  'inline-flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-control)] px-2.5 text-sm font-medium text-[var(--color-primary)] transition-colors hover:bg-[var(--color-brand-soft)] hover:text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]';
+const focusRing =
+  'focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]';
 
-const utilityIconClass =
-  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-primary)] transition-colors hover:bg-[var(--color-brand-soft)] hover:text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]';
+const contactClass = `min-h-[46px] items-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] px-4 font-bold text-[var(--color-brand-hover)] ${focusRing}`;
 
-export async function SiteHeader() {
-  const user = await getServerAuthUser();
-  const isAdmin = user?.role === 'ADMIN';
+const iconLinkClass = `inline-flex h-[46px] w-[46px] items-center justify-center rounded-[var(--radius-control)] text-white hover:bg-[var(--color-brand-hover)] ${focusRing}`;
 
+interface SiteHeaderProps {
+  contact: ShopContact;
+  isAdmin: boolean;
+}
+
+export function SiteHeader({ contact, isAdmin }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[var(--color-border)] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
-      <Container>
-        <div className="flex min-h-16 items-center gap-2">
-          <MobileNavigation />
+    <>
+      <header className="z-30 w-full bg-[var(--color-brand)] text-white lg:sticky lg:top-0">
+        <Container>
+          <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 pb-4 pt-3.5 lg:grid-cols-[auto_auto_1fr_auto] lg:gap-x-3 lg:pt-4 xl:gap-x-4">
+            <Link
+              href="/"
+              className={`inline-flex min-h-[46px] w-fit items-center whitespace-nowrap rounded-[var(--radius-control)] font-editorial text-[25px] font-extrabold leading-none lg:text-[28px] xl:text-[34px] ${focusRing}`}
+            >
+              {SHOP_NAME}
+            </Link>
 
-          <Link
-            href="/"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-control)] px-1 font-editorial text-2xl font-bold tracking-tight text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
-            aria-label="HomeStore trang chủ"
-          >
-            HomeStore
-          </Link>
+            <CategoryMenuButton
+              className={`hidden min-h-[50px] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-brand-hover)] px-4 font-bold text-white hover:bg-black/40 lg:inline-flex ${focusRing}`}
+            >
+              <GridIcon width={20} height={20} />
+              Danh mục
+            </CategoryMenuButton>
 
-          <nav
-            aria-label="Điều hướng chính"
-            className="ml-3 hidden min-w-0 flex-1 items-center gap-0.5 lg:flex"
-          >
-            {primaryNavigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={navigationLinkClass}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
-            <div className="w-[clamp(12rem,22vw,20rem)]">
+            <div className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto">
               <SearchAutocomplete />
             </div>
 
-            {isAdmin && (
+            <div className="col-start-2 row-start-1 flex items-center gap-1 lg:col-start-auto lg:row-start-auto lg:gap-2">
+              {contact.zaloHref && (
+                <a
+                  href={contact.zaloHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`hidden bg-white xl:inline-flex ${contactClass}`}
+                >
+                  <ChatIcon width={20} height={20} />
+                  Nhắn Zalo
+                </a>
+              )}
+              {contact.callHref && (
+                <a
+                  href={contact.callHref}
+                  className={`inline-flex bg-[var(--color-sun)] ${contactClass}`}
+                >
+                  <PhoneIcon width={20} height={20} />
+                  Gọi shop
+                </a>
+              )}
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className={`hidden min-h-[46px] items-center rounded-[var(--radius-control)] px-3 font-bold underline underline-offset-4 hover:bg-[var(--color-brand-hover)] lg:inline-flex ${focusRing}`}
+                >
+                  Quản trị
+                </Link>
+              )}
               <Link
-                href="/admin"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-brand-hover)] px-3 text-xs font-bold text-white shadow-sm hover:bg-[var(--color-brand)] transition-colors"
-                title="Bảng điều khiển Quản trị"
+                href="/account"
+                aria-label="Tài khoản"
+                className={`${iconLinkClass} ${contact.callHref ? 'max-lg:hidden' : ''}`}
               >
-                <span>🛠️</span>
-                <span>Quản trị</span>
+                <UserIcon aria-hidden="true" width={24} height={24} />
               </Link>
-            )}
-
-            <Link
-              href="/account"
-              aria-label="Tài khoản"
-              title={user ? `Tài khoản: ${user.fullName}` : 'Tài khoản'}
-              className={utilityIconClass}
-            >
-              <UserIcon aria-hidden="true" width={20} height={20} />
-            </Link>
-
-            <Link
-              href="/cart"
-              aria-label="Giỏ hàng"
-              title="Giỏ hàng"
-              className={`relative ${utilityIconClass}`}
-            >
-              <ShoppingBagIcon aria-hidden="true" width={20} height={20} />
-              <CartBadge />
-            </Link>
-          </div>
-
-          <div className="ml-auto flex shrink-0 items-center gap-0.5 lg:hidden">
-            {isAdmin && (
               <Link
-                href="/admin"
-                className="inline-flex min-h-8 items-center rounded-md bg-[var(--color-brand-hover)] px-2 text-[11px] font-bold text-white mr-1"
+                href="/cart"
+                aria-label="Giỏ hàng"
+                className={`${iconLinkClass} max-lg:hidden`}
               >
-                🛠️ Admin
+                <span className="relative">
+                  <BasketIcon width={26} height={26} />
+                  <CartBadge />
+                </span>
               </Link>
-            )}
-
-            <Link
-              href="/products#catalog-search"
-              aria-label="Tìm kiếm sản phẩm"
-              className={utilityIconClass}
-            >
-              <SearchIcon aria-hidden="true" width={20} height={20} />
-            </Link>
-
-            <Link
-              href="/account"
-              aria-label="Tài khoản"
-              className={utilityIconClass}
-            >
-              <UserIcon aria-hidden="true" width={20} height={20} />
-            </Link>
-
-            <Link
-              href="/cart"
-              aria-label="Giỏ hàng"
-              className={`relative ${utilityIconClass}`}
-            >
-              <ShoppingBagIcon aria-hidden="true" width={20} height={20} />
-              <CartBadge />
-            </Link>
+            </div>
           </div>
-        </div>
-      </Container>
-
-      <div
-        className="h-1 w-full bg-gradient-to-r from-[var(--color-brand-soft)] via-[var(--color-accent-warm)] to-[var(--color-brand-soft)]"
-        aria-hidden="true"
-      />
-    </header>
+        </Container>
+      </header>
+      <div className="dan-lan h-9 shrink-0" aria-hidden="true" />
+    </>
   );
 }

@@ -1,66 +1,48 @@
 import React from 'react';
-import Link from 'next/link';
-import { BambooLeafMotif } from '@/components/brand/bamboo-leaf-motif';
-import { CategoryDiscovery } from '@/components/home/category-discovery';
-import { FeaturedProducts } from '@/components/home/featured-products';
-import { HomeHero } from '@/components/home/home-hero';
-import { HomeValues } from '@/components/home/home-values';
-import { PracticalProductDiscovery } from '@/components/home/practical-product-discovery';
-import { Container, Section } from '@/components/ui';
+import type { Metadata } from 'next';
+import { ContactBand } from '@/components/home/contact-band';
+import { NeedTiles } from '@/components/home/need-tiles';
+import { NewArrivals } from '@/components/home/new-arrivals';
+import { Container } from '@/components/ui';
+import {
+  fetchPublicCategories,
+  fetchPublicProducts,
+} from '@/features/catalog/data/catalog-api';
+import { SHOP_NAME, getShopContact } from '@/lib/config/shop';
+import { cn } from '@/lib/utils/cn';
 
-export const metadata = {
-  title: 'HomeStore | Đồ dùng và tiện ích cho cuộc sống hằng ngày',
-  description:
-    'Khám phá đồ gia dụng, đồ dùng và tiện ích đời sống theo danh mục rõ ràng tại HomeStore.',
+export const metadata: Metadata = {
+  title: { absolute: `${SHOP_NAME}: đồ dùng trong nhà, giao tận nơi` },
 };
 
-export default function Home() {
+const NEW_ARRIVAL_COUNT = 5;
+
+export default async function Home() {
+  const [categories, newest] = await Promise.all([
+    fetchPublicCategories(),
+    fetchPublicProducts({ page: 0, size: NEW_ARRIVAL_COUNT }),
+  ]);
+  const hasProducts = newest.items.length > 0;
+
   return (
-    <div className="flex w-full flex-col">
-      <HomeHero />
-      <CategoryDiscovery />
-      <FeaturedProducts />
-      <HomeValues />
-      <PracticalProductDiscovery />
+    <>
+      <Container
+        className={cn(
+          'pb-9 lg:pb-14',
+          hasProducts && 'lg:grid lg:grid-cols-[1.45fr_1fr] lg:items-start lg:gap-11'
+        )}
+      >
+        <section className="pt-6 lg:pt-9">
+          <h1 className="text-balance font-editorial text-[34px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-[50px]">
+            Hôm nay nhà mình cần gì?
+          </h1>
+          <NeedTiles categories={categories} />
+        </section>
 
-      <Section className="relative overflow-hidden bg-[var(--color-surface)] py-16 text-center lg:py-20">
-        <div
-          className="pointer-events-none absolute -bottom-40 left-1/2 w-96 -translate-x-1/2 opacity-[0.06]"
-          aria-hidden="true"
-        >
-          <BambooLeafMotif />
-        </div>
+        {hasProducts && <NewArrivals products={newest.items} />}
+      </Container>
 
-        <Container>
-          <div className="relative mx-auto flex max-w-2xl flex-col items-center">
-            <div
-              className="mb-5 h-px w-16 bg-[var(--color-accent-warm)]"
-              aria-hidden="true"
-            />
-            <h2 className="font-editorial text-3xl font-semibold tracking-tight text-[var(--color-brand-hover)] sm:text-4xl">
-              Tìm thứ bạn cần cho mỗi ngày
-            </h2>
-            <p className="mt-4 max-w-xl leading-7 text-[var(--color-muted)]">
-              Bắt đầu từ toàn bộ sản phẩm hoặc chọn một danh mục phù hợp với nhu
-              cầu của bạn.
-            </p>
-            <div className="mt-7 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-              <Link
-                href="/products"
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-6 py-3 font-semibold text-white transition-colors hover:bg-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
-              >
-                Xem tất cả sản phẩm
-              </Link>
-              <Link
-                href="/products#catalog-categories"
-                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-6 py-3 font-semibold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
-              >
-                Khám phá danh mục
-              </Link>
-            </div>
-          </div>
-        </Container>
-      </Section>
-    </div>
+      <ContactBand contact={getShopContact()} />
+    </>
   );
 }

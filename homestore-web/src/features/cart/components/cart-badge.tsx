@@ -11,8 +11,9 @@ export function CartBadge() {
   }
 
   return (
-    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-brand-hover)] px-1 text-[10px] font-bold text-white shadow-sm ring-1 ring-white animate-in zoom-in-50 duration-200">
+    <span className="absolute -right-2 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-sun)] px-1 text-xs font-bold leading-none text-[var(--color-brand-hover)] ring-2 ring-[var(--color-brand-hover)]">
       {itemCount > 99 ? '99+' : itemCount}
+      <span className="sr-only"> món trong giỏ</span>
     </span>
   );
 }

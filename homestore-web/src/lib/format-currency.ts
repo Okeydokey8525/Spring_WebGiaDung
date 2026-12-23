@@ -18,7 +18,19 @@ export function formatVNDRange(minPrice: number, maxPrice: number): string {
   return `${formatVND(minPrice)} – ${formatVND(maxPrice)}`;
 }
 
-export function formatPriceRange(priceRange?: PublicProductPriceRange | null): string {
+/** Giá trên thẻ món: "Từ ..." khi các loại khác giá nhau. */
+export function formatStartingPrice(
+  priceRange?: PublicProductPriceRange | null
+): string {
+  if (!priceRange || priceRange.maxPrice === 0) return 'Liên hệ';
+  return priceRange.minPrice === priceRange.maxPrice
+    ? formatVND(priceRange.minPrice)
+    : `Từ ${formatVND(priceRange.minPrice)}`;
+}
+
+export function formatPriceRange(
+  priceRange?: PublicProductPriceRange | null
+): string {
   if (!priceRange || (priceRange.minPrice === 0 && priceRange.maxPrice === 0)) {
     return 'Liên hệ';
   }

@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminAttributesTable } from '@/features/admin/attributes/components/admin-attributes-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Thuộc tính | Admin HomeStore',
+  title: 'Quản lý Thuộc tính',
 };
 
 export default function AdminAttributesPage() {

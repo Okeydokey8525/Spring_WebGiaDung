@@ -101,3 +101,71 @@ export function CloseIcon(props: React.SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+function SolidIcon({ children, ...props }: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function PhoneIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path d="M6 3h3.5l1.8 5L9 9.7a12 12 0 0 0 5.3 5.3l1.7-2.3 5 1.8V18c0 1.7-1.3 3-3 3C10.5 21 3 13.5 3 6c0-1.7 1.3-3 3-3z" />
+    </SolidIcon>
+  );
+}
+
+export function ChatIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+    </SolidIcon>
+  );
+}
+
+export function HomeIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path d="M3 11 12 3.5 21 11v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+    </SolidIcon>
+  );
+}
+
+export function GridIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+    </SolidIcon>
+  );
+}
+
+export function BasketIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path d="M7 10c0-9 10-9 10 0" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M2.5 9.5h19l-2 10a2 2 0 0 1-2 1.5h-11a2 2 0 0 1-2-1.5z" />
+    </SolidIcon>
+  );
+}
+
+export function ReceiptIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path
+        fillRule="evenodd"
+        d="M5 2.5h14v19l-3-2-2 2-2-2-2 2-2-2-3 2zM8 7v2h8V7zm0 5v2h8v-2z"
+      />
+    </SolidIcon>
+  );
+}

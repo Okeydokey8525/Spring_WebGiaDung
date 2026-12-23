@@ -1,13 +1,13 @@
 # AI_CURRENT_STATE
 
 > **File dynamic.** Cập nhật mỗi khi có thay đổi quan trọng.
-> Lần verify cuối: **2026-12-23**, trên working tree chưa commit (nền là `main` @ `928fbb1`).
+> Lần verify cuối: **2026-12-23**, trên working tree chưa commit (nền là `main` @ `f697770`).
 
 ## 1. Milestone hiện tại
 
 Dự án đang chuyển thành web bán hàng thật cho shop **Gia Dụng Trâm Anh**.
 Thứ tự việc nằm ở [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md). Giai đoạn 1 (sửa nền) đã xong;
-giai đoạn 2 (thương hiệu, trang chủ, danh mục) chưa bắt đầu. Chưa có CI, chưa sẵn sàng production.
+giai đoạn 2 đang làm: khung trang và trang chủ kiểu "Làn đi chợ" đã có, trang danh sách và trang chi tiết còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
 
 ## 2. Kết quả validation — ĐO THẬT
 
@@ -17,7 +17,7 @@ giai đoạn 2 (thương hiệu, trang chủ, danh mục) chưa bắt đầu. Ch
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test` | **190/190 PASS** (2026-12-23) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `.\mvnw.cmd -B -o test` | **203/203 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
 | `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
@@ -26,15 +26,16 @@ giai đoạn 2 (thương hiệu, trang chủ, danh mục) chưa bắt đầu. Ch
 |---|---|---|
 | `npm run typecheck` | **PASS** | 2026-12-23 |
 | `npm run build` | **PASS** | 2026-12-23 |
-| `npm run lint` | **FAIL** | 10 errors, 4 warnings; đều có từ trước |
+| `npm run lint` | **FAIL** | 9 errors, 3 warnings; đều có từ trước |
 | `npm run format:check` | **NOT VERIFIED** | Chưa chạy |
 
 Đã chạy thử bằng Edge thật ở 390×844 và 1440×900: giỏ hàng → đặt hàng → trang đơn → tra cứu bằng SĐT →
-admin xác nhận, nhập phí ship, sửa sản phẩm, đổi giá, đổi tồn kho.
+admin xác nhận, nhập phí ship, sửa sản phẩm, đổi giá, đổi tồn kho. Trang chủ, bảng danh mục, ô tìm kiếm thử thêm ở
+360, 820 và 1100, trên cả bản dev và bản build: không tràn ngang, không chữ dưới 12px, không lỗi console.
 
 ### 2.3 Lỗi lint còn lại
 
-10 lỗi cùng rule `react-hooks/set-state-in-effect` (gọi `setState` đồng bộ trong `useEffect`), 4 cảnh báo
+9 lỗi cùng rule `react-hooks/set-state-in-effect` (gọi `setState` đồng bộ trong `useEffect`), 3 cảnh báo
 biến không dùng. Chạy `npm run lint` để xem danh sách hiện tại.
 
 ### 2.4 Test backend
@@ -55,7 +56,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 
 | # | Hạng mục | Bằng chứng | Test cover |
 |---|---|---|---|
-| 1 | Flyway foundation, 14 migration, tách credential | `db/migration/V1..V14`, `application.yaml:16-24` | — |
+| 1 | Flyway foundation, 15 migration, tách credential | `db/migration/V1..V15`, `application.yaml:16-24` | — |
 | 2 | Category phân cấp + chặn cycle | `CategoryService.validateNoCycle()` `:231-254` | `CategoryIntegrationTests` (16) |
 | 3 | Brand + validate website URL | `BrandService.validateWebsiteUrl()` `:170-191` | `BrandIntegrationTests` (20) |
 | 4 | Attribute + AttributeValue | `AttributeService` | `AttributeIntegrationTests` (24) |
@@ -84,8 +85,10 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 5 | Admin banner/homepage/settings | **localStorage** | `admin-banners-table.tsx:80`, `admin-store-settings-form.tsx:44` |
 | 6 | Wishlist/addresses | **localStorage** | `wishlist-context.tsx:26`, `customer-address-manager.tsx:38` |
 | 7 | ~~`PUT /auth/profile`, `/auth/password`~~ | Đã mở | KI-02 |
-| 8 | Catalog fallback fixture | **Vẫn dùng** khi API rỗng | `products/page.tsx:94-95` |
+| 8 | ~~Catalog fallback fixture~~ | **Đã bỏ**: API hỏng thì `/products` báo lỗi, rỗng thì báo chưa có món | `products/page.tsx` |
 | 9 | `NEXT_PUBLIC_API_BASE_URL` | **Dead config + sai port** | `lib/config/index.ts:2` default `8080` vs thật `18080` |
+| 11 | Component trang chủ, menu cũ | **Không còn ai dùng** | `components/home/{home-hero,category-discovery,featured-products,home-values,practical-product-discovery,editorial-feature,everyday-use-discovery}.tsx`, `layout/mobile-navigation.tsx`, `lib/config/{site-navigation,home-content}.ts`; từ 2026-12-24 thêm `features/catalog/components/{catalog-header,catalog-search,catalog-toolbar,product-card,product-media-placeholder}.tsx`, `features/catalog/{data/catalog-source,fixtures}`, `features/product-detail/components/{product-breadcrumb,product-detail-summary,related-products}.tsx` |
+| 12 | Nút Gọi shop, Nhắn Zalo | **Ẩn** tới khi có `HOMESTORE_SHOP_PHONE`, `HOMESTORE_SHOP_ZALO` | `lib/config/shop.ts` |
 | 10 | 5 lỗi lint `no-unused-vars` | **Chưa dọn** | Mục 2.3 |
 
 ## 5. Known issue (có ID + evidence)
@@ -101,12 +104,12 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | ~~KI-07~~ | ĐÃ SỬA | UI gửi `active` trong khi backend cần `status` | 2026-12-23, xem `AI_CHANGELOG.md` | — |
 | ~~KI-08~~ | ĐÃ SỬA | Hủy đơn hoàn kho 2 lần. Nay `OrderStatus.canTransitionTo()` chặn | 2026-12-23, xem `AI_CHANGELOG.md` | — |
 | **KI-09** | **TRUNG BÌNH** | `PublicProductAttributeQueryService` nuốt exception, trả list rỗng | `:58-60,105-107` | BUG |
-| **KI-10** | **TRUNG BÌNH** | `PublicProductService.listActiveProducts` gọi `findAll()` toàn bảng variant | `:118` | PERF |
+| ~~KI-10~~ | ĐÃ SỬA | `listActiveProducts` tải toàn bảng variant. Nay chỉ đọc variant của trang đang xem | 2026-12-24, xem `AI_CHANGELOG.md` | — |
 | **KI-11** | **TRUNG BÌNH** | `orders.*` enum không có CHECK constraint | `V13:14-16` | DATA |
 | **KI-12** | **TRUNG BÌNH** | `CategoryService.isAncestryActive` gọi `findAll()` mỗi request | `:208-211` | PERF |
 | **KI-13** | **TRUNG BÌNH** | Cookie không có `Secure`/`SameSite` | `CartController.java:116-120` | SECURITY |
 | ~~KI-14~~ | ĐÃ SỬA | Email cá nhân tự lên `ADMIN`. Nay không còn | 2026-12-23, xem `AI_CHANGELOG.md` | — |
-| **KI-15** | **TRUNG BÌNH** | Lint fail 10 errors | Mục 2.3 | QUALITY |
+| **KI-15** | **TRUNG BÌNH** | Lint fail 9 errors | Mục 2.3 | QUALITY |
 | **KI-16** | **TRUNG BÌNH** | Admin bị chặn sai status: gán thuộc tính trả 409, variant/media trả 400 | `ProductService.java:149` vs `ProductVariantService.java:178` | CONSISTENCY |
 | **KI-17** | **THẤP** | `product_media.is_primary` không có unique partial index | `V11:8` | DATA |
 | **KI-18** | **THẤP** | `carts.user_id` không unique ⇒ `findByUserId` có thể throw | `V12:15`, `CartRepository.java:10` | DATA |

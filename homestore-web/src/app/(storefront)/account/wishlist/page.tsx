@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { WishlistView } from '@/features/wishlist/components/wishlist-view';
 
 export const metadata: Metadata = {
-  title: 'Sản phẩm yêu thích | HomeStore',
-  description: 'Quản lý danh sách sản phẩm yêu thích đã lưu tại HomeStore.',
+  title: 'Sản phẩm yêu thích',
+  description: 'Quản lý danh sách sản phẩm yêu thích đã lưu tại Gia Dụng Trâm Anh.',
 };
 
 export default function AccountWishlistPage() {

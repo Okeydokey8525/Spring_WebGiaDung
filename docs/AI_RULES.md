@@ -136,7 +136,7 @@ Chi tiết nợ bảo mật: [`AI_SECURITY.md`](AI_SECURITY.md).
 | 10.1 | Đặt tại `homestore-api/src/main/resources/db/migration/` | `application.yaml:21` |
 | 10.2 | Tên `V<version>__<description>.sql`, snake_case | `validate-migration-naming: true` `application.yaml:24` |
 | 10.3 | **Bất biến sau khi apply.** Sai ⇒ viết `V<n+1>` | `docs/database-migrations.md:32` |
-| 10.4 | Version kế tiếp = **15** (đã dùng V1–V14) | `db/migration/` |
+| 10.4 | Version kế tiếp = **16** (đã dùng V1–V15) | `db/migration/` |
 | 10.5 | Mỗi migration dùng `GO` sau mỗi batch DDL | `V5:37,41`, `V8:23,26,42,45` |
 | 10.6 | Đặt tên constraint rõ ràng, dùng prefix bảng: `PK_`, `FK_`, `UX_`, `CK_`, `IX_`, `DF_` | VD `UX_products_slug`, `CK_products_status` |
 | 10.7 | Mọi enum cột phải có `CHECK` constraint | `V5:28`, `V7:12`, `V8:16`, `V11:16` |

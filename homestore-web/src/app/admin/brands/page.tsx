@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminBrandsTable } from '@/features/admin/taxonomy/components/admin-brands-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Thương hiệu | Admin HomeStore',
+  title: 'Quản lý Thương hiệu',
 };
 
 export default function AdminBrandsPage() {
@@ -12,7 +12,7 @@ export default function AdminBrandsPage() {
       <AdminPageHeader
         eyebrow="Sản phẩm"
         title="Quản lý Thương hiệu"
-        description="Quản trị danh sách thương hiệu, nhà sản xuất phân phối đồ gia dụng trên hệ thống HomeStore."
+        description="Quản trị danh sách thương hiệu, nhà sản xuất phân phối đồ gia dụng trên hệ thống Gia Dụng Trâm Anh."
       />
 
       <AdminBrandsTable />

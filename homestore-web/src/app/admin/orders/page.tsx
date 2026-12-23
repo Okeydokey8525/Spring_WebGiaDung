@@ -4,7 +4,7 @@ import { OrderFlow } from '@/components/admin/commerce/order-flow';
 import { AdminOrdersTable } from '@/features/admin/orders/components/admin-orders-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Đơn hàng | Admin HomeStore',
+  title: 'Quản lý Đơn hàng',
 };
 
 export default function AdminOrdersPage() {

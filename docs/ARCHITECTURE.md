@@ -199,8 +199,8 @@ sequenceDiagram
     participant DB as SQL Server
 
     U->>SC: Mở /products
-    SC->>API: fetch ${HOMESTORE_API_ORIGIN}/api/v1/products?page=0&size=100
-    API->>DB: SELECT * FROM products WHERE status='ACTIVE'<br/>ORDER BY created_at DESC<br/>LIMIT 24
+    SC->>API: fetch ${HOMESTORE_API_ORIGIN}/api/v1/products?category=...&sort=...&page=0&size=12
+    API->>DB: ProductSearchRepository: lọc, đếm, sắp xếp<br/>trả về id của một trang
     Note over API,DB: Sau đó gọi thêm 5 truy vấn batch:<br/>danh mục, thương hiệu, ảnh,<br/>biến thể, tồn kho
     API->>API: Tính khoảng giá min/max<br/>Tính còn hàng hay không
     API-->>SC: DTO gồm tên, giá, ảnh, tồn kho
@@ -209,21 +209,10 @@ sequenceDiagram
 
 ### 5.1 Một điểm cần biết
 
-Backend **tối ưu** bằng cách gom nhiều truy vấn thành batch (`findAllById`, `findAllByProductIdIn`)
-thay vì N+1. Nhưng có **một** chỗ không tối ưu:
+Lọc, đếm và sắp xếp đều nằm trong một câu SQL (`ProductSearchRepository`), sau đó dữ liệu kèm theo được đọc
+theo lô cho đúng các món của trang đang xem. Cách cũ (đọc toàn bảng biến thể, KI-10) đã bỏ ngày 2026-12-24.
 
-```java
-// PublicProductService.java:118
-Map<Long, List<ProductVariant>> variantsMap = productVariantRepository.findAll()
-        .stream()
-        .filter(v -> productIds.contains(v.getProductId()) && v.getStatus() == VariantStatus.ACTIVE)
-        .collect(...);
-```
-
-`findAll()` không có điều kiện ⇒ **tải toàn bộ bảng biến thể** rồi mới lọc trong bộ nhớ.
-Đúng khi bảng nhỏ, sẽ chậm khi có nhiều sản phẩm. Đây là KI-10.
-
-Cùng kiểu vấn đề ở `CategoryService.isAncestryActive()` (`:208-211`) — gọi `findAll()`
+Vẫn còn kiểu vấn đề đó ở `CategoryService.isAncestryActive()` (`:208-211`) — gọi `findAll()`
 mỗi lần tra cứu 1 danh mục. Xem KI-12.
 
 ## 6. Xử lý lỗi — vì sao chọn HTTP status này

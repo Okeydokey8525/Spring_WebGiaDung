@@ -1,151 +1,200 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { Container, Section } from '@/components/ui';
-import {
-  fetchPublicProducts,
-  fetchPublicCategories,
-  fetchPublicBrands,
-} from '@/features/catalog/data/catalog-api';
-import { getFilteredCatalogItems } from '@/features/catalog/data/catalog-source';
-import { CatalogHeader } from '@/features/catalog/components/catalog-header';
-import { CatalogFilters } from '@/features/catalog/components/catalog-filters';
-import { CatalogSearch } from '@/features/catalog/components/catalog-search';
-import { CatalogToolbar } from '@/features/catalog/components/catalog-toolbar';
-import { CatalogGrid } from '@/features/catalog/components/catalog-grid';
+import { Breadcrumb } from '@/components/layout/breadcrumb';
+import { Container } from '@/components/ui';
+import { CatalogBanner } from '@/features/catalog/components/catalog-banner';
 import { CatalogEmptyState } from '@/features/catalog/components/catalog-empty-state';
 import {
-  parseCatalogCategory,
-  parseCatalogSearch,
-  parseCatalogSort,
-} from '@/features/catalog/model/catalog-query';
-import type { ProductCardItem } from '@/features/catalog/components/product-card';
+  CatalogFilters,
+  FilterChip,
+} from '@/features/catalog/components/catalog-filters';
+import { CatalogGrid } from '@/features/catalog/components/catalog-grid';
+import { FilterPanel } from '@/features/catalog/components/filter-panel';
+import { LoadMore } from '@/features/catalog/components/load-more';
+import { SortSelect } from '@/features/catalog/components/sort-select';
+import {
+  fetchPublicBrands,
+  fetchPublicCategories,
+  searchProducts,
+} from '@/features/catalog/data/catalog-api';
+import {
+  categoryHref,
+  findCategoryPath,
+  parseProductFilter,
+  productsHref,
+  type SearchParams,
+} from '@/features/catalog/model/product-filter';
+import { getShopContact } from '@/lib/config/shop';
 
-export const metadata: Metadata = {
-  title: 'Sản phẩm | HomeStore',
-  description:
-    'Khám phá đồ dùng gia đình và tiện ích đời sống theo danh mục tại HomeStore.',
-};
+const ALL_GOODS = 'Tất cả các món';
 
 interface ProductsPageProps {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  searchParams: Promise<SearchParams>;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: ProductsPageProps): Promise<Metadata> {
+  const filter = parseProductFilter(await searchParams);
+  if (filter.q) return { title: `Tìm “${filter.q}”` };
+  const category = findCategoryPath(
+    await fetchPublicCategories(),
+    filter.category
+  ).at(-1);
+  return { title: category?.name ?? ALL_GOODS };
 }
 
 export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
-  const resolvedSearchParams = await searchParams;
-  const search = parseCatalogSearch(resolvedSearchParams.q);
-  const category = parseCatalogCategory(resolvedSearchParams.category);
-  const brand = typeof resolvedSearchParams.brand === 'string' ? resolvedSearchParams.brand : 'all';
-  const sort = parseCatalogSort(resolvedSearchParams.sort);
-
-  // Fetch live products, categories, and brands from backend in parallel
-  const [liveProductPage, categories, brands] = await Promise.all([
-    fetchPublicProducts({ page: 0, size: 100 }),
+  const filter = parseProductFilter(await searchParams);
+  const [result, categories, brands] = await Promise.all([
+    searchProducts(filter),
     fetchPublicCategories(),
     fetchPublicBrands(),
   ]);
+  const contact = getShopContact();
 
-  let items: readonly ProductCardItem[] = [];
+  const path = findCategoryPath(categories, filter.category);
+  const category = path.at(-1);
+  const total = result?.total ?? 0;
+  const narrowedBy = [filter.price, filter.brand, filter.inStock].filter(
+    Boolean
+  ).length;
+  const withoutNarrowing = productsHref(filter, {
+    price: null,
+    brand: null,
+    inStock: false,
+  });
 
-  if (liveProductPage.items.length > 0) {
-    let liveItems = liveProductPage.items;
-
-    if (category !== 'all') {
-      liveItems = liveItems.filter(
-        (item) =>
-          item.category?.slug === category ||
-          item.category?.name.toLowerCase().includes(category.toLowerCase())
-      );
-    }
-
-    if (brand !== 'all') {
-      liveItems = liveItems.filter(
-        (item) =>
-          item.brand?.slug === brand ||
-          item.brand?.name.toLowerCase().includes(brand.toLowerCase())
-      );
-    }
-
-    if (search) {
-      const lowerSearch = search.toLowerCase();
-      liveItems = liveItems.filter(
-        (item) =>
-          item.name.toLowerCase().includes(lowerSearch) ||
-          item.category?.name.toLowerCase().includes(lowerSearch) ||
-          (item.brand && item.brand.name.toLowerCase().includes(lowerSearch)) ||
-          (item.shortDescription &&
-            item.shortDescription.toLowerCase().includes(lowerSearch))
-      );
-    }
-
-    if (sort === 'name-asc') {
-      liveItems = [...liveItems].sort((a, b) =>
-        a.name.localeCompare(b.name, 'vi')
-      );
-    } else if (sort === 'name-desc') {
-      liveItems = [...liveItems].sort((a, b) =>
-        b.name.localeCompare(a.name, 'vi')
-      );
-    }
-
-    items = liveItems;
-  } else {
-    // Fallback seamlessly to catalog fixtures if backend returns 0 items or is offline
-    items = getFilteredCatalogItems(category, sort, search);
-  }
-
-  const resultCount = items.length;
+  // Đang ở danh mục con thì vẫn thấy các danh mục cạnh nó, để đổi qua lại mà không phải quay về.
+  const group =
+    category && !category.children?.length
+      ? (path.at(-2) ?? category)
+      : category;
+  const chips = group ? (group.children ?? []) : categories;
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <CatalogHeader />
+    <Container className="pb-12 pt-1.5 lg:pb-16 lg:pt-4">
+      <Breadcrumb
+        links={[
+          { href: '/', label: 'Trang chủ' },
+          ...(filter.q || category
+            ? [{ href: '/products', label: ALL_GOODS }]
+            : []),
+          ...path
+            .slice(0, -1)
+            .map(({ slug, name }) => ({
+              href: categoryHref(slug),
+              label: name,
+            })),
+        ]}
+      />
 
-      <Section className="flex-grow bg-[var(--color-canvas)] py-8 lg:py-12">
-        <Container>
-          <div className="grid gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10 xl:gap-12">
-            <aside
-              id="catalog-categories"
-              className="scroll-mt-28 lg:sticky lg:top-24 lg:self-start"
-              aria-label="Danh mục và thương hiệu"
-            >
-              <CatalogFilters
-                currentCategory={category}
-                currentBrand={brand}
-                currentSort={sort}
-                currentSearch={search}
-                categories={categories}
-                brands={brands}
-              />
-            </aside>
+      {filter.q ? (
+        <h1 className="mt-1 text-balance break-words font-editorial text-[34px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-[50px]">
+          Tìm “{filter.q}”
+        </h1>
+      ) : (
+        <CatalogBanner
+          title={category?.name ?? ALL_GOODS}
+          category={category}
+          isSeasonal={Boolean(category) && path[0]?.id === categories[0]?.id}
+        />
+      )}
 
-            <div className="min-w-0">
-              <CatalogSearch
-                currentSearch={search}
-                currentCategory={category}
-                currentSort={sort}
-              />
+      {!filter.q && chips.length > 1 && (
+        <nav aria-label="Danh mục" className="mt-4">
+          <ul className="flex flex-wrap gap-2">
+            {group && (
+              <li>
+                <FilterChip
+                  href={productsHref(filter, { category: group.slug })}
+                  isActive={filter.category === group.slug}
+                >
+                  Tất cả
+                </FilterChip>
+              </li>
+            )}
+            {chips.map((chip) => (
+              <li key={chip.id}>
+                <FilterChip
+                  href={productsHref(filter, { category: chip.slug })}
+                  isActive={filter.category === chip.slug}
+                >
+                  {chip.name}
+                  <span className="text-[15px] opacity-75">
+                    {chip.productCount}
+                  </span>
+                </FilterChip>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
-              <CatalogToolbar
-                resultCount={resultCount}
-                currentCategory={category}
-                currentSort={sort}
-                currentSearch={search}
-              />
+      {result && (
+        <>
+          <div className="mt-5 hidden border-t-2 border-[var(--color-brand-soft)] pt-5 lg:block">
+            <CatalogFilters filter={filter} brands={brands} />
+          </div>
 
-              {items.length > 0 ? (
-                <CatalogGrid items={items} />
-              ) : (
-                <CatalogEmptyState
-                  currentSearch={search}
-                  currentCategory={category}
-                  currentSort={sort}
-                />
-              )}
+          <div className="mb-5 mt-5 flex items-center justify-between gap-3">
+            <p className="font-medium" role="status">
+              {total} món
+            </p>
+            <div className="flex min-w-0 gap-2">
+              <div className="lg:hidden">
+                <FilterPanel activeCount={narrowedBy} total={total}>
+                  <CatalogFilters filter={filter} brands={brands} />
+                </FilterPanel>
+              </div>
+              <SortSelect filter={filter} />
             </div>
           </div>
-        </Container>
-      </Section>
-    </div>
+        </>
+      )}
+
+      {!result ? (
+        <div className="mt-5">
+          <CatalogEmptyState
+            title="Chưa tải được danh sách món"
+            hint="Đợi một chút rồi tải lại. Nếu vẫn không được thì mạng hoặc máy chủ của shop đang trục trặc."
+            action={{
+              href: productsHref(filter, { page: filter.page }),
+              label: 'Tải lại',
+            }}
+            contact={contact}
+          />
+        </div>
+      ) : result.items.length > 0 ? (
+        <>
+          <CatalogGrid items={result.items} />
+          <LoadMore
+            href={productsHref(filter, { page: filter.page + 1 })}
+            shown={result.items.length}
+            total={total}
+          />
+        </>
+      ) : narrowedBy > 0 ? (
+        <CatalogEmptyState
+          title="Không có món nào khớp bộ lọc"
+          hint="Bỏ bớt lựa chọn giá, hãng hoặc còn hàng thì sẽ thấy nhiều món hơn."
+          action={{ href: withoutNarrowing, label: 'Bỏ bộ lọc' }}
+          contact={contact}
+        />
+      ) : (
+        <CatalogEmptyState
+          title={filter.q ? 'Chưa thấy món này' : 'Chỗ này chưa có món nào'}
+          hint={
+            filter.q
+              ? 'Thử gõ ngắn hơn, ví dụ “chăn” hoặc “rổ”, hoặc xem hết hàng trong shop.'
+              : 'Shop chưa đăng món nào ở đây. Mời bạn xem các món khác.'
+          }
+          action={{ href: '/products', label: 'Xem tất cả các món' }}
+          contact={contact}
+        />
+      )}
+    </Container>
   );
 }

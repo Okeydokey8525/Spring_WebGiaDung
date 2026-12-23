@@ -35,7 +35,7 @@ Semantic tokens are used for layout composition:
 - `var(--spacing-gutter-mobile)`: 16px
 - `var(--spacing-gutter-tablet)`: 24px
 - `var(--spacing-gutter-desktop)`: 32px
-- `var(--spacing-content-max)`: 1440px
+- `var(--spacing-content-max)`: 1240px
 - `var(--spacing-section-sm/md/lg)` for consistent vertical rhythm.
 
 ## 6. Radius

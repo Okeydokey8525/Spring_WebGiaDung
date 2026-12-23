@@ -57,7 +57,7 @@ export function CartView() {
           Giỏ hàng của bạn đang trống
         </h2>
         <p className="mt-2 max-w-md text-sm leading-6 text-[var(--color-muted)]">
-          Hãy khám phá các sản phẩm gia dụng và tiện ích chất lượng cao tại HomeStore để thêm vào giỏ hàng.
+          Chọn món cần mua rồi bấm Thêm, món đó sẽ nằm ở đây.
         </p>
         <Link
           href="/products"

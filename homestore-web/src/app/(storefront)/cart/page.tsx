@@ -3,8 +3,8 @@ import { Container, Section } from '@/components/ui';
 import { CartView } from '@/features/cart/components/cart-view';
 
 export const metadata: Metadata = {
-  title: 'Giỏ hàng | HomeStore',
-  description: 'Giỏ hàng mua sắm tại HomeStore.',
+  title: 'Giỏ hàng',
+  description: 'Giỏ hàng mua sắm tại Gia Dụng Trâm Anh.',
 };
 
 export default function CartPage() {

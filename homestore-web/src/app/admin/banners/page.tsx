@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminBannersTable } from '@/features/admin/banners/components/admin-banners-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Banner | Admin HomeStore',
+  title: 'Quản lý Banner',
 };
 
 export default function AdminBannersPage() {

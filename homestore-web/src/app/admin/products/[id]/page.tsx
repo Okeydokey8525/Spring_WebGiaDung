@@ -3,7 +3,7 @@ import { parseProductEditorTab } from '@/features/admin/products/product-editor-
 import { AdminProductEditorContainer } from '@/features/admin/products/components/admin-product-editor-container';
 
 export const metadata: Metadata = {
-  title: 'Chỉnh sửa sản phẩm | Admin HomeStore',
+  title: 'Chỉnh sửa sản phẩm',
 };
 
 interface EditProductPageProps {

@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminCustomersTable } from '@/features/admin/customers/components/admin-customers-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Khách hàng | Admin HomeStore',
+  title: 'Quản lý Khách hàng',
 };
 
 export default function AdminCustomersPage() {

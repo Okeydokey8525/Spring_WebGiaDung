@@ -77,7 +77,7 @@ export function CustomerOrdersView() {
           Bạn chưa có đơn hàng nào
         </h3>
         <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-[var(--color-muted)]">
-          Khi bạn đặt hàng tại HomeStore, các đơn hàng sẽ được hiển thị tại đây để bạn dễ dàng theo dõi tiến độ vận chuyển và thanh toán.
+          Đặt hàng xong, đơn sẽ hiện ở đây để bạn xem đang giao tới đâu.
         </p>
         <Link
           href="/products"

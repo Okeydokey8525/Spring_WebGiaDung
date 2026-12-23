@@ -1,92 +1,80 @@
 import React from 'react';
-import type { ProductDetailItem } from './product-detail-summary';
 import type { PublicProductDetail } from '@/features/catalog/model/public-product';
-import { Section, Container } from '@/components/ui';
 
-interface ProductDetailInfoProps {
-  item: ProductDetailItem;
-}
+const headingClass =
+  'font-editorial text-[29px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-4xl';
 
-function isPublicProductDetail(
-  item: ProductDetailItem
-): item is PublicProductDetail {
-  return typeof (item as PublicProductDetail).category === 'object';
-}
+const buyingSteps = [
+  'Đặt trên web, không cần tạo tài khoản.',
+  'Shop gọi lại xác nhận đơn và báo phí ship trước khi gửi.',
+  'Nhận hàng rồi trả tiền, hoặc chuyển khoản trước.',
+];
 
-export function ProductDetailInfo({ item }: ProductDetailInfoProps) {
-  const isPublic = isPublicProductDetail(item);
-  const categoryName = isPublic ? item.category?.name : item.categoryLabel;
-  const brandName = isPublic ? item.brand?.name : undefined;
-  const description = isPublic
-    ? item.description || item.shortDescription
-    : item.shortDescription;
-  const attributes = isPublic ? item.attributes : [];
+export function ProductDetailInfo({
+  product,
+}: {
+  product: PublicProductDetail;
+}) {
+  const variants = product.variants ?? [];
+  const facts = [
+    ...(product.brand ? [{ label: 'Hãng', value: product.brand.name }] : []),
+    ...product.attributes
+      .filter(({ values }) => values.length > 0)
+      .map(({ name, values }) => ({
+        label: name,
+        value: values.map((v) => v.value).join(', '),
+      })),
+    ...(variants.length === 1 && variants[0].title !== product.name
+      ? [{ label: 'Loại', value: variants[0].title }]
+      : []),
+    ...(variants.length > 0
+      ? [{ label: 'Mã hàng', value: variants.map(({ sku }) => sku).join(', ') }]
+      : []),
+  ];
 
   return (
-    <Section className="border-y border-[var(--color-border)] bg-[var(--color-surface)] py-14 lg:py-16">
-      <Container>
-        <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
-          <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-brand)]">
-              Chi tiết
-            </p>
-            <h2 className="font-editorial text-3xl font-semibold tracking-tight text-[var(--color-brand-hover)]">
-              Thông tin sản phẩm
-            </h2>
-            <p className="mt-4 max-w-md text-sm leading-6 text-[var(--color-muted)]">
-              Các thông số kỹ thuật và thông tin chi tiết được cập nhật đầy đủ
-              và chính xác từ hệ thống.
-            </p>
-          </div>
-
-          <dl className="overflow-hidden rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-canvas)]">
-            <div className="grid gap-2 border-b border-[var(--color-border)] p-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
-              <dt className="text-sm font-semibold text-[var(--color-muted)]">
-                Danh mục
-              </dt>
-              <dd className="font-semibold text-[var(--color-primary)]">
-                {categoryName ?? '—'}
-              </dd>
-            </div>
-
-            {brandName && (
-              <div className="grid gap-2 border-b border-[var(--color-border)] p-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
-                <dt className="text-sm font-semibold text-[var(--color-muted)]">
-                  Thương hiệu
-                </dt>
-                <dd className="font-semibold text-[var(--color-primary)]">
-                  {brandName}
-                </dd>
+    <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[1.45fr_1fr] lg:gap-14">
+      <section>
+        <h2 className={headingClass}>Về món này</h2>
+        {product.description && (
+          <p className="mt-3 max-w-[68ch] whitespace-pre-line text-[17px] leading-relaxed">
+            {product.description}
+          </p>
+        )}
+        {facts.length > 0 && (
+          <dl className="mt-4">
+            {facts.map(({ label, value }) => (
+              <div
+                key={label}
+                className="grid grid-cols-[7.5rem_1fr] gap-3 border-b-2 border-[var(--color-brand-soft)] py-3"
+              >
+                <dt className="text-[var(--color-muted)]">{label}</dt>
+                <dd className="break-words font-medium">{value}</dd>
               </div>
-            )}
-
-            {attributes &&
-              attributes.length > 0 &&
-              attributes.map((attr) => (
-                <div
-                  key={attr.id}
-                  className="grid gap-2 border-b border-[var(--color-border)] p-5 sm:grid-cols-[10rem_1fr] sm:gap-6"
-                >
-                  <dt className="text-sm font-semibold text-[var(--color-muted)]">
-                    {attr.name}
-                  </dt>
-                  <dd className="font-semibold text-[var(--color-primary)]">
-                    {attr.values.map((v) => v.value).join(', ')}
-                  </dd>
-                </div>
-              ))}
-
-            <div className="grid gap-2 p-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
-              <dt className="text-sm font-semibold text-[var(--color-muted)]">
-                Mô tả
-              </dt>
-              <dd className="whitespace-pre-line leading-7 text-[var(--color-primary)]">
-                {description}
-              </dd>
-            </div>
+            ))}
           </dl>
-        </div>
-      </Container>
-    </Section>
+        )}
+      </section>
+
+      <section className="self-start rounded-[var(--radius-surface)] bg-[var(--color-accent-warm)] p-5 lg:p-7">
+        <h2 className={headingClass}>Mua thế nào</h2>
+        <ol className="mt-4 grid gap-3.5">
+          {buyingSteps.map((step, index) => (
+            <li
+              key={step}
+              className="grid grid-cols-[36px_1fr] items-start gap-3"
+            >
+              <span
+                aria-hidden="true"
+                className="grid h-9 w-9 place-items-center rounded-[var(--radius-control)] bg-[var(--color-brand)] font-editorial text-xl font-bold text-white"
+              >
+                {index + 1}
+              </span>
+              <span className="pt-1.5 leading-snug">{step}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
   );
 }

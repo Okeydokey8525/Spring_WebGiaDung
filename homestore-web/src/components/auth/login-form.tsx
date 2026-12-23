@@ -135,8 +135,7 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
           </div>
         ) : (
           <p className="rounded-[var(--radius-control)] bg-[var(--color-brand-soft)] p-3 text-xs leading-5 text-[var(--color-primary)]">
-            Phiên đăng nhập được xác thực bởi backend HomeStore và lưu bằng
-            session cookie bảo mật.
+            Dùng chung máy với người khác thì nhớ đăng xuất sau khi xem xong.
           </p>
         )}
       </div>

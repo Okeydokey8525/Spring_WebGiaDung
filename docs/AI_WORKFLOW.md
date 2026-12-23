@@ -78,7 +78,7 @@ git log --oneline -5        # hiểu vì sao code đang như vậy
 | Sửa 1 hàm, giữ signature | Đổi signature + mọi caller cùng lúc |
 | Thêm 1 endpoint mới | Refactor cả module |
 | Thêm test cho hành vi mới | Viết lại test cũ cho "sạch hơn" |
-| Thêm `V15` migration | Sửa `V14` trở về trước |
+| Thêm `V16` migration | Sửa `V15` trở về trước |
 
 ### 2.2 Giữ hành vi
 

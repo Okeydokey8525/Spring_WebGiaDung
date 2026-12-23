@@ -38,8 +38,8 @@ WEB_GIA_DUNG/
 │       │   │   └── common/             ← code dùng chung
 │       │   └── resources/
 │       │       ├── application.yaml    ← config DUY NHẤT (29 dòng)
-│       │       └── db/migration/       ← 14 file SQL V1…V14 — MỞ KHÔNG SỬA
-│       └── test/java/…                16 file, 190 test (cần SQL Server)
+│       │       └── db/migration/       ← 15 file SQL V1…V15 — MỞ KHÔNG SỬA
+│       └── test/java/…                18 file, 203 test (cần SQL Server)
 │
 ├── homestore-web/                    ← FRONTEND
 │   ├── package.json                  Build config — nguồn sự thật về script + dependency
@@ -88,7 +88,7 @@ WEB_GIA_DUNG/
 | Thêm / sửa endpoint | `<context>/api/<X>Controller.java` | **Phải** khai báo trong `SecurityConfig.java:110-127`, nếu không sẽ bị 403 |
 | Sửa business rule | `<context>/application/<X>Service.java` | Giữ `@Transactional` |
 | Thêm / đổi trạng thái | `<context>/domain/<X>.java` + enum | Enum ⇒ **thêm migration** sửa CHECK constraint |
-| Thêm / sửa DB | `db/migration/V15__<ten>.sql` | Version kế tiếp là **15**. **Không** sửa V1–V14 |
+| Thêm / sửa DB | `db/migration/V16__<ten>.sql` | Version kế tiếp là **16**. **Không** sửa V1–V15 |
 | Đổi câu trả lời API | `<context>/api/<X>Response.java` | Kiểm tra frontend có đọc field đó không |
 | Đổi phân quyền | `identity/security/SecurityConfig.java` | Thứ tự matcher quan trọng — cái nào khớp trước thắng |
 | Đổi format lỗi | `common/error/GlobalExceptionHandler.java` | Phải trả `application/problem+json` |
@@ -132,7 +132,7 @@ Có 2 endpoint đang bị chặn oan: `PUT /api/v1/auth/profile` và `PUT /api/v
 ### 4.3 Không có dữ liệu mẫu
 
 Database rỗng khi mới tạo. Toàn bộ danh mục, thương hiệu, sản phẩm phải nhập tay qua trang `/admin`.
-Trang storefront có sẵn 10 sản phẩm **fixture** để dựng giao diện, nhưng đó không phải dữ liệu thật.
+Trang khách chỉ hiện sản phẩm thật từ API; database rỗng thì trang danh sách báo chưa có món.
 
 ### 4.4 Có công việc đang dở trên máy
 

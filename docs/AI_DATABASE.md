@@ -30,7 +30,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
-**15 bảng**, tất cả trong `dbo`. Tổng: **21 FK**, **25 index/unique index**, khai báo qua 13 migration đầu; V14 thêm cột và 1 unique index cho `orders`.
+**15 bảng**, tất cả trong `dbo`. Tổng: **21 FK**, **26 index/unique index** (chưa tính `UX_orders_checkout_key` của V14), khai báo qua V1–V13 và V15.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |
 |---|---|---|---|---|
@@ -312,7 +312,7 @@ Các annotation đó ở đây chỉ mang tính tài liệu; **SQL là nguồn s
 
 ⇒ Khớp. Nhưng lưu ý: Hibernate với `ddl-auto: none` **không** validate. Constraint thật nằm ở SQL.
 
-## 6. Index inventory — 25 index
+## 6. Index inventory — 26 index
 
 | Migration | Index | Cột | Loại | Mục đích |
 |---|---|---|---|---|
@@ -341,6 +341,7 @@ Các annotation đó ở đây chỉ mang tính tài liệu; **SQL là nguồn s
 | V13 | `IX_orders_user_id` | `user_id` | | |
 | V13 | `IX_orders_status` | `order_status, payment_status, created_at` | | Filter admin |
 | V13 | `IX_order_items_order` | `order_id` | | |
+| V15 | `IX_order_items_product` | `product_id` INCLUDE `order_id, quantity` | | Bán chạy, món hay mua cùng |
 
 **Quan sát hiệu năng:**
 
@@ -398,7 +399,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 15  (V1..V14 đã apply)
+1. Version kế tiếp = 16  (V1..V15 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

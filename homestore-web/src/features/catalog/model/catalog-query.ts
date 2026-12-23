@@ -1,7 +1,5 @@
-import { storeCategories } from '@/lib/config/store-categories';
-import type { StoreCategoryKey } from '@/lib/config/store-categories';
-
-export type CatalogCategoryKey = 'all' | StoreCategoryKey;
+/** Slug của danh mục trong shop, hoặc 'all'. */
+export type CatalogCategoryKey = string;
 
 export type CatalogSortKey = 'featured' | 'name-asc' | 'name-desc';
 
@@ -14,11 +12,7 @@ export interface CatalogQueryParams {
 export function parseCatalogCategory(
   value: string | string[] | undefined
 ): CatalogCategoryKey {
-  if (typeof value !== 'string' || value === 'all') return 'all';
-
-  return (
-    storeCategories.find((category) => category.key === value)?.key ?? 'all'
-  );
+  return typeof value === 'string' && value.trim() ? value.trim() : 'all';
 }
 
 export function parseCatalogSort(

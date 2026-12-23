@@ -7,7 +7,7 @@ interface AdminOrderDetailPageProps {
 }
 
 export const metadata: Metadata = {
-  title: 'Chi tiết đơn hàng | Admin HomeStore',
+  title: 'Chi tiết đơn hàng',
 };
 
 export default async function AdminOrderDetailPage({

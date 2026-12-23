@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro, Lora } from 'next/font/google';
+import { Be_Vietnam_Pro, Phudu } from 'next/font/google';
 import './globals.css';
+import { SHOP_NAME } from '@/lib/config/shop';
 import { CartProvider } from '@/features/cart/context/cart-context';
 import { WishlistProvider } from '@/features/wishlist/context/wishlist-context';
 
@@ -11,17 +12,16 @@ const beVietnamPro = Be_Vietnam_Pro({
   display: 'swap',
 });
 
-const lora = Lora({
-  variable: '--font-lora',
+const phudu = Phudu({
+  variable: '--font-phudu',
   subsets: ['latin', 'vietnamese'],
-  weight: ['500', '600', '700'],
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'HomeStore',
+  title: { default: SHOP_NAME, template: `%s | ${SHOP_NAME}` },
   description:
-    'Cửa hàng trực tuyến cho đồ dùng gia đình và những tiện ích thiết thực mỗi ngày.',
+    'Đồ dùng trong nhà, giao tận nơi: đồ bếp, chăn, tất, đồ dọn dẹp, bánh kẹo.',
 };
 
 export default function RootLayout({
@@ -32,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${beVietnamPro.variable} ${lora.variable} h-full antialiased`}
+      className={`${beVietnamPro.variable} ${phudu.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>

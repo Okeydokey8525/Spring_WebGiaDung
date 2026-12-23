@@ -53,7 +53,7 @@ export function AdminShell({ children }: AdminShellProps) {
           href="/admin"
           className="inline-flex rounded-sm font-editorial text-2xl font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          HomeStore
+          Gia Dụng Trâm Anh
         </Link>
         <p className="mt-1 text-xs font-bold uppercase tracking-[0.16em] text-white/55">
           Administration
@@ -157,7 +157,7 @@ export function AdminShell({ children }: AdminShellProps) {
 
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-[var(--color-primary)]">
-                  Quản trị HomeStore
+                  Quản trị Gia Dụng Trâm Anh
                 </p>
                 <p className="truncate text-xs text-[var(--color-muted)]">
                   Giao diện quản lý nội bộ

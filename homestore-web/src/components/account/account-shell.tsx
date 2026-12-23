@@ -29,10 +29,10 @@ export function AccountShell({ children, user }: AccountShellProps) {
             Tài khoản
           </p>
           <h1 className="mt-3 font-editorial text-3xl font-semibold text-[var(--color-brand-hover)] sm:text-4xl">
-            Không gian tài khoản HomeStore
+            Tài khoản của bạn
           </h1>
           <p className="mt-3 leading-7 text-[var(--color-muted)]">
-            Phiên đăng nhập của bạn đang được xác thực an toàn bởi backend HomeStore.
+            Xem đơn hàng, địa chỉ nhận hàng và những món đã lưu.
           </p>
         </div>
 

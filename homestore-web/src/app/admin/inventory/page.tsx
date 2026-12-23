@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminInventoryTable } from '@/features/admin/inventory/components/admin-inventory-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Tồn kho | Admin HomeStore',
+  title: 'Quản lý Tồn kho',
 };
 
 export default function AdminInventoryPage() {

@@ -478,14 +478,19 @@ Chăm sóc cá nhân, Học tập & văn phòng, Du lịch & tiện ích, Đồ 
 `docs/frontend-commerce-positioning.md:66-69` nói rõ: taxonomy này **presentation-only**, không dùng
 DB ID, **không phải** contract Category production.
 
-**Quan sát mâu thuẫn:** storefront **đã** có API category thật (`GET /api/v1/categories`,
-`CategoryController.java:23`) và frontend **đã** có `fetchPublicCategories()`
-(`features/catalog/data/catalog-api.ts:79`). Nhưng trang chủ và catalog vẫn dùng taxonomy tĩnh +
-fallback fixture (`app/(storefront)/products/page.tsx:94-95`).
+**Đã chốt 2026-12-24:** menu, trang chủ, danh sách và trang chi tiết đều dùng danh mục thật từ `GET /api/v1/categories`;
+taxonomy tĩnh và fixture không còn trang nào dùng.
 
-⇒ **Hai nguồn danh mục cùng tồn tại.** Cần quyết định: chuyển hết sang API hay giữ fixture cho UI.
+### 11.1 Danh sách, tìm kiếm, món liên quan (`ProductSearchRepository`)
 
-**Trạng thái: NEEDS MAINTAINER DECISION.**
+| Quy tắc | Nội dung |
+|---|---|
+| Tìm | Mọi từ đều phải khớp ở tên, danh mục, danh mục cha, hãng hoặc mô tả ngắn. Gõ có dấu thì so có dấu; không ra gì thì so lại không dấu |
+| Từ đồng nghĩa | `SearchTerm.SAME_GOODS` ("chăn" = "mền"); chỉ khớp cả từ, để "vớ" không ra "vớt" |
+| Danh mục | Gồm cả danh mục con đang bật; `productCount` cũng đếm như vậy. Danh mục 0 món bị ẩn ở trang khách |
+| Bán chạy | Tổng số lượng trong đơn không hủy, 30 ngày gần nhất |
+| Món liên quan | Còn hàng trước; điểm: cùng loại 40, cùng nhóm 15, mua cùng 10 mỗi đơn (tối đa 30), chung thuộc tính 5 (tối đa 15), giá lệch dưới 30% 10; thiếu thì lấy món mới nhất |
+| Giá 0 | Coi là chưa có giá: hiện "Liên hệ", xếp cuối, không cho thêm vào giỏ ở trang khách |
 
 ## 12. Quy tắc không có state machine
 

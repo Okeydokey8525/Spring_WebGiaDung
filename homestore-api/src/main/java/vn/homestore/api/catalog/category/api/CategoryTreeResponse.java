@@ -1,17 +1,15 @@
 package vn.homestore.api.catalog.category.api;
 
 import java.util.List;
-import java.util.ArrayList;
 
+/** @param productCount products on sale in this category and everything below it */
 public record CategoryTreeResponse(
     Long id,
     String name,
     String slug,
     String imageUrl,
     Integer sortOrder,
+    long productCount,
     List<CategoryTreeResponse> children
 ) {
-    public CategoryTreeResponse(Long id, String name, String slug, String imageUrl, Integer sortOrder) {
-        this(id, name, slug, imageUrl, sortOrder, new ArrayList<>());
-    }
 }

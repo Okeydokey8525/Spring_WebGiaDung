@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { CustomerProfileForm } from '@/features/account/components/customer-profile-form';
 
 export const metadata: Metadata = {
-  title: 'Thông tin tài khoản | HomeStore',
-  description: 'Quản lý thông tin hồ sơ cá nhân và bảo mật tài khoản tại HomeStore.',
+  title: 'Thông tin tài khoản',
+  description: 'Quản lý thông tin hồ sơ cá nhân và bảo mật tài khoản tại Gia Dụng Trâm Anh.',
 };
 
 export default function AccountProfilePage() {

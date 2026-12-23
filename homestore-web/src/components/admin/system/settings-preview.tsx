@@ -4,7 +4,7 @@ const settingsGroups = [
     title: 'Thông tin cửa hàng',
     description: 'Tên hiển thị, mô tả ngắn và thông tin nhận diện cơ bản.',
     fields: [
-      ['Tên cửa hàng', 'HomeStore'],
+      ['Tên cửa hàng', 'Gia Dụng Trâm Anh'],
       ['Mô tả ngắn', 'Đồ dùng và tiện ích cho cuộc sống hằng ngày'],
     ],
   },

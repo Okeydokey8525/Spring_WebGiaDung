@@ -156,7 +156,7 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--color-muted)]">
             {isAttribute
               ? 'Tạo thuộc tính phân loại (Màu sắc, Dung tích, Kích thước...) và định nghĩa các giá trị tương ứng.'
-              : 'Tạo nhà sản xuất, thương hiệu phân phối đồ gia dụng trên hệ thống HomeStore.'}
+              : 'Tạo nhà sản xuất, thương hiệu phân phối đồ gia dụng trên hệ thống Gia Dụng Trâm Anh.'}
           </p>
         </div>
 

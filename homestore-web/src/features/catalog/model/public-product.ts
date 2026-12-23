@@ -8,6 +8,8 @@ export interface PublicCategoryTreeItem {
   id: number;
   name: string;
   slug: string;
+  /** Số món đang bán, tính cả danh mục con. */
+  productCount: number;
   children?: PublicCategoryTreeItem[];
 }
 

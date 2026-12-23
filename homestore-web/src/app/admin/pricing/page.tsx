@@ -34,7 +34,7 @@ export default function AdminPricingPage() {
       />
 
       <section className="mb-5 rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-brand-soft)] p-4 text-sm leading-6 text-[var(--color-primary)]">
-        HomeStore chưa có dữ liệu Pricing trong frontend fixture. Không có con số
+        Gia Dụng Trâm Anh chưa có dữ liệu Pricing trong frontend fixture. Không có con số
         giá nào được tạo để minh họa.
       </section>
 

@@ -4,10 +4,10 @@ import { AdminShell } from '@/components/admin/admin-shell';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Quản trị | HomeStore',
-    template: '%s | HomeStore Admin',
+    default: 'Quản trị | Gia Dụng Trâm Anh',
+    template: '%s | Quản trị Gia Dụng Trâm Anh',
   },
-  description: 'Giao diện quản trị nội bộ HomeStore.',
+  description: 'Giao diện quản trị nội bộ Gia Dụng Trâm Anh.',
 };
 
 export default function AdminLayout({

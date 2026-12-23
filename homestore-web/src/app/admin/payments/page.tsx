@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminPaymentsManager } from '@/features/admin/payments/components/admin-payments-manager';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Thanh toán | Admin HomeStore',
+  title: 'Quản lý Thanh toán',
 };
 
 export default function AdminPaymentsPage() {

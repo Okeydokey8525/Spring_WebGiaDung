@@ -1,9 +1,5 @@
 package vn.homestore.api.catalog.product.application;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.homestore.api.catalog.brand.domain.Brand;
@@ -23,6 +19,7 @@ import vn.homestore.api.catalog.product.api.PublicVariantAttributeValueResponse;
 import vn.homestore.api.catalog.product.domain.Product;
 import vn.homestore.api.catalog.product.domain.ProductStatus;
 import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
+import vn.homestore.api.catalog.product.infrastructure.ProductSearchRepository;
 import vn.homestore.api.catalog.product.infrastructure.PublicProductAttributeQueryService;
 import vn.homestore.api.catalog.variant.domain.ProductVariant;
 import vn.homestore.api.catalog.variant.domain.VariantStatus;
@@ -34,6 +31,7 @@ import vn.homestore.api.inventory.domain.InventoryStatus;
 import vn.homestore.api.inventory.infrastructure.InventoryRepository;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,6 +43,7 @@ import java.util.stream.Collectors;
 public class PublicProductService {
 
     private final ProductRepository productRepository;
+    private final ProductSearchRepository productSearchRepository;
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final ProductMediaRepository productMediaRepository;
@@ -54,6 +53,7 @@ public class PublicProductService {
 
     public PublicProductService(
             ProductRepository productRepository,
+            ProductSearchRepository productSearchRepository,
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
             ProductMediaRepository productMediaRepository,
@@ -62,6 +62,7 @@ public class PublicProductService {
             PublicProductAttributeQueryService attributeQueryService
     ) {
         this.productRepository = productRepository;
+        this.productSearchRepository = productSearchRepository;
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.productMediaRepository = productMediaRepository;
@@ -70,29 +71,44 @@ public class PublicProductService {
         this.attributeQueryService = attributeQueryService;
     }
 
-    public PublicProductPageResponse listActiveProducts(int page, int size) {
+    public PublicProductPageResponse listActiveProducts(ProductFilter filter, int page, int size) {
         if (page < 0) {
             throw new InvalidRequestException("Page index cannot be negative");
         }
         if (size <= 0 || size > 100) {
             throw new InvalidRequestException("Page size must be between 1 and 100");
         }
-
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Product> productPage = productRepository.findAllByStatus(ProductStatus.ACTIVE, pageable);
-
-        List<Product> products = productPage.getContent();
-        if (products.isEmpty()) {
-            return new PublicProductPageResponse(
-                    List.of(),
-                    productPage.getNumber(),
-                    productPage.getSize(),
-                    productPage.getTotalElements(),
-                    productPage.getTotalPages()
-            );
+        if (filter.minPrice() != null && filter.maxPrice() != null && filter.minPrice().compareTo(filter.maxPrice()) > 0) {
+            throw new InvalidRequestException("Minimum price cannot be greater than maximum price");
         }
 
-        List<Long> productIds = products.stream().map(Product::getId).toList();
+        ProductSearchRepository.Result result = productSearchRepository.search(filter, page, size);
+        return new PublicProductPageResponse(
+                summarize(result.productIds()),
+                page,
+                size,
+                result.total(),
+                Math.toIntExact((result.total() + size - 1) / size)
+        );
+    }
+
+    public List<PublicProductSummaryResponse> listRelatedProducts(String slug, int size) {
+        if (size <= 0 || size > 12) {
+            throw new InvalidRequestException("Related product count must be between 1 and 12");
+        }
+        Product product = productRepository.findBySlugAndStatus(slug.trim(), ProductStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Active product not found with slug: " + slug));
+        return summarize(productSearchRepository.findRelated(product.getId(), size));
+    }
+
+    /** Loads the products of one page and everything their cards show, keeping the order of {@code productIds}. */
+    private List<PublicProductSummaryResponse> summarize(List<Long> productIds) {
+        if (productIds.isEmpty()) {
+            return List.of();
+        }
+        List<Product> products = productRepository.findAllById(productIds).stream()
+                .sorted(Comparator.comparingInt(product -> productIds.indexOf(product.getId())))
+                .toList();
 
         // 1. Batch query categories
         Set<Long> categoryIds = products.stream()
@@ -115,8 +131,8 @@ public class PublicProductService {
                 .collect(Collectors.groupingBy(ProductMedia::getProductId));
 
         // 4. Batch query active variants for pricing & stock
-        Map<Long, List<ProductVariant>> variantsMap = productVariantRepository.findAll().stream()
-                .filter(v -> productIds.contains(v.getProductId()) && v.getStatus() == VariantStatus.ACTIVE)
+        Map<Long, List<ProductVariant>> variantsMap = productVariantRepository
+                .findAllByProductIdInAndStatus(productIds, VariantStatus.ACTIVE).stream()
                 .collect(Collectors.groupingBy(ProductVariant::getProductId));
 
         List<Long> allVariantIds = variantsMap.values().stream()
@@ -127,7 +143,7 @@ public class PublicProductService {
         Map<Long, InventoryItem> inventoryMap = inventoryRepository.findAllByVariantIdIn(allVariantIds).stream()
                 .collect(Collectors.toMap(InventoryItem::getVariantId, i -> i, (a, b) -> a));
 
-        List<PublicProductSummaryResponse> items = products.stream()
+        return products.stream()
                 .map(p -> {
                     Category cat = p.getCategoryId() != null ? categoryMap.get(p.getCategoryId()) : null;
                     Brand br = p.getBrandId() != null ? brandMap.get(p.getBrandId()) : null;
@@ -143,14 +159,6 @@ public class PublicProductService {
                     return PublicProductSummaryResponse.from(p, cat, br, thumbnail, priceRange, inStock, hasVariants);
                 })
                 .toList();
-
-        return new PublicProductPageResponse(
-                items,
-                productPage.getNumber(),
-                productPage.getSize(),
-                productPage.getTotalElements(),
-                productPage.getTotalPages()
-        );
     }
 
     public PublicProductDetailResponse getActiveProductBySlug(String slug) {

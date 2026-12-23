@@ -273,7 +273,7 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
 □ Header bảo mật
 □ Giám sát: /actuator/metrics
 □ Nhật ký có cấu trúc + tập trung hóa
-□ Cải thiện hiệu năng (KI-10, KI-12)
+□ Cải thiện hiệu năng (KI-12)
 ```
 
 ### Giai đoạn 3 — Đủ để mở rộng

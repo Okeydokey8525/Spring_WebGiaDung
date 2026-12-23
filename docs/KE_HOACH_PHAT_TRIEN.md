@@ -10,6 +10,7 @@
 | Tên | Gia Dụng Trâm Anh |
 | Cơ sở dữ liệu | Giữ SQL Server. Đơn hàng, tồn kho, tiền cần transaction; đổi sang MongoDB phải viết lại gần hết phần lưu trữ |
 | Khách hàng | Phần lớn dùng điện thoại, ở quê ⇒ thiết kế cho điện thoại trước, chữ to, ít ô nhập, không bắt nhập email |
+| Kiểu trang chủ | "Làn đi chợ" (xanh lá, hồng, vàng, dải đan), chọn ngày 2026-12-23. Màu và chữ ở `THUONG_HIEU_VA_NOI_DUNG.md` |
 | Phí ship | Không cố định. Shop báo từng đơn, có thể miễn phí |
 | Điện thoại, Zalo, tài khoản ngân hàng | Để trống tới khi chủ shop đồng ý và đưa số thật. Không điền số giả |
 | Học từ web khác | Chỉ mượn cách bố cục và ý tưởng; không chép mã, ảnh, chữ, logo |
@@ -20,14 +21,15 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 
 ## Giai đoạn 2 — Thương hiệu và phần khách xem
 
-1. Phác thảo **2 kiểu trang chủ** để chọn 1, kèm bảng màu.
-2. Đầu trang, chân trang, menu danh mục; trên điện thoại có thanh dưới cùng 4 nút.
-3. Trang chủ: khối nào không có dữ liệu thì ẩn. Không đếm ngược giả, không cửa sổ bật lên.
-4. Trang danh sách: lọc, đếm, sắp xếp **ở server**. Hiện web tải 100 sản phẩm đầu rồi mới lọc trên trang, nên khi shop có
-   món thứ 101 thì khách lọc sẽ không thấy món đó.
-5. Tìm kiếm: gõ không dấu vẫn ra ("thot go" → "Thớt gỗ"), có từ đồng nghĩa ("chăn" = "mền").
-6. Trang chi tiết: ảnh, giá, tồn, nút gọi và Zalo to, sản phẩm liên quan.
-7. Tốc độ: ảnh đúng kích thước, tải dần khi cuộn.
+1. ✅ Phác thảo 2 kiểu trang chủ, đã chọn "Làn đi chợ".
+2. ✅ Đầu trang, chân trang, bảng danh mục; trên điện thoại có thanh dưới cùng 4 nút.
+3. ✅ Trang chủ: khối nào không có dữ liệu thì ẩn. Không đếm ngược giả, không cửa sổ bật lên. Khối "Mẹo trong nhà" thêm vào
+   khi có bài viết (giai đoạn 4).
+4. ✅ Trang danh sách: lọc, đếm, sắp xếp ở server; "Xem thêm" 12 món mỗi lần. Đã duyệt 2026-12-24.
+5. ✅ Tìm kiếm ở server: không dấu, từ đồng nghĩa ("mền" ra "chăn"). Thêm cặp từ ở `SearchTerm.SAME_GOODS`.
+6. Trang giao hàng và phí ship, đổi trả, bảo vệ thông tin khách: chờ chủ shop chốt nội dung rồi gắn vào chân trang.
+7. ✅ Trang chi tiết: ảnh, giá, tồn, nút gọi và Zalo to, món liên quan, món vừa xem. Đã duyệt 2026-12-24.
+8. Tốc độ: đã tải dần khi cuộn; tự thu nhỏ ảnh làm cùng phần tải ảnh lên ở giai đoạn 3.
 
 ## Giai đoạn 3 — Quản trị cho người không rành máy tính
 

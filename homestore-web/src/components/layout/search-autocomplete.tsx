@@ -1,209 +1,167 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { PublicProductPage, PublicProductSummary } from '@/features/catalog/model/public-product';
+import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
+import type {
+  PublicProductPage,
+  PublicProductSummary,
+} from '@/features/catalog/model/public-product';
 import { formatPriceRange } from '@/lib/format-currency';
 import { SearchIcon } from './site-icons';
 
-async function searchPublicProductsClient(query: string, limit = 6): Promise<PublicProductSummary[]> {
-  try {
-    const url = new URL('/api/backend/v1/products', window.location.origin);
-    url.searchParams.set('page', '0');
-    url.searchParams.set('size', '50');
+const MAX_SUGGESTIONS = 6;
 
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
-    });
+const TYPING_PAUSE_MS = 200;
 
-    if (!response.ok) return [];
-    const data = (await response.json()) as PublicProductPage;
-    const q = query.toLowerCase();
-    const matches = data.items.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        (item.brand && item.brand.name.toLowerCase().includes(q)) ||
-        (item.category && item.category.name.toLowerCase().includes(q))
-    );
-
-    return matches.slice(0, limit);
-  } catch {
-    return [];
-  }
+async function findProducts(query: string, signal: AbortSignal): Promise<PublicProductSummary[]> {
+  const response = await fetch(
+    `/api/backend/v1/products?size=${MAX_SUGGESTIONS}&q=${encodeURIComponent(query)}`,
+    { headers: { Accept: 'application/json' }, signal }
+  );
+  if (!response.ok) throw new Error('Không tải được gợi ý');
+  return ((await response.json()) as PublicProductPage).items;
 }
 
 export function SearchAutocomplete() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PublicProductSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [suggestions, setSuggestions] = useState<PublicProductSummary[] | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const trimmed = query.trim();
+
+  // Chờ khách ngừng gõ một chút rồi mới hỏi server; gõ tiếp thì bỏ lượt hỏi cũ.
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      setIsLoading(false);
-      return;
-    }
+    if (!trimmed) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(() => {
+      findProducts(trimmed, request.signal)
+        .then(setSuggestions)
+        .catch(() => {
+          // Không có gợi ý thì khách vẫn bấm tìm được như thường.
+          if (!request.signal.aborted) setSuggestions(null);
+        });
+    }, TYPING_PAUSE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [trimmed]);
 
-    const timer = setTimeout(async () => {
-      try {
-        setIsLoading(true);
-        const matches = await searchPublicProductsClient(query.trim(), 6);
-        setResults(matches);
-        setIsOpen(true);
-      } catch {
-        setResults([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  // Handle click outside to close dropdown
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setIsOpen(false);
-    router.push(`/products?search=${encodeURIComponent(query.trim())}`);
-  };
+  const resultsHref = `/products?q=${encodeURIComponent(trimmed)}`;
 
-  const handleSelectProduct = () => {
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!trimmed) return;
     setIsOpen(false);
-    setQuery('');
+    router.push(resultsHref);
   };
 
   return (
-    <div ref={containerRef} className="relative w-full">
-      <form onSubmit={handleSubmit} role="search" className="relative">
+    <div
+      ref={containerRef}
+      className="relative w-full text-[var(--color-primary)]"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setIsOpen(false);
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
+      }}
+    >
+      <form action="/products" onSubmit={handleSubmit} role="search" className="relative">
         <label htmlFor="site-search" className="sr-only">
-          Tìm kiếm sản phẩm
+          Tìm món cần mua
         </label>
-        <SearchIcon
-          aria-hidden="true"
-          width={18}
-          height={18}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]"
-        />
         <input
           id="site-search"
           type="search"
           name="q"
           value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (e.target.value.trim()) setIsOpen(true);
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setIsOpen(true);
+            if (!event.target.value.trim()) setSuggestions(null);
           }}
-          onFocus={() => {
-            if (query.trim() && results.length > 0) setIsOpen(true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsOpen(false);
-          }}
-          placeholder="Tìm kiếm đồ gia dụng..."
+          onFocus={() => setIsOpen(true)}
+          placeholder="Tìm thớt, chăn, tất, bánh kẹo"
           autoComplete="off"
-          className="h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pl-10 pr-11 text-sm text-[var(--color-primary)] outline-none placeholder:text-[var(--color-muted)] focus:border-[var(--color-brand)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+          enterKeyHint="search"
+          className="h-[50px] w-full rounded-[var(--radius-control)] border-0 bg-white pl-4 pr-14 text-base outline-none placeholder:text-[var(--color-muted)] focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
         />
         <button
           type="submit"
-          aria-label="Tìm kiếm"
-          className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-brand-hover)] transition-colors hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+          aria-label="Tìm"
+          className="absolute right-0.5 top-0.5 inline-flex h-[46px] w-[46px] items-center justify-center rounded-[var(--radius-control)] text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)]"
         >
-          <SearchIcon aria-hidden="true" width={17} height={17} />
+          <SearchIcon aria-hidden="true" width={23} height={23} />
         </button>
       </form>
 
-      {/* Floating Suggestions Dropdown */}
-      {isOpen && query.trim().length > 0 && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-full min-w-[320px] max-w-md rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-6 text-xs text-slate-400">
-              <div className="mr-2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800" />
-              Đang tìm kiếm...
-            </div>
-          ) : results.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-500">
-              Không tìm thấy sản phẩm cho &ldquo;<strong>{query}</strong>&rdquo;
-            </div>
+      {isOpen && trimmed && suggestions && (
+        <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-[var(--radius-surface)] bg-white shadow-[var(--shadow-elevated)] lg:min-w-[380px]">
+          {suggestions.length === 0 ? (
+            <p className="p-4">
+              Chưa thấy món nào tên “{trimmed}”. Thử gõ ngắn hơn, ví dụ “chăn”.
+            </p>
           ) : (
-            <div className="space-y-1">
-              <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Gợi ý sản phẩm ({results.length})
-              </div>
-
-              <div className="max-h-80 overflow-y-auto space-y-1">
-                {results.map((product) => (
-                  <Link
-                    key={product.id}
-                    href={`/products/${product.slug}`}
-                    onClick={handleSelectProduct}
-                    className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-slate-50"
-                  >
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
-                      {product.thumbnail ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={product.thumbnail.url}
-                          alt={product.thumbnail.altText || product.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-300 font-bold">
-                          HS
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold text-slate-800">
-                        {product.name}
-                      </div>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        {product.category && (
-                          <span className="text-[10px] text-slate-400">
-                            {product.category.name}
-                          </span>
+            <>
+              <ul className="max-h-[60dvh] overflow-y-auto p-2">
+                {suggestions.map((product) => (
+                  <li key={product.id}>
+                    <Link
+                      href={`/products/${product.slug}`}
+                      onClick={() => {
+                        setIsOpen(false);
+                        setQuery('');
+                      }}
+                      className="grid grid-cols-[56px_1fr] items-center gap-3 rounded-[var(--radius-control)] p-2 hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]"
+                    >
+                      <span className="grid aspect-square place-items-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-brand-soft)]">
+                        {product.thumbnail ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={product.thumbnail.url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <GoodsArt
+                            name={pickGoodsArt(product.name, product.category?.name)}
+                            className="h-3/4 w-3/4"
+                          />
                         )}
-                        {product.brand && (
-                          <span className="text-[10px] font-semibold text-blue-600">
-                            • {product.brand.name}
-                          </span>
-                        )}
-                      </div>
-                      <div className="font-mono text-xs font-bold text-[var(--color-brand-hover)] mt-0.5">
-                        {formatPriceRange(product.priceRange)}
-                      </div>
-                    </div>
-                  </Link>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{product.name}</span>
+                        <span className="font-editorial text-lg font-bold text-[var(--color-price)]">
+                          {formatPriceRange(product.priceRange)}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
-
+              </ul>
               <Link
-                href={`/products?search=${encodeURIComponent(query.trim())}`}
-                onClick={handleSelectProduct}
-                className="block border-t border-slate-100 px-3 py-2 text-center text-xs font-bold text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)] rounded-b-xl transition-colors"
+                href={resultsHref}
+                onClick={() => setIsOpen(false)}
+                className="flex min-h-12 items-center justify-center bg-[var(--color-brand-soft)] px-4 font-bold text-[var(--color-brand-hover)] hover:underline focus:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]"
               >
-                Xem tất cả kết quả cho &ldquo;{query}&rdquo; →
+                Xem hết kết quả
               </Link>
-            </div>
+            </>
           )}
         </div>
       )}

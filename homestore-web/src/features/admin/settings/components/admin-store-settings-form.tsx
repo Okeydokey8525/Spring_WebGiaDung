@@ -19,7 +19,7 @@ export interface StoreSettings {
 const STORAGE_KEY = 'homestore_store_settings';
 
 const defaultSettings: StoreSettings = {
-  storeName: 'HomeStore - Thiết Bị & Đồ Gia Dụng Cao Cấp',
+  storeName: 'Gia Dụng Trâm Anh',
   slogan: 'Nâng tầm không gian sống cho mọi gia đình Việt',
   taxNumber: '0316889999',
   businessLicense: '0316889999 cấp ngày 15/01/2021 tại Sở KH&ĐT TP.HCM',

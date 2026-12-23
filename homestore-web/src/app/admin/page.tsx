@@ -73,7 +73,7 @@ export default function AdminDashboardPage() {
     <div>
       <AdminPageHeader
         eyebrow="Dashboard"
-        title="Trung tâm quản trị HomeStore"
+        title="Trung tâm quản trị Gia Dụng Trâm Anh"
         description="Tổng quan mức độ sẵn sàng của giao diện quản trị. Dashboard không tạo doanh thu, số đơn, tồn kho hoặc khách hàng giả khi chưa có dữ liệu vận hành thật."
       />
 

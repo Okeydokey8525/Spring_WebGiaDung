@@ -7,6 +7,52 @@
 
 ---
 
+## 2026-12-24 — Trang danh sách và trang chi tiết
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Lọc, đếm, sắp xếp, tìm | Next tải 100 món đầu rồi tự lọc | `GET /api/v1/products?q&category&brand&minPrice&maxPrice&inStock&sort&page&size` (`ProductSearchRepository`) |
+| Gợi ý khi gõ | Tải 100 món về trình duyệt | Hỏi API, có từ đồng nghĩa |
+| Món liên quan | Fixture, không dùng | `GET /api/v1/products/{slug}/related?size=` |
+| Danh mục | Không có số món | `CategoryTreeResponse.productCount` |
+| API hỏng | Danh sách hiện sản phẩm giả, trang món báo 404 | Cả hai báo đang trục trặc, có nút tải lại; 404 chỉ khi shop không có món đó |
+| Schema | V14 | V15: `IX_order_items_product` |
+
+### Quyết định đang hiệu lực
+
+- Mọi lựa chọn ở trang danh sách nằm trên địa chỉ trang; "Xem thêm" là link `?page=n` trả về từ đầu tới lượt n.
+- Trên điện thoại, trang chi tiết thay thanh điều hướng dưới bằng thanh mua (`.thanh-mua` ẩn `.thanh-duoi` trong `globals.css`).
+- "Vừa xem" chỉ lưu đường dẫn món trên máy khách (`localStorage`); tên, giá luôn đọc lại từ API.
+- `cn()` không gộp class Tailwind trùng nhau: đổi màu phải truyền thuộc tính, đừng đè bằng class.
+
+Backend 203/203 PASS. Quy tắc tính điểm: `AI_DOMAIN_RULES.md` mục 11.1.
+
+---
+
+## 2026-12-23 — Kiểu "Làn đi chợ": khung trang và trang chủ
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Tên khách thấy | HomeStore | Gia Dụng Trâm Anh (`SHOP_NAME` trong `lib/config/shop.ts`); hậu tố tiêu đề do `title.template` ở layout gốc thêm |
+| Màu, chữ | Xanh nhạt, Lora | Token mới trong `tokens.css`; tên token giữ nguyên nên trang cũ đổi màu theo. `--font-editorial` là Phudu |
+| Menu | Danh sách link cố định | `CategoryMenu` (`<dialog>`) đọc danh mục thật, mở từ đầu trang hoặc thanh dưới |
+| Trang chủ | Sản phẩm giả từ fixture | Ô theo danh mục gốc, 5 món mới nhất từ API |
+| Lọc theo danh mục | Slug thật bị coi là "tất cả" | Lọc theo slug, gồm cả danh mục con (`collectCategorySlugs`) |
+| Tìm từ đầu trang | Gửi `?search=`, trang danh sách đọc `q` nên không lọc | Gửi `?q=`; so không dấu |
+
+### Quyết định đang hiệu lực
+
+- Danh mục gốc đặt tên theo việc trong nhà ("Vào bếp"), danh mục con là loại hàng ("Nồi", "Chảo").
+- Ô lớn ở trang chủ là danh mục gốc có `sortOrder` nhỏ nhất.
+- Chưa có số thì ẩn nút gọi và Zalo; ô "Gọi shop" ở thanh dưới thành "Đơn hàng".
+- Nút "Thêm" ở trang chủ chỉ dành cho món có một phân loại; bấm mới hỏi API lấy mã, món nhiều phân loại hiện "Chọn loại".
+
+---
+
 ## 2026-12-23 — Sửa nền trước khi làm giao diện shop
 
 ### Change

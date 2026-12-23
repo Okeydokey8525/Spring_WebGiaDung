@@ -4,7 +4,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminProductsTable } from '@/features/admin/products/components/admin-products-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Sản phẩm | Admin HomeStore',
+  title: 'Quản lý Sản phẩm',
 };
 
 export default function AdminProductsPage() {

@@ -3,8 +3,8 @@ import { Container, Section } from '@/components/ui';
 import { CheckoutForm } from '@/features/checkout/components/checkout-form';
 
 export const metadata: Metadata = {
-  title: 'Thanh toán đơn hàng | HomeStore',
-  description: 'Thanh toán đơn hàng nhanh chóng, an toàn tại HomeStore.',
+  title: 'Thanh toán đơn hàng',
+  description: 'Thanh toán đơn hàng nhanh chóng, an toàn tại Gia Dụng Trâm Anh.',
 };
 
 export default function CheckoutPage() {

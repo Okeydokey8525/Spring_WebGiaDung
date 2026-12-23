@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Tài khoản | HomeStore',
-  description: 'Khu vực tài khoản khách hàng HomeStore.',
+  title: 'Tài khoản',
+  description: 'Khu vực tài khoản khách hàng Gia Dụng Trâm Anh.',
 };
 
 const accountAreas = [

@@ -5,7 +5,10 @@
 | Mục | Hiện tại |
 |---|---|
 | Tên hiển thị | **Gia Dụng Trâm Anh** |
-| Màu | Chưa chốt; đưa 2 bảng màu kèm phác thảo trang chủ để chọn. Yêu cầu: ấm, hợp đồ gia dụng, chữ đọc rõ |
+| Kiểu | "Làn đi chợ": dải đan nhiều màu như chiếc làn nhựa, nằm dưới đầu trang và trên thanh dưới của điện thoại. Chỉ dùng ở 2 chỗ đó |
+| Màu | Xanh lá `#14563f`, xanh đậm `#0f4634`, hồng ổi `#f2637b`, vàng `#ffd24a`, nền xanh nhạt `#dff0d8`, nền hồng nhạt `#ffe1e4`. Giá và nút gọi: đỏ `#b9203f` |
+| Chữ | Tiêu đề, giá: Phudu (chữ luôn ra dạng in hoa). Còn lại: Be Vietnam Pro |
+| Hình vẽ | 12 món trong `homestore-web/public/do-dung.svg`, tự chọn theo tên món hoặc danh mục, hiện khi món chưa có ảnh |
 | Logo | Chưa có |
 | Tên trong mã nguồn | Vẫn là HomeStore, không đổi; chỉ đổi chỗ khách nhìn thấy |
 
@@ -13,7 +16,7 @@
 
 - Nói như người bán hàng quen: ngắn, rõ, dùng từ khách hay dùng.
 - Nói thứ khách cần biết: dùng làm gì, chất liệu, kích thước, cách giữ gìn.
-- Không dùng chữ tiếng Anh cho khách đọc (hiện chân trang còn "Everyday essentials", sẽ bỏ ở giai đoạn 2).
+- Không dùng chữ tiếng Anh cho khách đọc.
 
 ## Không được tự đặt ra
 
@@ -27,6 +30,9 @@ Chỉ đưa lên khi chủ shop xác nhận. Thiếu thì để trống.
 - Mỗi món nên có 3 ảnh: toàn cảnh, cận chất liệu, đang dùng.
 
 ## Hàng theo mùa
+
+Hiện ô lớn màu vàng ở trang chủ là danh mục gốc có **thứ tự nhỏ nhất**. Đổi mùa thì đổi thứ tự danh mục trong trang quản trị.
+Dưới đây là phần sẽ làm thêm.
 
 Khối theo mùa do shop chọn sản phẩm và ngày bật, tắt: chăn, tất vào mùa lạnh; bánh kẹo, đồ bếp dịp Tết; quạt, đồ mát mùa nóng.
 

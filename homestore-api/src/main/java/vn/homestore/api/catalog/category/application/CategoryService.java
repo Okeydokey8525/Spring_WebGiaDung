@@ -165,12 +165,16 @@ public class CategoryService {
         List<Category> rootCategories = childrenMap.getOrDefault(null, new ArrayList<>());
         rootCategories.sort(Comparator.comparing(Category::getSortOrder).thenComparing(Category::getName));
 
+        Map<Long, Long> productCounts = categoryRepository.countActiveProducts().stream()
+                .collect(Collectors.toMap(
+                        CategoryRepository.ProductCount::getCategoryId, CategoryRepository.ProductCount::getTotal));
+
         List<CategoryTreeResponse> tree = new ArrayList<>();
         Set<Long> visited = new HashSet<>();
         
         for (Category root : rootCategories) {
             if (root.isActive()) {
-                CategoryTreeResponse node = buildTree(root, childrenMap, visited);
+                CategoryTreeResponse node = buildTree(root, childrenMap, productCounts, visited);
                 if (node != null) {
                     tree.add(node);
                 }
@@ -179,30 +183,31 @@ public class CategoryService {
         return tree;
     }
 
-    private CategoryTreeResponse buildTree(Category category, Map<Long, List<Category>> childrenMap, Set<Long> visited) {
+    private CategoryTreeResponse buildTree(Category category, Map<Long, List<Category>> childrenMap, Map<Long, Long> productCounts, Set<Long> visited) {
         if (!visited.add(category.getId())) {
             return null; // Cycle detected, skip
         }
 
-        CategoryTreeResponse response = new CategoryTreeResponse(
-                category.getId(), category.getName(), category.getSlug(),
-                category.getImageUrl(), category.getSortOrder()
-        );
-
+        List<CategoryTreeResponse> childNodes = new ArrayList<>();
         List<Category> children = childrenMap.getOrDefault(category.getId(), new ArrayList<>());
         children.sort(Comparator.comparing(Category::getSortOrder).thenComparing(Category::getName));
 
         for (Category child : children) {
             if (child.isActive()) {
-                CategoryTreeResponse childNode = buildTree(child, childrenMap, visited);
+                CategoryTreeResponse childNode = buildTree(child, childrenMap, productCounts, visited);
                 if (childNode != null) {
-                    response.children().add(childNode);
+                    childNodes.add(childNode);
                 }
             }
         }
         
         visited.remove(category.getId());
-        return response;
+        long productCount = productCounts.getOrDefault(category.getId(), 0L)
+                + childNodes.stream().mapToLong(CategoryTreeResponse::productCount).sum();
+        return new CategoryTreeResponse(
+                category.getId(), category.getName(), category.getSlug(),
+                category.getImageUrl(), category.getSortOrder(), productCount, childNodes
+        );
     }
 
     private boolean isAncestryActive(Category category) {

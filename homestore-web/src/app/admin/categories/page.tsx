@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminCategoriesTable } from '@/features/admin/taxonomy/components/admin-categories-table';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Danh mục | Admin HomeStore',
+  title: 'Quản lý Danh mục',
 };
 
 export default function AdminCategoriesPage() {

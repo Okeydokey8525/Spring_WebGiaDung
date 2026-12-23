@@ -159,7 +159,7 @@ erDiagram
 ## 9. Database tổng quan
 
 - Engine: **Microsoft SQL Server 2022**, chạy trong Docker (`infrastructure/docker-compose.yml:3`)
-- Migration: **Flyway**, `classpath:db/migration`, **14 file V1–V14** đã apply
+- Migration: **Flyway**, `classpath:db/migration`, **15 file V1–V15** đã apply
 - Hibernate: `ddl-auto: none` (`application.yaml:28`) — Hibernate **không** được tạo schema
 - Tách credential: app chạy `homestore_app`, Flyway chạy `homestore_migrator` (`application.yaml:13,19`)
 - Chi tiết: [`AI_DATABASE.md`](AI_DATABASE.md)

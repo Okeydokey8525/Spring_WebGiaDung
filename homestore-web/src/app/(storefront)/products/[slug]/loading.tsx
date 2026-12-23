@@ -1,39 +1,25 @@
 import React from 'react';
-import { Section, Container } from '@/components/ui';
+import { Container } from '@/components/ui';
 
-export default function ProductDetailLoading() {
+const block = 'rounded-[var(--radius-surface)] bg-[var(--color-brand-soft)]';
+
+export default function ProductLoading() {
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[var(--color-canvas)]">
-      <Section className="py-8 lg:py-12 pb-16">
-        <Container>
-          {/* Breadcrumb Skeleton */}
-          <div className="mb-6 flex space-x-2">
-            <div className="h-5 bg-[var(--color-surface-subtle)] border border-[var(--color-border)] rounded w-16 animate-pulse"></div>
-            <div className="text-[var(--color-border)]">/</div>
-            <div className="h-5 bg-[var(--color-surface-subtle)] border border-[var(--color-border)] rounded w-20 animate-pulse"></div>
-            <div className="text-[var(--color-border)]">/</div>
-            <div className="h-5 bg-[var(--color-surface-subtle)] border border-[var(--color-border)] rounded w-32 animate-pulse"></div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-center">
-            {/* Media Skeleton */}
-            <div className="w-full aspect-square bg-[var(--color-surface-subtle)] border border-[var(--color-border)] rounded-[var(--radius-container)] animate-pulse"></div>
-
-            {/* Summary Skeleton */}
-            <div className="w-full flex flex-col space-y-6">
-              <div className="flex flex-col space-y-4">
-                <div className="h-4 bg-[var(--color-border)] rounded w-1/4 animate-pulse"></div>
-                <div className="h-12 sm:h-16 lg:h-20 bg-[var(--color-border)] rounded w-3/4 animate-pulse"></div>
-              </div>
-              <div className="space-y-3">
-                <div className="h-5 bg-[var(--color-border)] rounded w-full animate-pulse"></div>
-                <div className="h-5 bg-[var(--color-border)] rounded w-5/6 animate-pulse"></div>
-              </div>
-              <div className="w-12 h-1 bg-[var(--color-border)] rounded-full mt-4"></div>
-            </div>
-          </div>
-        </Container>
-      </Section>
-    </div>
+    <Container className="pb-12 pt-[54px] lg:pb-16 lg:pt-[68px]">
+      <p role="status" className="sr-only">
+        Đang tải món hàng
+      </p>
+      <div
+        aria-hidden="true"
+        className="grid gap-5 motion-safe:animate-pulse lg:grid-cols-[1fr_1.05fr] lg:gap-12"
+      >
+        <div className={`aspect-[4/3] lg:aspect-square ${block}`} />
+        <div>
+          <div className={`h-8 w-4/5 ${block}`} />
+          <div className={`mt-4 h-11 w-1/2 ${block}`} />
+          <div className={`mt-8 h-14 w-full max-w-xl ${block}`} />
+        </div>
+      </div>
+    </Container>
   );
 }

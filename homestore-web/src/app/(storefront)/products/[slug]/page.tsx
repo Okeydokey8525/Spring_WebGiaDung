@@ -1,81 +1,74 @@
-import React from 'react';
+import React, { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
-import { Container, Section } from '@/components/ui';
-import { fetchPublicProductBySlug } from '@/features/catalog/data/catalog-api';
-import { ProductBreadcrumb } from '@/features/product-detail/components/product-breadcrumb';
+import { Breadcrumb } from '@/components/layout/breadcrumb';
+import { Container } from '@/components/ui';
+import {
+  fetchPublicCategories,
+  fetchPublicProductBySlug,
+  fetchRelatedProducts,
+} from '@/features/catalog/data/catalog-api';
+import {
+  categoryHref,
+  findCategoryPath,
+} from '@/features/catalog/model/product-filter';
 import { ProductDetailClient } from '@/features/product-detail/components/product-detail-client';
 import { ProductDetailInfo } from '@/features/product-detail/components/product-detail-info';
+import { ProductRow } from '@/features/product-detail/components/product-row';
+import { RecentlyViewed } from '@/features/product-detail/components/recently-viewed';
+import { getShopContact } from '@/lib/config/shop';
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
+const getProduct = cache(fetchPublicProductBySlug);
+
 export async function generateMetadata({
   params,
 }: ProductDetailPageProps): Promise<Metadata> {
-  const resolvedParams = await params;
-  const item = await fetchPublicProductBySlug(resolvedParams.slug);
-
-  if (!item) {
-    return {
-      title: 'Không tìm thấy sản phẩm | HomeStore',
-    };
-  }
+  const product = await getProduct((await params).slug);
+  if (!product) return { title: 'Không tìm thấy sản phẩm' };
 
   return {
-    title: item.seoTitle
-      ? `${item.seoTitle} | HomeStore`
-      : `${item.name} | HomeStore`,
-    description: item.seoDescription ?? item.shortDescription ?? undefined,
+    title: product.seoTitle ?? product.name,
+    description:
+      product.seoDescription ?? product.shortDescription ?? undefined,
   };
 }
 
 export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
-  const resolvedParams = await params;
-  const item = await fetchPublicProductBySlug(resolvedParams.slug);
-
-  if (!item) {
-    notFound();
-  }
+  const { slug } = await params;
+  const [product, categories, related] = await Promise.all([
+    getProduct(slug),
+    fetchPublicCategories(),
+    fetchRelatedProducts(slug),
+  ]);
+  if (!product) notFound();
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-[var(--color-canvas)]">
-      <Section className="pb-14 pt-7 lg:pb-16 lg:pt-10">
-        <Container>
-          <ProductBreadcrumb
-            productName={item.name}
-            categoryName={item.category?.name}
-            categorySlug={item.category?.slug}
-          />
-
-          <ProductDetailClient product={item} />
-        </Container>
-      </Section>
-
-      <ProductDetailInfo item={item} />
-
-      <Section className="bg-[var(--color-surface)] py-14 text-center lg:py-16">
-        <Container>
-          <div className="mx-auto flex max-w-2xl flex-col items-center">
-            <h2 className="font-editorial text-3xl font-semibold text-[var(--color-brand-hover)]">
-              Tiếp tục khám phá HomeStore
-            </h2>
-            <p className="mt-4 text-[var(--color-muted)]">
-              Xem thêm đồ dùng và tiện ích cho những nhu cầu thường ngày.
-            </p>
-            <Link
-              href="/products"
-              className="mt-7 inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-7 font-semibold text-white transition-colors hover:bg-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
-            >
-              Xem tất cả sản phẩm
-            </Link>
-          </div>
-        </Container>
-      </Section>
-    </div>
+    <Container className="pb-12 pt-1.5 lg:pb-16 lg:pt-4">
+      <Breadcrumb
+        links={[
+          { href: '/', label: 'Trang chủ' },
+          ...findCategoryPath(categories, product.category?.slug).map(
+            (category) => ({
+              href: categoryHref(category.slug),
+              label: category.name,
+            })
+          ),
+        ]}
+      />
+      <ProductDetailClient
+        key={product.id}
+        product={product}
+        contact={getShopContact()}
+      />
+      <ProductDetailInfo product={product} />
+      <ProductRow title="Nhà mình có cần thêm?" products={related} />
+      <RecentlyViewed currentSlug={product.slug} />
+    </Container>
   );
 }

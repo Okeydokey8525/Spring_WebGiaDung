@@ -33,6 +33,30 @@
   }
 }
 
+/* Dải đan của kiểu "Làn đi chợ": dưới đầu trang và trên thanh dưới của điện thoại. */
+.dan-lan {
+  background: url('/dan-lan.svg') 0 0 / 36px 36px;
+}
+
+.dan-lan-nho {
+  background: url('/dan-lan.svg') 0 0 / 24px 24px;
+}
+
+/* Hình vẽ món đồ (public/do-dung.svg) trên nền vàng: đổi màu nhấn để không lẫn vào nền. */
+.ve-tren-vang {
+  --ve-nhan: #14563f;
+}
+
+/* Trang món có thanh mua riêng ở đáy màn hình, thay chỗ thanh điều hướng của điện thoại. */
+body:has(.thanh-mua) .thanh-duoi {
+  display: none;
+}
+
+/* Khi mở bảng danh mục thì trang phía sau đứng yên. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

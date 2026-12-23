@@ -49,12 +49,12 @@ Luồng chính: Browser → Next rewrite → Spring Security filter chain → Co
 cd homestore-api; .\mvnw.cmd -B -o test-compile          # VERIFIED: BUILD SUCCESS
 
 # Backend — chạy test (CẦN SQL Server đang chạy)
-cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-23: 190/190
+cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-24: 203/203
 
 # Frontend
 cd homestore-web; npm run typecheck                      # VERIFIED: exit 0
 cd homestore-web; npm run build                          # VERIFIED: exit 0
-cd homestore-web; npm run lint                           # VERIFIED: FAIL, 10 errors + 4 warnings (có từ trước)
+cd homestore-web; npm run lint                           # VERIFIED: FAIL, 9 errors + 3 warnings (có từ trước)
 ```
 
 ## 5. Quy tắc bắt buộc khi sửa code
@@ -109,7 +109,7 @@ Chi tiết: [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md).
 | [`docs/AI_RULES.md`](docs/AI_RULES.md) | Luật coding/architecture/security/money/test |
 | [`docs/AI_ARCHITECTURE.md`](docs/AI_ARCHITECTURE.md) | Tầng, dependency direction, boundary |
 | [`docs/AI_SECURITY.md`](docs/AI_SECURITY.md) | Ma trận authorization, CSRF, nợ bảo mật |
-| [`docs/AI_DATABASE.md`](docs/AI_DATABASE.md) | 15 bảng, 21 FK, 25 index, migration rule |
+| [`docs/AI_DATABASE.md`](docs/AI_DATABASE.md) | 15 bảng, 21 FK, 26 index, migration rule |
 | [`docs/AI_DOMAIN_RULES.md`](docs/AI_DOMAIN_RULES.md) | Business rule, vòng đời thực thể |
 | [`docs/AI_CURRENT_STATE.md`](docs/AI_CURRENT_STATE.md) | Trạng thái thật, known issue, kết quả validate |
 | [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md) | Quy trình trước/trong/sau khi sửa |

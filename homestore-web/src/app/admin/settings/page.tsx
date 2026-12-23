@@ -3,7 +3,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminStoreSettingsForm } from '@/features/admin/settings/components/admin-store-settings-form';
 
 export const metadata: Metadata = {
-  title: 'Cài đặt Cửa hàng | Admin HomeStore',
+  title: 'Cài đặt Cửa hàng',
 };
 
 export default function AdminSettingsPage() {

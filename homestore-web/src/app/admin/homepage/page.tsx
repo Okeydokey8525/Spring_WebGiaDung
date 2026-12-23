@@ -4,7 +4,7 @@ import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminHomepageSectionsManager } from '@/features/admin/banners/components/admin-homepage-sections-manager';
 
 export const metadata: Metadata = {
-  title: 'Cấu hình Trang chủ | Admin HomeStore',
+  title: 'Cấu hình Trang chủ',
 };
 
 export default function AdminHomepagePage() {
@@ -13,7 +13,7 @@ export default function AdminHomepagePage() {
       <AdminPageHeader
         eyebrow="Nội dung"
         title="Cấu hình Trang chủ"
-        description="Quản lý thứ tự và bật/tắt các khối nội dung hiển thị trên trang chủ của HomeStore."
+        description="Quản lý thứ tự và bật/tắt các khối nội dung hiển thị trên trang chủ của Gia Dụng Trâm Anh."
         action={
           <Link
             href="/"

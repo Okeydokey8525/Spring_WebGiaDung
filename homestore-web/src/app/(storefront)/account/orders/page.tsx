@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { CustomerOrdersView } from '@/features/account/components/customer-orders-view';
 
 export const metadata: Metadata = {
-  title: 'Lịch sử Đơn hàng | HomeStore',
-  description: 'Theo dõi tiến trình và trạng thái các đơn hàng của bạn tại HomeStore.',
+  title: 'Lịch sử Đơn hàng',
+  description: 'Theo dõi tiến trình và trạng thái các đơn hàng của bạn tại Gia Dụng Trâm Anh.',
 };
 
 export default function AccountOrdersPage() {

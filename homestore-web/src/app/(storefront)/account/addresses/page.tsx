@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { CustomerAddressManager } from '@/features/account/components/customer-address-manager';
 
 export const metadata: Metadata = {
-  title: 'Sổ địa chỉ nhận hàng | HomeStore',
-  description: 'Quản lý danh sách địa chỉ nhận hàng của bạn tại HomeStore.',
+  title: 'Sổ địa chỉ nhận hàng',
+  description: 'Quản lý danh sách địa chỉ nhận hàng của bạn tại Gia Dụng Trâm Anh.',
 };
 
 export default function AccountAddressesPage() {

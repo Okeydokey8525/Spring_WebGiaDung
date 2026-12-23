@@ -4,8 +4,8 @@ import { RegisterForm } from '@/components/auth/register-form';
 import { AuthShell } from '@/components/auth/auth-shell';
 
 export const metadata: Metadata = {
-  title: 'Đăng ký | HomeStore',
-  description: 'Tạo tài khoản HomeStore.',
+  title: 'Đăng ký',
+  description: 'Tạo tài khoản Gia Dụng Trâm Anh.',
 };
 
 export default function RegisterPage() {
@@ -31,7 +31,7 @@ export default function RegisterPage() {
           Đăng ký
         </h2>
         <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">
-          Tạo tài khoản khách hàng HomeStore bằng email và mật khẩu của bạn.
+          Tạo tài khoản khách hàng Gia Dụng Trâm Anh bằng email và mật khẩu của bạn.
         </p>
       </div>
 

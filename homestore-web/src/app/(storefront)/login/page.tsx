@@ -4,8 +4,8 @@ import { LoginForm } from '@/components/auth/login-form';
 import { AuthShell } from '@/components/auth/auth-shell';
 
 export const metadata: Metadata = {
-  title: 'Đăng nhập | HomeStore',
-  description: 'Đăng nhập tài khoản HomeStore.',
+  title: 'Đăng nhập',
+  description: 'Đăng nhập tài khoản Gia Dụng Trâm Anh.',
 };
 
 interface LoginPageProps {
@@ -36,7 +36,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <AuthShell
-      eyebrow="Tài khoản HomeStore"
+      eyebrow="Tài khoản Gia Dụng Trâm Anh"
       title="Chào mừng bạn quay lại"
       description="Đăng nhập để quản lý thông tin cá nhân, địa chỉ, đơn hàng và danh sách sản phẩm yêu thích."
       footer={
@@ -56,7 +56,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           Đăng nhập
         </h2>
         <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">
-          Sử dụng tài khoản HomeStore để bắt đầu phiên đăng nhập bảo mật.
+          Nhập email và mật khẩu đã đăng ký.
         </p>
       </div>
 
