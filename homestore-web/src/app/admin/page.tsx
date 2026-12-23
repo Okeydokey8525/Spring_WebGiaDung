@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
+  focusRing,
   mainButton,
   pageTitle,
 } from '@/features/admin/goods/components/styles';
@@ -21,6 +22,14 @@ export default function AdminHomePage() {
       >
         Đăng món mới
       </Link>
+      <p className="mt-3">
+        <Link
+          href="/admin/sales"
+          className={`inline-flex min-h-11 items-center rounded-[var(--radius-control)] text-[17px] font-medium text-[var(--color-brand)] underline ${focusRing}`}
+        >
+          Xem bán được bao nhiêu
+        </Link>
+      </p>
     </>
   );
 }

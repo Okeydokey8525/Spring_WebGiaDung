@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import { PhoneIcon } from '@/components/layout/site-icons';
+import { GoodsThumb } from '@/features/admin/goods/components/goods-thumb';
 import {
   errorBox,
   focusRing,
@@ -13,7 +13,6 @@ import {
 } from '@/features/admin/goods/components/styles';
 import { AdminError } from '@/features/admin/request';
 import { formatVND } from '@/lib/format-currency';
-import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
 import {
   fetchOrderBoard,
@@ -329,24 +328,7 @@ function Rows({
             href={`/admin/orders/${row.id}`}
             className={`flex min-w-0 flex-1 items-start gap-3 rounded-[var(--radius-control)] lg:items-center lg:gap-5 ${focusRing}`}
           >
-            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--color-brand-soft)]">
-              {row.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={pictureAt(row.imageUrl, 200)}
-                  alt=""
-                  loading="lazy"
-                  width={64}
-                  height={64}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <GoodsArt
-                  name={pickGoodsArt(row.goods, '')}
-                  className="h-12 w-12"
-                />
-              )}
-            </span>
+            <GoodsThumb imageUrl={row.imageUrl} name={row.goods} />
             <span className="grid min-w-0 flex-1 gap-0.5 lg:grid-cols-[1fr_1.6fr_1.1fr] lg:items-center lg:gap-4">
               <span className="min-w-0">
                 <span className="block break-words text-lg font-bold leading-snug">

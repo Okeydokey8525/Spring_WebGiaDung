@@ -249,6 +249,7 @@ stateDiagram-v2
 | O16 | Khóa dòng tồn kho khi trừ, theo thứ tự `variantId` | `InventoryService.lockInventoryItem()` |
 | O18 | Nhận đơn và phí ship lưu cùng lúc; chỉ từ `PENDING`; gọi lại với cùng phí thì không đổi gì, khác phí thì 409 | `OrderService.adminConfirmOrder()` |
 | O19 | `CANCELLED` + `PAID` = shop còn nợ khách tiền, nằm trong mục Cần làm tới khi thành `REFUNDED`; bước này không hoàn kho lần nữa | `OrderBoardRepository` |
+| O20 | Doanh thu = tiền hàng của đơn `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, theo ngày đặt; không gồm phí ship, đơn `PENDING`, đơn `CANCELLED` | `SalesRepository` |
 | O17 | SĐT chuẩn hóa về dạng `0xxxxxxxxx`; email và quận/huyện không bắt buộc | `PhoneNumbers`, `CheckoutRequest` |
 
 ### 6.2 Hoàn kho đúng một lần

@@ -182,6 +182,7 @@ Chưa thực hiện. Cần quyết định của maintainer (xem [`AI_CURRENT_ST
   □ Tách migration khỏi ứng dụng (xem mục 4.3)
   □ Truyền biến môi trường qua kho bí mật, KHÔNG ghi trong tệp
   □ Đặt cookie Secure + SameSite
+  □ Chạy API với -Duser.timezone=Asia/Ho_Chi_Minh (bảng số liệu và giờ đặt đơn theo đồng hồ máy chủ)
   □ Thêm header bảo mật
   □ Thêm giới hạn tần suất gọi
   □ Đặt ADMIN_EMAIL, ADMIN_PASSWORD mới (mật khẩu cũ còn trong lịch sử Git)

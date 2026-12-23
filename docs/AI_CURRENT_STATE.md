@@ -1,13 +1,13 @@
 # AI_CURRENT_STATE
 
 > **File dynamic.** Cập nhật mỗi khi có thay đổi quan trọng.
-> Lần verify cuối: **2026-12-24**, trên working tree chưa commit (nền là `main` @ `f8b53e2`).
+> Lần verify cuối: **2026-12-24**, trên working tree chưa commit (nền là `main` @ `20edaa9`).
 
 ## 1. Milestone hiện tại
 
 Dự án đang chuyển thành web bán hàng thật cho shop **Gia Dụng Trâm Anh**.
 Thứ tự việc nằm ở [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md). Giai đoạn 1 (sửa nền) đã xong;
-giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng, đơn hàng; trang danh mục, hãng, khách hàng trong quản trị còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
+giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng, đơn hàng, số liệu; trang danh mục, hãng, khách hàng trong quản trị còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
 
 ## 2. Kết quả validation — ĐO THẬT
 
@@ -17,7 +17,7 @@ giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chí
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test` | **221/221 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `.\mvnw.cmd -B -o test` | **227/227 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
 | `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
@@ -78,6 +78,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 17 | Frontend: typecheck sạch | `tsc --noEmit` exit 0 | 0 |
 | 18 | Đăng, sửa, ẩn món và danh sách hàng cho chủ shop; tải ảnh | `catalog/goods/`, `catalog/media/application/ImageStorage.java`, `features/admin/goods/` | `GoodsIntegrationTests` (14) |
 | 19 | Đơn hàng xếp theo việc cần làm, nhận đơn kèm phí ship, trả lại tiền | `OrderBoardRepository`, `OrderService.adminConfirmOrder()`, `features/admin/orders/components/{order-board,order-work,fee-form}.tsx` | `OrderIntegrationTests` (15) |
+| 20 | Số liệu bán hàng theo tuần, tháng, năm; bán chạy; cần nhập thêm | `SalesService`, `SalesRepository`, `features/admin/sales/` | `SalesIntegrationTests` (6) |
 
 ## 4. Đang dở / chưa hoàn chỉnh
 

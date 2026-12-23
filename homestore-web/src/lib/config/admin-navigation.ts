@@ -16,6 +16,7 @@ export const adminDailyNavigation = [
  * không đưa vào đây, để chủ shop khỏi nhập rồi tưởng khách đã thấy.
  */
 export const adminOtherNavigation: readonly AdminNavItem[] = [
+  { href: '/admin/sales', label: 'Số liệu' },
   { href: '/admin/categories', label: 'Danh mục' },
   { href: '/admin/brands', label: 'Hãng' },
   { href: '/admin/customers', label: 'Khách hàng' },

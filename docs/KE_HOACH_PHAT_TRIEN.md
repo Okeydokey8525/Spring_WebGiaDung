@@ -36,7 +36,7 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 1. ✅ Thêm sản phẩm trên điện thoại: chụp ảnh, nhập tên, giá, số lượng là đăng được. Cân nặng và kích thước có ô riêng để tính ship.
 2. ✅ Tải ảnh thật: kiểm tra nội dung tệp, đặt tên ngẫu nhiên, không nhận SVG, tự tạo các cỡ ảnh.
 3. ✅ Đơn hàng: việc cần làm ngay nằm trên cùng.
-4. Bảng số liệu: doanh thu không tính đơn hủy, đơn chờ, hàng sắp hết, bán chạy.
+4. ✅ Bảng số liệu: doanh thu không tính đơn hủy, đơn chờ, hàng sắp hết, bán chạy.
 5. Banner có ngày bắt đầu, ngày kết thúc và ảnh riêng cho điện thoại.
 6. Thông tin shop, phí ship gợi ý, QR chuyển khoản đúng số tiền và mã đơn; lưu trong database thay cho trình duyệt.
 7. Công tắc **"Cho đặt hàng"**: tắt thì web chỉ giới thiệu sản phẩm kèm nút gọi và Zalo (xem `PHAP_LY_VAN_HANH.md`).

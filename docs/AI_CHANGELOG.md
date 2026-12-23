@@ -7,6 +7,25 @@
 
 ---
 
+## 2026-12-24 — Bảng số liệu bán hàng
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Số liệu bán hàng | Không có | `GET /api/v1/admin/sales?period=week\|month\|last-month\|year` (`SalesService`, `SalesRepository`), trang `/admin/sales` |
+| Đọc nhiều món theo id | Không có | `GoodsListRepository.findByIds()`, cùng cách tính hết hàng, sắp hết với trang Hàng hóa |
+| Ảnh nhỏ đầu dòng | Viết riêng trong danh sách đơn | `features/admin/goods/components/goods-thumb.tsx`, dùng chung |
+
+### Quyết định đang hiệu lực
+
+- Doanh thu là **tiền hàng** (`subtotal - discount_amount`), không gồm phí ship. Tính từ lúc shop nhận đơn (`CONFIRMED` trở đi), theo **ngày đặt**; đơn bị hủy thì tự rút khỏi số của ngày đó.
+- Đơn `PENDING` chưa phải doanh thu, chỉ hiện riêng là "chờ gọi khách".
+- So sánh với cùng số ngày của kỳ trước (1–24/12 so với 1–24/11), không so tháng đang dở với cả tháng.
+- Ngày lấy theo đồng hồ máy chủ, cùng đồng hồ ghi `created_at`. Lên máy chủ thật phải đặt múi giờ Việt Nam, nếu không đơn buổi sáng sớm rơi sang ngày hôm trước.
+
+---
+
 ## 2026-12-24 — Đơn hàng xếp theo việc cần làm
 
 ### Change

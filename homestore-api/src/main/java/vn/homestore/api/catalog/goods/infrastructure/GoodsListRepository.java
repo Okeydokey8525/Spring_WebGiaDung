@@ -7,9 +7,15 @@ import vn.homestore.api.catalog.goods.api.GoodsPageResponse;
 import vn.homestore.api.catalog.goods.application.GoodsTab;
 import vn.homestore.api.common.text.SearchText;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** The owner's goods list, hidden goods included. Archived products never appear. */
@@ -104,12 +110,26 @@ public class GoodsListRepository {
         params.addValue("offset", (long) page * size).addValue("size", size);
         List<GoodsPageResponse.Row> rows = jdbc.query(goods + "SELECT * FROM goods" + chosen
                 + " ORDER BY created_at DESC, id DESC OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY", params,
-                (row, index) -> new GoodsPageResponse.Row(
-                        row.getLong("id"), row.getString("slug"), row.getString("name"),
-                        row.getString("category_name"), row.getBoolean("on_sale"), row.getString("image_url"),
-                        row.getBigDecimal("min_price"), row.getBigDecimal("max_price"), row.getInt("kind_count"),
-                        row.getInt("quantity"), row.getBoolean("sold_out"), row.getBoolean("running_low")));
+                GoodsListRepository::toRow);
         return new GoodsPageResponse(rows, total, counts);
+    }
+
+    /** Goods taken out of the shop are missing from the result. */
+    public Map<Long, GoodsPageResponse.Row> findByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.query(GOODS + " AND p.id IN (:ids))\nSELECT * FROM goods",
+                        new MapSqlParameterSource("ids", ids), GoodsListRepository::toRow).stream()
+                .collect(Collectors.toMap(GoodsPageResponse.Row::id, Function.identity()));
+    }
+
+    private static GoodsPageResponse.Row toRow(ResultSet row, int index) throws SQLException {
+        return new GoodsPageResponse.Row(
+                row.getLong("id"), row.getString("slug"), row.getString("name"),
+                row.getString("category_name"), row.getBoolean("on_sale"), row.getString("image_url"),
+                row.getBigDecimal("min_price"), row.getBigDecimal("max_price"), row.getInt("kind_count"),
+                row.getInt("quantity"), row.getBoolean("sold_out"), row.getBoolean("running_low"));
     }
 
     /**
