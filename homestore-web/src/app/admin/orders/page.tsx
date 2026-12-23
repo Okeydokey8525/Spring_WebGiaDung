@@ -1,24 +1,32 @@
 import type { Metadata } from 'next';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { OrderFlow } from '@/components/admin/commerce/order-flow';
-import { AdminOrdersTable } from '@/features/admin/orders/components/admin-orders-table';
+import { pageTitle } from '@/features/admin/goods/components/styles';
+import { OrderBoard } from '@/features/admin/orders/components/order-board';
+import type { OrderTab } from '@/features/admin/orders/data/order-board-api';
 
-export const metadata: Metadata = {
-  title: 'Quản lý Đơn hàng',
-};
+export const metadata: Metadata = { title: 'Đơn hàng' };
 
-export default function AdminOrdersPage() {
+const TABS: readonly OrderTab[] = [
+  'todo',
+  'shipping',
+  'done',
+  'cancelled',
+  'all',
+];
+
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { tab, q } = await searchParams;
+
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Thương mại"
-        title="Quản lý Đơn hàng"
-        description="Theo dõi, xác nhận, xử lý đóng gói và vận chuyển các đơn hàng của khách hàng."
+    <>
+      <h1 className={pageTitle}>Đơn hàng</h1>
+      <OrderBoard
+        tab={TABS.find((name) => name === tab) ?? 'todo'}
+        query={typeof q === 'string' ? q : ''}
       />
-
-      <OrderFlow />
-
-      <AdminOrdersTable />
-    </div>
+    </>
   );
 }

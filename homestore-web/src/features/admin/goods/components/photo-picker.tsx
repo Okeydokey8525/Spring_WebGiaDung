@@ -4,7 +4,8 @@ import React, { useEffect, useRef } from 'react';
 import { CameraIcon, CloseIcon } from '@/components/layout/site-icons';
 import { pictureAt } from '@/lib/picture-size';
 import { localKey } from '@/lib/utils/local-key';
-import { GoodsError, uploadPhoto } from '../data/goods-api';
+import { AdminError } from '@/features/admin/request';
+import { uploadPhoto } from '../data/goods-api';
 import { preparePhoto } from '../data/prepare-photo';
 import { focusRing } from './styles';
 
@@ -52,7 +53,7 @@ export function PhotoPicker({
       } catch (cause) {
         update({
           error:
-            cause instanceof GoodsError
+            cause instanceof AdminError
               ? cause.message
               : 'Chưa tải được ảnh này.',
         });

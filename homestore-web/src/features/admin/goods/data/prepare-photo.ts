@@ -1,4 +1,4 @@
-import { GoodsError } from './goods-api';
+import { AdminError } from '@/features/admin/request';
 
 const LONGEST_SIDE = 1600;
 
@@ -11,7 +11,7 @@ export async function preparePhoto(file: File): Promise<Blob> {
   try {
     picture = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new GoodsError('Không đọc được ảnh này. Chọn ảnh khác.');
+    throw new AdminError('Không đọc được ảnh này. Chọn ảnh khác.');
   }
 
   const scale = Math.min(
@@ -23,7 +23,7 @@ export async function preparePhoto(file: File): Promise<Blob> {
   canvas.height = Math.max(1, Math.round(picture.height * scale));
 
   const context = canvas.getContext('2d');
-  if (!context) throw new GoodsError('Máy hết bộ nhớ. Đóng bớt ứng dụng khác.');
+  if (!context) throw new AdminError('Máy hết bộ nhớ. Đóng bớt ứng dụng khác.');
   // Ảnh PNG nền trong suốt chuyển sang JPEG sẽ thành nền đen nếu không tô trắng trước.
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -34,6 +34,6 @@ export async function preparePhoto(file: File): Promise<Blob> {
   const photo = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/jpeg', 0.88)
   );
-  if (!photo) throw new GoodsError('Không đọc được ảnh này. Chọn ảnh khác.');
+  if (!photo) throw new AdminError('Không đọc được ảnh này. Chọn ảnh khác.');
   return photo;
 }

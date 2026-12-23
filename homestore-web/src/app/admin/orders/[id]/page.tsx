@@ -1,24 +1,16 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { AdminOrderDetailContainer } from '@/features/admin/orders/components/admin-order-detail-container';
+import { OrderWork } from '@/features/admin/orders/components/order-work';
 
-interface AdminOrderDetailPageProps {
-  params: Promise<{ id: string }>;
-}
+export const metadata: Metadata = { title: 'Đơn hàng' };
 
-export const metadata: Metadata = {
-  title: 'Chi tiết đơn hàng',
-};
-
-export default async function AdminOrderDetailPage({
+export default async function AdminOrderPage({
   params,
-}: AdminOrderDetailPageProps) {
-  const { id } = await params;
-  const numId = parseInt(id, 10);
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
 
-  if (isNaN(numId)) {
-    notFound();
-  }
-
-  return <AdminOrderDetailContainer orderId={numId} />;
+  return <OrderWork key={id} id={id} />;
 }

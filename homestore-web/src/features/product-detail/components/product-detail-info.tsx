@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PublicProductDetail } from '@/features/catalog/model/public-product';
+import { formatWeight } from '@/lib/format-weight';
 
 const headingClass =
   'font-editorial text-[29px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-4xl';
@@ -9,12 +10,6 @@ const buyingSteps = [
   'Shop gọi lại xác nhận đơn và báo phí ship trước khi gửi.',
   'Nhận hàng rồi trả tiền, hoặc chuyển khoản trước.',
 ];
-
-function formatWeight(grams: number): string {
-  return grams >= 1000
-    ? `${(grams / 1000).toLocaleString('vi-VN')} kg`
-    : `${grams} g`;
-}
 
 function formatSize({
   lengthCm,

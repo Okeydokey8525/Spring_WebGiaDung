@@ -247,6 +247,8 @@ stateDiagram-v2
 | O14 | Hủy lần 2 ⇒ **không** hoàn kho lần nữa | `OrderService.adminUpdateOrderStatus()` |
 | O15 | Cùng `checkoutKey` ⇒ trả lại đơn đã tạo, không tạo đơn mới | `UX_orders_checkout_key` (V14) |
 | O16 | Khóa dòng tồn kho khi trừ, theo thứ tự `variantId` | `InventoryService.lockInventoryItem()` |
+| O18 | Nhận đơn và phí ship lưu cùng lúc; chỉ từ `PENDING`; gọi lại với cùng phí thì không đổi gì, khác phí thì 409 | `OrderService.adminConfirmOrder()` |
+| O19 | `CANCELLED` + `PAID` = shop còn nợ khách tiền, nằm trong mục Cần làm tới khi thành `REFUNDED`; bước này không hoàn kho lần nữa | `OrderBoardRepository` |
 | O17 | SĐT chuẩn hóa về dạng `0xxxxxxxxx`; email và quận/huyện không bắt buộc | `PhoneNumbers`, `CheckoutRequest` |
 
 ### 6.2 Hoàn kho đúng một lần

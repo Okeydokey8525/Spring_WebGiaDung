@@ -173,7 +173,7 @@ public class OrderService {
     public OrderResponse getOwnOrder(String orderNumber, Long userId) {
         Order order = orderRepository.findByOrderNumber(orderNumber)
                 .filter(found -> userId.equals(found.getUserId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng này"));
 
         List<OrderItem> items = orderItemRepository.findAllByOrderId(order.getId());
         return mapToOrderResponse(order, items);
@@ -210,15 +210,37 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse adminGetOrder(Long id) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng này"));
 
         List<OrderItem> items = orderItemRepository.findAllByOrderId(order.getId());
         return mapToOrderResponse(order, items);
     }
 
+    /** Pressing the button twice is harmless: the second call finds the order confirmed with the same fee. */
+    public OrderResponse adminConfirmOrder(Long id, UpdateShippingFeeRequest request) {
+        Order order = orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng này"));
+        boolean sameFee = order.isShippingFeeConfirmed() && order.getShippingFee().compareTo(request.shippingFee()) == 0;
+        if (order.getOrderStatus() != OrderStatus.PENDING) {
+            if (order.getOrderStatus() == OrderStatus.CONFIRMED && sameFee) {
+                return mapToOrderResponse(order, orderItemRepository.findAllByOrderId(id));
+            }
+            throw changedMeanwhile(order);
+        }
+        if (!sameFee) {
+            if (order.getPaymentStatus() != PaymentStatus.PENDING) {
+                throw new ResourceConflictException("Khách đã trả tiền nên không đổi được phí ship");
+            }
+            order.confirmShippingFee(request.shippingFee());
+        }
+
+        order.updateStatus(OrderStatus.CONFIRMED, null);
+        return mapToOrderResponse(orderRepository.save(order), orderItemRepository.findAllByOrderId(id));
+    }
+
     public OrderResponse adminUpdateShippingFee(Long id, UpdateShippingFeeRequest request) {
         Order order = orderRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng này"));
         if (!order.getOrderStatus().isBeforeShipping() || order.getPaymentStatus() != PaymentStatus.PENDING) {
             throw new ResourceConflictException("Chỉ sửa được phí ship khi đơn chưa giao và chưa thanh toán");
         }
@@ -229,10 +251,9 @@ public class OrderService {
 
     public OrderResponse adminUpdateOrderStatus(Long id, UpdateOrderStatusRequest request) {
         Order order = orderRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng này"));
         if (!order.getOrderStatus().canTransitionTo(request.orderStatus())) {
-            throw new ResourceConflictException("Không thể chuyển đơn từ " + order.getOrderStatus()
-                    + " sang " + request.orderStatus());
+            throw changedMeanwhile(order);
         }
 
         // If transitioning to CANCELLED from a non-cancelled state, return stock to inventory
@@ -313,6 +334,18 @@ public class OrderService {
                 order.getCreatedAt(),
                 order.getUpdatedAt()
         );
+    }
+
+    /** The screens only offer allowed steps, so this means another phone changed the order first. */
+    private static ResourceConflictException changedMeanwhile(Order order) {
+        String now = switch (order.getOrderStatus()) {
+            case PENDING -> "chờ gọi khách";
+            case CONFIRMED, PROCESSING -> "chờ gửi hàng";
+            case SHIPPED -> "đang giao";
+            case DELIVERED -> "đã giao xong";
+            case CANCELLED -> "đã hủy";
+        };
+        return new ResourceConflictException("Đơn này đã chuyển sang “" + now + "”. Tải lại trang để xem.");
     }
 
     private static ResourceConflictException outOfStock(CartItemResponse item) {

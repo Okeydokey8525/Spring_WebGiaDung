@@ -36,6 +36,8 @@ import vn.homestore.api.order.domain.PaymentStatus;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -64,6 +66,7 @@ class OrderIntegrationTests {
     @Autowired private ProductRepository productRepository;
     @Autowired private ProductVariantRepository productVariantRepository;
     @Autowired private InventoryRepository inventoryRepository;
+    @Autowired private jakarta.persistence.EntityManager entityManager;
 
     private Product product;
     private ProductVariant variant;
@@ -315,6 +318,107 @@ class OrderIntegrationTests {
         quoteFee(1, "0").andExpect(status().isForbidden());
     }
 
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldConfirmOrderAndFeeTogether() throws Exception {
+        addToCart("session-confirm", 1);
+        long id = orderId(checkout("session-confirm", request("0912345678", null, null)));
+
+        confirm(id, "-1").andExpect(status().isBadRequest());
+        confirm(id, "30000")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderStatus").value("CONFIRMED"))
+                .andExpect(jsonPath("$.shippingFeeConfirmed").value(true))
+                .andExpect(jsonPath("$.totalAmount").value(280000));
+        confirm(id, "30000").andExpect(status().isOk()).andExpect(jsonPath("$.totalAmount").value(280000));
+        confirm(id, "50000").andExpect(status().isConflict());
+
+        changeStatus(id, OrderStatus.CANCELLED).andExpect(status().isOk());
+        confirm(id, "30000")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("đã hủy")));
+        assertThat(stock()).isEqualTo(20);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldPutOrdersThatNeedWorkFirstAndLongestWaitingOnTop() throws Exception {
+        // Words nobody else uses, so orders already in the test database stay out of the result.
+        long sent = namedOrder("Đặng Zuka Một", "0933000001");
+        long older = namedOrder("Đặng Zuka Hai", "0933000002");
+        long confirmed = namedOrder("Đặng Zuka Ba", "0933000003");
+        long refund = namedOrder("Đặng Zuka Bốn", "0933000004");
+        long newer = namedOrder("Đặng Zuka Năm", "0933000005");
+        confirm(sent, "0");
+        changeStatus(sent, OrderStatus.SHIPPED).andExpect(status().isOk());
+        confirm(confirmed, "0");
+        changeStatus(refund, OrderStatus.CANCELLED, PaymentStatus.PAID).andExpect(status().isOk());
+
+        board("dang zuka", "todo")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", contains(
+                        (int) older, (int) newer, (int) confirmed, (int) refund)))
+                .andExpect(jsonPath("$.items[*].stage", contains("CALL", "CALL", "SEND", "REFUND")))
+                .andExpect(jsonPath("$.items[0].goods").value("Order Test Product ×1"))
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.counts.call").value(2))
+                .andExpect(jsonPath("$.counts.send").value(1))
+                .andExpect(jsonPath("$.counts.refund").value(1))
+                .andExpect(jsonPath("$.counts.shipping").value(1));
+        board("dang zuka", "shipping").andExpect(jsonPath("$.items[*].id", contains((int) sent)));
+        board("+84 933 000 005", "all").andExpect(jsonPath("$.items[*].id", contains((int) newer)));
+        mockMvc.perform(get("/api/v1/admin/orders/board").param("q", "dang zuka").param("page", "1").param("size", "3"))
+                .andExpect(jsonPath("$.items[*].id", contains((int) refund)));
+
+        // Money given back: the order leaves the to-do list, and stock is not returned twice.
+        changeStatus(refund, OrderStatus.CANCELLED, PaymentStatus.REFUNDED).andExpect(status().isOk());
+        board("dang zuka", "todo").andExpect(jsonPath("$.counts.refund").value(0));
+        assertThat(stock()).isEqualTo(16);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldWeighPackageAndNameGoodsNotWeighedYet() throws Exception {
+        addToCart("session-weight", 3);
+        long id = orderId(checkout("session-weight", request("0912345678", null, null)));
+
+        weigh(id).andExpect(jsonPath("$.grams").value(0))
+                .andExpect(jsonPath("$.notWeighed", contains("Order Test Product")));
+
+        product.describePackage(1200, null, null, null);
+        productRepository.saveAndFlush(product);
+        weigh(id).andExpect(jsonPath("$.grams").value(3600)).andExpect(jsonPath("$.notWeighed", hasSize(0)));
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void shouldKeepOrderBoardFromCustomers() throws Exception {
+        board("", "todo").andExpect(status().isForbidden());
+        weigh(1).andExpect(status().isForbidden());
+        confirm(1, "0").andExpect(status().isForbidden());
+    }
+
+    private long namedOrder(String name, String phone) throws Exception {
+        addToCart("session-" + phone, 1);
+        return orderId(checkout("session-" + phone, new CheckoutRequest(name, null, phone, "Thôn 1", "Xã Thử", null,
+                "Thanh Hóa", null, PaymentMethod.COD, null, null)));
+    }
+
+    private ResultActions board(String query, String tab) throws Exception {
+        entityManager.flush(); // The board reads with plain SQL, inside the same test transaction.
+        return mockMvc.perform(get("/api/v1/admin/orders/board").param("q", query).param("tab", tab));
+    }
+
+    private ResultActions weigh(long id) throws Exception {
+        return mockMvc.perform(get("/api/v1/admin/orders/{id}/weight", id));
+    }
+
+    private ResultActions confirm(long id, String fee) throws Exception {
+        return mockMvc.perform(put("/api/v1/admin/orders/{id}/confirm", id).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"shippingFee\":" + fee + "}"));
+    }
+
     private static CheckoutRequest request(String phone, String checkoutKey, BigDecimal expectedSubtotal) {
         return new CheckoutRequest("Khách Quê", null, phone, "Thôn 1", "Xã Thử", null, "Thanh Hóa",
                 null, PaymentMethod.COD, checkoutKey, expectedSubtotal);
@@ -340,9 +444,13 @@ class OrderIntegrationTests {
     }
 
     private ResultActions changeStatus(long id, OrderStatus target) throws Exception {
+        return changeStatus(id, target, null);
+    }
+
+    private ResultActions changeStatus(long id, OrderStatus target, PaymentStatus payment) throws Exception {
         return mockMvc.perform(put("/api/v1/admin/orders/{id}/status", id).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new UpdateOrderStatusRequest(target, null))));
+                .content(objectMapper.writeValueAsString(new UpdateOrderStatusRequest(target, payment))));
     }
 
     private ResultActions quoteFee(long id, String fee) throws Exception {

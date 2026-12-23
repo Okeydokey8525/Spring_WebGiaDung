@@ -1,6 +1,4 @@
-import { getCsrfToken } from '@/lib/auth/client';
-
-const ADMIN_ROOT = '/api/backend/v1/admin';
+import { adminRequest as request } from '@/features/admin/request';
 
 export type GoodsTab = 'all' | 'selling' | 'low' | 'out' | 'hidden';
 
@@ -71,53 +69,6 @@ export interface GoodsChoice {
   name: string;
 }
 
-/** Thông báo trong lỗi này viết cho chủ shop đọc, hiện thẳng lên màn hình được. */
-export class GoodsError extends Error {}
-
-async function request<T>(
-  path: string,
-  { method = 'GET', body }: { method?: string; body?: unknown } = {}
-): Promise<T> {
-  let response: Response;
-  try {
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (method !== 'GET') {
-      const csrf = await getCsrfToken();
-      headers[csrf.headerName] = csrf.token;
-    }
-    if (body !== undefined && !(body instanceof FormData))
-      headers['Content-Type'] = 'application/json';
-
-    response = await fetch(`${ADMIN_ROOT}${path}`, {
-      method,
-      credentials: 'include',
-      cache: 'no-store',
-      headers,
-      body: body instanceof FormData ? body : JSON.stringify(body),
-    });
-  } catch {
-    throw new GoodsError('Mạng đang chậm hoặc mất. Kiểm tra mạng rồi bấm lại.');
-  }
-
-  if (response.ok) return (await response.json()) as T;
-  if (response.status === 401 || response.status === 403)
-    throw new GoodsError(
-      'Đã hết phiên đăng nhập. Tải lại trang để đăng nhập lại.'
-    );
-
-  const problem = (await response.json().catch(() => null)) as {
-    detail?: string;
-    errors?: Record<string, string>;
-  } | null;
-  if (response.status < 500 && problem) {
-    const messages = Object.values(problem.errors ?? {});
-    if (messages.length > 0)
-      throw new GoodsError([...new Set(messages)].join(' '));
-    if (problem.detail) throw new GoodsError(problem.detail);
-  }
-  throw new GoodsError('Máy chủ đang trục trặc. Đợi một lát rồi bấm lại.');
-}
-
 export function fetchGoods(
   tab: GoodsTab,
   query: string,
@@ -181,11 +132,4 @@ export async function fetchChoices(): Promise<{
     categories: childrenOf(null),
     brands: brands.filter((brand) => brand.active),
   };
-}
-
-export async function countWaitingOrders(): Promise<number> {
-  const { totalElements } = await request<{ totalElements: number }>(
-    '/orders?status=PENDING&page=0&size=1'
-  );
-  return totalElements;
 }

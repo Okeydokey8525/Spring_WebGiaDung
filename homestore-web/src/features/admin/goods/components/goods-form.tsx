@@ -3,10 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CloseIcon } from '@/components/layout/site-icons';
+import { AdminError } from '@/features/admin/request';
 import {
   type Goods,
   type GoodsChoice,
-  GoodsError,
   type SaveGoods,
   suggestCategory,
 } from '../data/goods-api';
@@ -125,7 +125,7 @@ export function GoodsForm({
       );
     } catch (cause) {
       setMessage(
-        cause instanceof GoodsError
+        cause instanceof AdminError
           ? cause.message
           : 'Chưa lưu được. Bấm lại giúp shop.'
       );

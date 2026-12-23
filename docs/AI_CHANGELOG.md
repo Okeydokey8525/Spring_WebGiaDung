@@ -7,6 +7,27 @@
 
 ---
 
+## 2026-12-24 — Đơn hàng xếp theo việc cần làm
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Danh sách đơn quản trị | Bảng theo trạng thái, mới nhất trước | `GET /api/v1/admin/orders/board?q&tab&page&size` (`OrderBoardRepository`): mục Cần làm gồm gọi khách, gửi hàng, trả lại tiền; đơn chờ lâu nhất trước |
+| Nhận đơn | Lưu phí ship rồi đổi trạng thái, hai lời gọi | `PUT /api/v1/admin/orders/{id}/confirm` lưu phí và nhận đơn cùng lúc; bấm lại với cùng phí thì không đổi gì |
+| Cân nặng để tính ship | Không có | `GET /api/v1/admin/orders/{id}/weight`: tổng số gam và tên món chưa cân |
+| Lỗi chuyển trạng thái | "từ CONFIRMED sang PENDING" | "Đơn này đã chuyển sang “đang giao”. Tải lại trang để xem." |
+| Gọi API quản trị | Hàm riêng trong `goods-api.ts` | `adminRequest`, `AdminError` ở `features/admin/request.ts`, dùng chung |
+
+### Quyết định đang hiệu lực
+
+- Giao diện quản trị chỉ có 4 bước: gọi khách (`PENDING`), gửi hàng (`CONFIRMED`, `PROCESSING`), đang giao (`SHIPPED`), xong (`DELIVERED`). Màn mới không đặt `PROCESSING` nữa nhưng vẫn đọc được đơn cũ.
+- Đơn `CANCELLED` mà `PAID` là việc phải làm: trả lại tiền, rồi chuyển `REFUNDED`. Cách chia nằm ở hai chỗ phải khớp nhau: `OrderBoardRepository` và `stageOf()` trong `order-words.ts`.
+- Giao xong mà chưa trả tiền thì ghi luôn `PAID`. Hủy đơn và giao xong phải hỏi lại vì không quay lui được.
+- Mục Cần làm tải 100 đơn mỗi lần, các mục khác 20: đơn chờ gửi không được khuất dưới đơn chờ gọi.
+
+---
+
 ## 2026-12-24 — Đăng hàng trên điện thoại, tải ảnh thật
 
 ### Change

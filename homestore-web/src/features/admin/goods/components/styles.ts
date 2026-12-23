@@ -4,6 +4,7 @@ export const focusRing =
 const button = `inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 text-[17px] font-bold aria-disabled:opacity-60 ${focusRing}`;
 
 export const mainButton = `${button} bg-[var(--color-sun)] text-[var(--color-brand-hover)] hover:bg-[#ffc71f]`;
+export const callButton = `${button} bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]`;
 export const outlineButton = `${button} border-2 border-[var(--color-brand)] text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)]`;
 
 export const pageTitle =

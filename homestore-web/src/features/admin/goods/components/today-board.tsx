@@ -3,29 +3,43 @@
 import React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils/cn';
-import { countWaitingOrders, fetchGoods } from '../data/goods-api';
+import { fetchOrderBoard } from '@/features/admin/orders/data/order-board-api';
+import { fetchGoods } from '../data/goods-api';
 import { LoadGate } from './load-gate';
 import { focusRing } from './styles';
 
 async function loadToday() {
-  const [waitingOrders, goods] = await Promise.all([
-    countWaitingOrders(),
+  const [orders, goods] = await Promise.all([
+    fetchOrderBoard('todo', '', 0, 1),
     fetchGoods('all', '', 0, 1),
   ]);
-  return { waitingOrders, counts: goods.counts };
+  return { orders: orders.counts, counts: goods.counts };
 }
 
 export function TodayBoard() {
   return (
     <LoadGate load={loadToday}>
-      {({ waitingOrders, counts }) => (
+      {({ orders, counts }) => (
         <ul className="max-w-2xl">
           <Task
-            count={waitingOrders}
+            count={orders.call}
             href="/admin/orders"
             label="đơn mới, chờ gọi lại cho khách"
             urgent
           />
+          <Task
+            count={orders.send}
+            href="/admin/orders"
+            label="đơn chờ gói và gửi"
+          />
+          {orders.refund > 0 && (
+            <Task
+              count={orders.refund}
+              href="/admin/orders"
+              label="đơn phải trả lại tiền"
+              urgent
+            />
+          )}
           <Task
             count={counts.out}
             href="/admin/products?tab=out"

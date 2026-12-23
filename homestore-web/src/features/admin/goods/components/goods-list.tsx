@@ -7,9 +7,9 @@ import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
+import { AdminError } from '@/features/admin/request';
 import {
   fetchGoods,
-  GoodsError,
   type GoodsPage,
   type GoodsRow,
   type GoodsTab,
@@ -61,7 +61,7 @@ export function GoodsList({ tab, query }: { tab: GoodsTab; query: string }) {
 
   const showError = (cause: unknown) =>
     setError(
-      cause instanceof GoodsError ? cause.message : 'Chưa tải được danh sách.'
+      cause instanceof AdminError ? cause.message : 'Chưa tải được danh sách.'
     );
 
   const load = useCallback(

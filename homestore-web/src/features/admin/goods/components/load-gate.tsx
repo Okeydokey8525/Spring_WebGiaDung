@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { GoodsError } from '../data/goods-api';
+import { AdminError } from '@/features/admin/request';
 import { errorBox, outlineButton } from './styles';
 
 type State<T> = { data: T } | { error: string } | null;
@@ -26,7 +26,7 @@ export function LoadGate<T>({
           isCurrent &&
           setState({
             error:
-              cause instanceof GoodsError ? cause.message : 'Chưa tải được.',
+              cause instanceof AdminError ? cause.message : 'Chưa tải được.',
           })
       );
     return () => {

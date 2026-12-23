@@ -1,13 +1,13 @@
 # AI_CURRENT_STATE
 
 > **File dynamic.** Cập nhật mỗi khi có thay đổi quan trọng.
-> Lần verify cuối: **2026-12-24**, trên working tree chưa commit (nền là `main` @ `a4818ca`).
+> Lần verify cuối: **2026-12-24**, trên working tree chưa commit (nền là `main` @ `f8b53e2`).
 
 ## 1. Milestone hiện tại
 
 Dự án đang chuyển thành web bán hàng thật cho shop **Gia Dụng Trâm Anh**.
 Thứ tự việc nằm ở [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md). Giai đoạn 1 (sửa nền) đã xong;
-giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng; trang đơn hàng, danh mục, hãng, khách hàng trong quản trị còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
+giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng, đơn hàng; trang danh mục, hãng, khách hàng trong quản trị còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
 
 ## 2. Kết quả validation — ĐO THẬT
 
@@ -17,7 +17,7 @@ giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chí
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test` | **217/217 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `.\mvnw.cmd -B -o test` | **221/221 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
 | `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
@@ -77,6 +77,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 16 | Frontend: 38 route build thành công | output `npm run build` | 0 |
 | 17 | Frontend: typecheck sạch | `tsc --noEmit` exit 0 | 0 |
 | 18 | Đăng, sửa, ẩn món và danh sách hàng cho chủ shop; tải ảnh | `catalog/goods/`, `catalog/media/application/ImageStorage.java`, `features/admin/goods/` | `GoodsIntegrationTests` (14) |
+| 19 | Đơn hàng xếp theo việc cần làm, nhận đơn kèm phí ship, trả lại tiền | `OrderBoardRepository`, `OrderService.adminConfirmOrder()`, `features/admin/orders/components/{order-board,order-work,fee-form}.tsx` | `OrderIntegrationTests` (15) |
 
 ## 4. Đang dở / chưa hoàn chỉnh
 
@@ -91,7 +92,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 7 | ~~`PUT /auth/profile`, `/auth/password`~~ | Đã mở | KI-02 |
 | 8 | ~~Catalog fallback fixture~~ | **Đã bỏ**: API hỏng thì `/products` báo lỗi, rỗng thì báo chưa có món | `products/page.tsx` |
 | 9 | `NEXT_PUBLIC_API_BASE_URL` | **Dead config + sai port** | `lib/config/index.ts:2` default `8080` vs thật `18080` |
-| 11 | Component trang chủ, menu cũ | **Không còn ai dùng** | `components/home/{home-hero,category-discovery,featured-products,home-values,practical-product-discovery,editorial-feature,everyday-use-discovery}.tsx`, `layout/mobile-navigation.tsx`, `lib/config/{site-navigation,home-content}.ts`; từ 2026-12-24 thêm `features/catalog/components/{catalog-header,catalog-search,catalog-toolbar,product-card,product-media-placeholder}.tsx`, `features/catalog/{data/catalog-source,fixtures}`, `features/product-detail/components/{product-breadcrumb,product-detail-summary,related-products}.tsx`; phần quản trị cũ: `features/admin/products/`, `components/admin/products/` |
+| 11 | Component trang chủ, menu cũ | **Không còn ai dùng** | `components/home/{home-hero,category-discovery,featured-products,home-values,practical-product-discovery,editorial-feature,everyday-use-discovery}.tsx`, `layout/mobile-navigation.tsx`, `lib/config/{site-navigation,home-content}.ts`; từ 2026-12-24 thêm `features/catalog/components/{catalog-header,catalog-search,catalog-toolbar,product-card,product-media-placeholder}.tsx`, `features/catalog/{data/catalog-source,fixtures}`, `features/product-detail/components/{product-breadcrumb,product-detail-summary,related-products}.tsx`; phần quản trị cũ: `features/admin/products/`, `components/admin/products/`, `components/admin/commerce/order-flow.tsx`, `features/admin/orders/components/{admin-orders-table,admin-order-detail-container,admin-order-detail-view}.tsx` (`admin-order-api.ts` chỉ còn trang `/admin/payments` ngoài menu dùng) |
 | 13 | Ảnh thừa | Ảnh đã tải mà không đăng, hoặc đã bỏ khỏi món, **vẫn nằm trên đĩa** | `ImageStorage` chưa có việc dọn |
 | 14 | `/admin/inventory`, `/admin/attributes` | Còn chạy nhưng **không có trong menu**: số lượng sửa ở trang món, thuộc tính chưa có chỗ gắn vào món | `admin-navigation.ts` |
 | 12 | Nút Gọi shop, Nhắn Zalo | **Ẩn** tới khi có `HOMESTORE_SHOP_PHONE`, `HOMESTORE_SHOP_ZALO` | `lib/config/shop.ts` |
