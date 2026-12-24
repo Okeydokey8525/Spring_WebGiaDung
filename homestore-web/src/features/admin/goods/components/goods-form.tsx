@@ -20,7 +20,13 @@ import {
 } from '../model/goods-draft';
 import { Field, NumberInput, PriceField, Switch } from './fields';
 import { type Photo, PhotoPicker } from './photo-picker';
-import { focusRing, inputBox, mainButton, outlineButton } from './styles';
+import {
+  choiceChip,
+  focusRing,
+  inputBox,
+  mainButton,
+  outlineButton,
+} from './styles';
 
 export function GoodsForm({
   initial,
@@ -277,10 +283,7 @@ export function GoodsForm({
         <legend className="mb-1.5 font-bold">Danh mục</legend>
         <div className="flex flex-wrap gap-2.5">
           {categories.map((category) => (
-            <label
-              key={category.id}
-              className="grid min-h-12 cursor-pointer place-items-center rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] px-4 font-medium hover:border-[var(--color-brand)] has-checked:border-[var(--color-brand)] has-checked:bg-[var(--color-brand)] has-checked:text-white has-focus-visible:ring-3 has-focus-visible:ring-[var(--color-focus-ring)] has-focus-visible:ring-offset-2"
-            >
+            <label key={category.id} className={choiceChip}>
               <input
                 type="radio"
                 name="danh-muc"

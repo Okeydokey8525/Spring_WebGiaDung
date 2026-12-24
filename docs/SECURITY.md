@@ -74,6 +74,8 @@ Nguồn duy nhất: `identity/security/SecurityConfig.java:110-127`
 | `POST /api/v1/auth/login` | **Ai cũng được** | Đăng nhập |
 | `GET /api/v1/categories/**` | **Ai cũng được** | Xem cây danh mục |
 | `GET /api/v1/brands/**` | **Ai cũng được** | Xem danh sách thương hiệu |
+| `GET /api/v1/banners` | **Ai cũng được** | Banner đang hiện trên trang chủ |
+| `GET /api/v1/articles`, `/api/v1/articles/*` | **Ai cũng được** | Tin tức đã tới ngày đăng |
 | `GET /api/v1/products`, `/api/v1/products/**` | **Ai cũng được** | Xem sản phẩm đang bán |
 | **Mọi** `/api/v1/cart/**` | **Ai cũng được** | Giỏ hàng cho khách chưa đăng nhập |
 | `POST /api/v1/checkout` | **Ai cũng được** | Đặt hàng không cần đăng nhập |

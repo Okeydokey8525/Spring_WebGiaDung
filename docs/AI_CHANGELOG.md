@@ -7,6 +7,51 @@
 
 ---
 
+## 2026-12-24 — Tìm theo giá, món tương tự, tin tức, ảnh banner có sẵn
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Ô tìm kiếm | Chỉ khớp chữ | `ShoppingQuery` tách khoảng giá, cách xếp, "còn hàng"; `ProductFinder` lần lượt thử đúng → sửa chữ gõ sai → hết hàng → giá khác → gần giống. `GET /api/v1/products` trả thêm `reading` |
+| Món liên quan | `findRelated` | `ProductSearchRepository.findNearest()` (KNN, thêm độ giống chữ TF-IDF); trang món chia hai hàng "Món tương tự" và "Nhà mình có cần thêm?" |
+| Gợi ý theo món đã xem | Không có | `GET /api/v1/products/suggestions?viewed=&size=`; khối "Có thể nhà mình cần", "Vừa xem" |
+| Tin tức | Không có | Bảng `articles`, `article_tags` (V18), gói `content/article`; quản trị `/api/v1/admin/articles` (GET, POST, PUT, DELETE, POST `/preview`), khách `GET /api/v1/articles`, `/api/v1/articles/{slug}`; trang `/news` |
+| Ảnh banner | Phải tự chụp | 8 ảnh có sẵn trong `homestore-web/public/anh-banner`, chọn bằng một lần bấm |
+
+### Quyết định đang hiệu lực
+
+- Không có món đúng thì vẫn đưa món gần nhất, nhưng luôn ghi rõ đó không phải kết quả đúng.
+- Danh sách món đã xem chỉ nằm trên máy khách; máy chủ nhận để tính rồi bỏ, không lưu.
+- Hashtag do máy tìm chỉ là gợi ý, người viết sửa được. Món dưới bài tính lại mỗi lần mở, nên hàng mới tự vào bài cũ.
+- `published_on` ở tương lai là bài hẹn ngày. Không có trạng thái nháp.
+- Ảnh có sẵn do Gemini tạo, chỉ để minh họa: không dùng làm ảnh của món hàng. Biểu tượng Gemini nằm ngoài phần đã cắt.
+- Không gợi ý phí ship; mã QR nhận tiền do shop tự làm.
+
+---
+
+## 2026-12-24 — Banner hẹn ngày
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Banner | Lưu localStorage, khách không thấy | Bảng `banners` (V17), gói `content/banner`; quản trị `/api/v1/admin/banners` (GET, POST, PUT, DELETE), khách `GET /api/v1/banners` |
+| Trang `/admin/banners` | Giao diện thử, bỏ khỏi menu | Đăng, sửa, gỡ thật; có lại trong menu |
+| Trang chủ | Mở đầu bằng ô danh mục | Có banner tới ngày thì banner nằm trên cùng; không có thì như cũ |
+| `preparePhoto()` | Chỉ thu nhỏ | Nhận thêm `{ ratio, position }` để cắt ảnh ngay trên điện thoại |
+| Chữ ngày tháng | Nằm trong `sales-words.ts` | `lib/format-date.ts`, dùng chung |
+
+### Quyết định đang hiệu lực
+
+- Ảnh máy tính 5:2, ảnh điện thoại 4:3, cả hai bắt buộc ở máy chủ. Người đăng chỉ cần chọn một ảnh, form tự cắt ra cả hai và cho đổi riêng ảnh điện thoại.
+- Câu trên banner là chữ thật, không nằm trong ảnh: đọc được trên màn hình nhỏ và Google đọc được.
+- Banner chỉ mở trang trong web: tất cả các món, một danh mục hoặc một món. Không nhận địa chỉ tự gõ.
+- Tính cả ngày đầu và ngày cuối, theo đồng hồ máy chủ. Trang chủ hiện tối đa 3 banner bắt đầu gần nhất; số 3 nằm ở `BannerService.MAX_SHOWING` và `banner-list.tsx`, phải khớp nhau.
+- Banner không tự chạy.
+
+---
+
 ## 2026-12-24 — Bảng số liệu bán hàng
 
 ### Change

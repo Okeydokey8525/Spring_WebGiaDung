@@ -42,7 +42,7 @@ Frontend chưa có test runner. Lint một file: `npx eslint src/path/to/file.ts
 
 Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Request ghi dữ liệu gọi `getCsrfToken()` từ `lib/auth/client.ts` trước, rồi gửi token bằng đúng `headerName` mà server trả về.
 
-**Danh sách và tìm kiếm chạy ở server.** `ProductSearchRepository` (JDBC, SQL thuần) lo lọc, đếm, sắp xếp, tìm không dấu, từ đồng nghĩa và món liên quan; danh sách từ đồng nghĩa nằm ở `SearchTerm.SAME_GOODS`. Trang `/products` giữ mọi lựa chọn trên địa chỉ (`features/catalog/model/product-filter.ts`). `searchProducts()` trả `null` khi API hỏng (trang báo lỗi), `fetchPublicProductBySlug()` ném lỗi, còn các hàm đọc khác trong `catalog-api.ts` vẫn nuốt lỗi và trả rỗng nên menu, trang chủ chỉ ẩn khối.
+**Danh sách và tìm kiếm chạy ở server.** `ProductSearchRepository` (JDBC, SQL thuần) lo lọc, đếm, sắp xếp, tìm không dấu, từ đồng nghĩa và món gần nhất (`findNearest`). `ProductFinder` đứng trước nó: đọc giá trong câu tìm (`ShoppingQuery`), sửa chữ gõ sai, rồi mới nới dần khi không có món đúng; danh sách từ đồng nghĩa nằm ở `SearchTerm.SAME_GOODS`. Trang `/products` giữ mọi lựa chọn trên địa chỉ (`features/catalog/model/product-filter.ts`). `searchProducts()` trả `null` khi API hỏng (trang báo lỗi), `fetchPublicProductBySlug()` ném lỗi, còn các hàm đọc khác trong `catalog-api.ts` vẫn nuốt lỗi và trả rỗng nên menu, trang chủ chỉ ẩn khối.
 
 **Đăng nhập.** `formLogin` bị tắt; `AuthController.login()` tự xác thực, đổi session và lưu `SecurityContext`. `/admin` chỉ được chặn ở client (`admin-shell.tsx`); lớp bảo vệ thật là `hasRole("ADMIN")` trên `/api/v1/admin/**`.
 
@@ -64,6 +64,6 @@ Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Requ
 
 - Việc tiếp theo và các quyết định của chủ dự án nằm ở `docs/KE_HOACH_PHAT_TRIEN.md`; đọc trước khi đề xuất tính năng.
 - Không tự đặt chính sách, số khuyến mãi, số tài khoản hay số điện thoại trên giao diện; thiếu thì để trống.
-- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (banner, homepage, settings, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
+- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (homepage, settings, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
 - Lỗi đã biết có mã `KI-xx` ở mục 5 cùng file. Đối chiếu lại với code vì danh sách có thể cũ.
 - Trước khi viết code Next.js, đọc `homestore-web/AGENTS.md`: bản này khác các bản cũ, tài liệu đúng nằm trong `node_modules/next/dist/docs/`.

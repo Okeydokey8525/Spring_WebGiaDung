@@ -44,6 +44,15 @@ public class ProductController {
         return publicProductService.getActiveProductBySlug(slug);
     }
 
+    /** Goods close to the ones this customer looked at. The browser keeps that list; the server does not store it. */
+    @GetMapping("/suggestions")
+    public List<PublicProductSummaryResponse> suggestProducts(
+            @RequestParam List<String> viewed,
+            @RequestParam(defaultValue = "4") int size
+    ) {
+        return publicProductService.suggestProducts(viewed, size);
+    }
+
     @GetMapping("/{slug}/related")
     public List<PublicProductSummaryResponse> listRelatedProducts(
             @PathVariable String slug,

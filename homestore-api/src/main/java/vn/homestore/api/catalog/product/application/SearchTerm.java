@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * One thing the customer typed, plus other names for the same goods.
@@ -67,6 +68,13 @@ public record SearchTerm(String text, List<String> synonyms, boolean wholeWord) 
             position = next;
         }
         return terms;
+    }
+
+    /** Every word of the known names, so a mistyped "menf" can still become "mền". */
+    static Set<String> knownWords() {
+        return SAME_GOODS.stream().flatMap(List::stream)
+                .flatMap(name -> Arrays.stream(name.split(" ")))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private static SearchTerm known(String phrase) {

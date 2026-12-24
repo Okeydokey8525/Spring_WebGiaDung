@@ -1,54 +1,16 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import type {
-  PublicProductDetail,
-  PublicProductSummary,
-} from '@/features/catalog/model/public-product';
+import type { PublicProductSummary } from '@/features/catalog/model/public-product';
+import {
+  loadProducts,
+  readViewed,
+  rememberViewed,
+  suggestFrom,
+} from '../data/viewed-goods';
 import { ProductRow } from './product-row';
 
-const STORAGE_KEY = 'gia-dung-tram-anh:vua-xem';
 const SHOWN = 4;
-
-function readSlugs(): string[] {
-  try {
-    const saved: unknown = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) ?? '[]'
-    );
-    return Array.isArray(saved)
-      ? saved.filter((slug) => typeof slug === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSlugs(slugs: string[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(slugs));
-  } catch {
-    // Trình duyệt chặn lưu thì chỉ mất khối "Vừa xem".
-  }
-}
-
-/** Máy khách chỉ giữ đường dẫn; tên, giá, còn hàng luôn hỏi lại nên không bao giờ cũ. */
-async function loadProduct(slug: string): Promise<PublicProductSummary | null> {
-  try {
-    const response = await fetch(
-      `/api/backend/v1/products/${encodeURIComponent(slug)}`
-    );
-    if (!response.ok) return null;
-    const { media, variants, ...product } =
-      (await response.json()) as PublicProductDetail;
-    return {
-      ...product,
-      thumbnail: media?.find((item) => item.isPrimary) ?? media?.[0],
-      hasVariants: (variants?.length ?? 0) > 1,
-    };
-  } catch {
-    return null;
-  }
-}
 
 /** Các món khách vừa xem, lưu trên máy khách, không cần tài khoản. */
 export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
@@ -56,13 +18,11 @@ export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
 
   useEffect(() => {
     let isCurrent = true;
-    const others = readSlugs()
-      .filter((slug) => slug !== currentSlug)
-      .slice(0, SHOWN);
-    saveSlugs([currentSlug, ...others]);
+    const others = readViewed().filter((slug) => slug !== currentSlug);
+    rememberViewed(currentSlug);
 
-    Promise.all(others.map(loadProduct)).then((loaded) => {
-      if (isCurrent) setProducts(loaded.filter((product) => product !== null));
+    loadProducts(others.slice(0, SHOWN)).then((loaded) => {
+      if (isCurrent) setProducts(loaded);
     });
     return () => {
       isCurrent = false;
@@ -70,4 +30,36 @@ export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
   }, [currentSlug]);
 
   return <ProductRow title="Vừa xem" products={products} />;
+}
+
+/** Trang chủ của khách quay lại: món gợi ý theo những món đã xem, rồi các món đã xem. Khách mới thì không có gì. */
+export function ForReturningCustomer() {
+  const [rows, setRows] = useState<{
+    suggested: PublicProductSummary[];
+    viewed: PublicProductSummary[];
+  }>({ suggested: [], viewed: [] });
+
+  useEffect(() => {
+    let isCurrent = true;
+    const slugs = readViewed();
+    if (slugs.length === 0) return;
+
+    Promise.all([
+      suggestFrom(slugs, SHOWN),
+      loadProducts(slugs.slice(0, SHOWN)),
+    ]).then(([suggested, viewed]) => {
+      if (isCurrent) setRows({ suggested, viewed });
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  if (rows.suggested.length === 0 && rows.viewed.length === 0) return null;
+  return (
+    <div className="pb-12 lg:pb-16">
+      <ProductRow title="Có thể nhà mình cần" products={rows.suggested} />
+      <ProductRow title="Vừa xem" products={rows.viewed} />
+    </div>
+  );
 }

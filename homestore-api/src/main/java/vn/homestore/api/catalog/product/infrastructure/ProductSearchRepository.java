@@ -10,6 +10,7 @@ import vn.homestore.api.common.text.SearchText;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -87,12 +88,37 @@ public class ProductSearchRepository {
         if (terms.isEmpty() && filter.query() != null && !filter.query().isBlank()) {
             return new Result(List.of(), 0);
         }
-        Result result = search(filter, terms, false, page, size);
+        Result result = search(filter, terms, Match.TYPED, page, size);
         boolean typedWithAccents = terms.stream().anyMatch(term -> SearchText.hasAccents(term.text()));
-        return result.total() == 0 && typedWithAccents ? search(filter, terms, true, page, size) : result;
+        return result.total() == 0 && typedWithAccents ? search(filter, terms, Match.NO_ACCENTS, page, size) : result;
     }
 
-    private Result search(ProductFilter filter, List<SearchTerm> terms, boolean ignoreAccents, int page, int size) {
+    /**
+     * For a text no product matches completely. Vietnamese names start with what the thing is, so the first word must
+     * match; the products that share the most other words come first.
+     */
+    public Result searchSimilar(ProductFilter filter, int page, int size) {
+        List<SearchTerm> terms = SearchTerm.parse(filter.query());
+        return terms.size() < 2 ? new Result(List.of(), 0) : search(filter, terms, Match.FIRST_WORD, page, size);
+    }
+
+    /** The different words in the names customers can search for. */
+    public List<String> findNameWords() {
+        return jdbc.getJdbcOperations().queryForList("""
+                SELECT DISTINCT LOWER(word.value) COLLATE Vietnamese_100_CS_AS
+                FROM (
+                    SELECT p.name FROM dbo.products p WHERE p.status = 'ACTIVE'
+                    UNION ALL SELECT c.name FROM dbo.categories c WHERE c.is_active = 1
+                    UNION ALL SELECT b.name FROM dbo.brands b WHERE b.is_active = 1
+                ) names
+                CROSS APPLY STRING_SPLIT(TRANSLATE(names.name, N',.;:()/-', N'        '), N' ') word
+                WHERE LEN(word.value) > 1
+                """, String.class);
+    }
+
+    private enum Match { TYPED, NO_ACCENTS, FIRST_WORD }
+
+    private Result search(ProductFilter filter, List<SearchTerm> terms, Match match, int page, int size) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         List<String> conditions = new ArrayList<>(List.of("p.status = 'ACTIVE'"));
         String with = "";
@@ -103,10 +129,15 @@ public class ProductSearchRepository {
             from += SEARCH_TEXTS;
             List<TermSql> termSql = new ArrayList<>();
             for (SearchTerm term : terms) {
-                termSql.add(new TermSql(term, ignoreAccents, params, termSql.size()));
+                termSql.add(new TermSql(term, match != Match.TYPED, params, termSql.size()));
             }
-            conditions.add(all(termSql, term -> term.matches("all", term.typed, true)));
-            order = "CASE WHEN " + all(termSql, term -> term.matches("name", term.typedWord, false)) + " THEN 0"
+            conditions.add(match == Match.FIRST_WORD
+                    ? termSql.get(0).matches("all", termSql.get(0).typedWord, true)
+                    : all(termSql, term -> term.matches("all", term.typed, true)));
+            order = match == Match.FIRST_WORD ? termSql.stream()
+                    .map(term -> "IIF(" + term.matches("all", term.typed, true) + ", 1, 0)")
+                    .collect(Collectors.joining(" + ")) + " DESC, "
+                    : "CASE WHEN " + all(termSql, term -> term.matches("name", term.typedWord, false)) + " THEN 0"
                     + " WHEN " + all(termSql, term -> term.matches("name", term.typed, false)) + " THEN 1"
                     + " WHEN " + all(termSql, term -> term.matches("name", term.typed, true)) + " THEN 2 ELSE 3 END, ";
         }
@@ -156,19 +187,50 @@ public class ProductSearchRepository {
     }
 
     /**
-     * Products to show next to {@code productId}, best first. Same category counts most, then being bought in the same
-     * order, a sibling category, shared attribute values and a similar price.
+     * K nearest neighbours: the {@code size} products closest to the ones the customer looked at, best first. Closeness
+     * adds up the same category, words shared by name and short description (cosine of TF-IDF weights, so a rare word
+     * such as "nghiến" says more than "nhựa"), a similar price, shared attribute values and being bought in the same
+     * order. With several products a candidate close to many of them wins.
      */
-    public List<Long> findRelated(Long productId, int size) {
+    public List<Long> findNearest(List<Long> productIds, int size) {
         String sql = """
+                WITH mine AS (
+                    SELECT p.id, p.category_id, c.parent_id, (
+                        SELECT NULLIF(MIN(v.price), 0) FROM dbo.product_variants v
+                        WHERE v.product_id = p.id AND v.status = 'ACTIVE') AS min_price
+                    FROM dbo.products p JOIN dbo.categories c ON c.id = p.category_id
+                    WHERE p.id IN (:productIds)
+                ),
+                words AS (
+                    SELECT DISTINCT p.id, LOWER(word.value) COLLATE Vietnamese_100_CI_AS AS word
+                    FROM dbo.products p
+                    CROSS APPLY STRING_SPLIT(
+                        TRANSLATE(CONCAT(p.name, N' ', p.short_description), N',.;:()/-', N'        '), N' ') word
+                    WHERE p.status = 'ACTIVE' AND LEN(word.value) > 1
+                ),
+                weights AS (
+                    SELECT word, LOG(1.0 + (SELECT COUNT(*) FROM dbo.products WHERE status = 'ACTIVE') * 1.0 / COUNT(*)) AS weight
+                    FROM words GROUP BY word
+                ),
+                lengths AS (
+                    SELECT w.id, SQRT(SUM(k.weight * k.weight)) AS length
+                    FROM words w JOIN weights k ON k.word = w.word GROUP BY w.id
+                ),
+                same_words AS (
+                    SELECT mine_word.id AS mine_id, w.id,
+                           SUM(k.weight * k.weight) / (MIN(mine_length.length) * MIN(l.length)) AS cosine
+                    FROM words mine_word
+                    JOIN words w ON w.word = mine_word.word AND w.id <> mine_word.id
+                    JOIN weights k ON k.word = w.word
+                    JOIN lengths l ON l.id = w.id
+                    JOIN lengths mine_length ON mine_length.id = mine_word.id
+                    WHERE mine_word.id IN (:productIds)
+                    GROUP BY mine_word.id, w.id
+                )
                 SELECT p.id
                 """ + FROM_ACTIVE_PRODUCTS + """
-                JOIN dbo.products mine ON mine.id = :productId
-                JOIN dbo.categories mine_category ON mine_category.id = mine.category_id
-                OUTER APPLY (
-                    SELECT NULLIF(MIN(v.price), 0) AS min_price
-                    FROM dbo.product_variants v WHERE v.product_id = mine.id AND v.status = 'ACTIVE'
-                ) mine_offer
+                CROSS JOIN mine
+                LEFT JOIN same_words ON same_words.id = p.id AND same_words.mine_id = mine.id
                 OUTER APPLY (
                     SELECT COUNT(*) AS total
                     FROM dbo.product_attributes pa
@@ -187,19 +249,68 @@ public class ProductSearchRepository {
                     WHERE other.product_id = p.id
                       AND other.order_id IN (SELECT order_id FROM dbo.order_items WHERE product_id = mine.id)
                 ) same_orders
-                WHERE p.status = 'ACTIVE' AND p.id <> mine.id
+                WHERE p.status = 'ACTIVE' AND p.id NOT IN (:productIds)
+                GROUP BY p.id, p.created_at, offer.in_stock
                 ORDER BY COALESCE(offer.in_stock, 0) DESC,
-                    CASE WHEN p.category_id = mine.category_id THEN 40
-                         WHEN c.parent_id = mine_category.parent_id THEN 15 ELSE 0 END
-                    + 10 * IIF(same_orders.total > 3, 3, same_orders.total)
-                    + 5 * IIF(shared_values.total > 3, 3, shared_values.total)
-                    + CASE WHEN offer.min_price BETWEEN mine_offer.min_price * 0.7 AND mine_offer.min_price * 1.3
-                           THEN 10 ELSE 0 END DESC,
+                    SUM(CASE WHEN p.category_id = mine.category_id THEN 40
+                             WHEN c.parent_id = mine.parent_id THEN 15 ELSE 0 END
+                        + 30 * COALESCE(same_words.cosine, 0)
+                        + 10 * IIF(same_orders.total > 3, 3, same_orders.total)
+                        + 5 * IIF(shared_values.total > 3, 3, shared_values.total)
+                        + CASE WHEN offer.min_price BETWEEN mine.min_price * 0.7 AND mine.min_price * 1.3
+                               THEN 10 ELSE 0 END) DESC,
                     p.created_at DESC, p.id DESC
                 OFFSET 0 ROWS FETCH NEXT :size ROWS ONLY
                 """;
         return jdbc.queryForList(
-                sql, new MapSqlParameterSource("productId", productId).addValue("size", size), Long.class);
+                sql, new MapSqlParameterSource("productIds", productIds).addValue("size", size), Long.class);
+    }
+
+    /**
+     * Products a text is about: those in the categories it mentions, and those whose own name is mostly in the text.
+     * Rare name words count more (TF-IDF), so "nghiến" says more than "nhựa".
+     */
+    public List<Long> findMentioned(Map<Long, Integer> categoryWeights, String text, int size) {
+        MapSqlParameterSource params = new MapSqlParameterSource("text", text).addValue("size", size);
+        StringBuilder categoryScore = new StringBuilder("CASE p.category_id");
+        categoryWeights.forEach((id, weight) -> {
+            int index = params.getValues().size();
+            params.addValue("category" + index, id).addValue("weight" + index, weight);
+            categoryScore.append(" WHEN :category").append(index).append(" THEN :weight").append(index);
+        });
+        String mentioned = categoryWeights.isEmpty() ? "0" : categoryScore.append(" ELSE 0 END").toString();
+        String sql = """
+                WITH name_words AS (
+                    SELECT DISTINCT p.id, LOWER(word.value) COLLATE Vietnamese_100_CI_AS AS word
+                    FROM dbo.products p
+                    CROSS APPLY STRING_SPLIT(TRANSLATE(p.name, N',.;:()/-', N'        '), N' ') word
+                    WHERE p.status = 'ACTIVE' AND LEN(word.value) > 1
+                ),
+                weights AS (
+                    SELECT word, LOG(1.0 + (SELECT COUNT(*) FROM dbo.products WHERE status = 'ACTIVE') * 1.0 / COUNT(*)) AS weight
+                    FROM name_words GROUP BY word
+                ),
+                text_words AS (
+                    SELECT DISTINCT value COLLATE Vietnamese_100_CI_AS AS word
+                    FROM STRING_SPLIT(TRANSLATE(REPLACE(REPLACE(CAST(:text AS NVARCHAR(MAX)), NCHAR(10), N' '), NCHAR(13), N' '),
+                        N',.;:()/-!?"#', N'            '), N' ')
+                ),
+                coverage AS (
+                    SELECT n.id, SUM(IIF(t.word IS NULL, 0, w.weight)) / SUM(w.weight) AS share
+                    FROM name_words n
+                    JOIN weights w ON w.word = n.word
+                    LEFT JOIN text_words t ON t.word = n.word
+                    GROUP BY n.id
+                )
+                SELECT p.id
+                """ + FROM_ACTIVE_PRODUCTS + """
+                JOIN coverage ON coverage.id = p.id
+                WHERE p.status = 'ACTIVE' AND (%1$s > 0 OR coverage.share >= 0.7)
+                ORDER BY COALESCE(offer.in_stock, 0) DESC, %1$s * 10 + 30 * coverage.share DESC,
+                    p.created_at DESC, p.id DESC
+                OFFSET 0 ROWS FETCH NEXT :size ROWS ONLY
+                """.formatted(mentioned);
+        return jdbc.queryForList(sql, params, Long.class);
     }
 
     private static String all(List<TermSql> terms, Function<TermSql, String> condition) {

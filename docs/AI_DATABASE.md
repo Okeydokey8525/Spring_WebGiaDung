@@ -30,7 +30,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
-**15 bảng**, tất cả trong `dbo`. Tổng: **21 FK**, **26 index/unique index** (chưa tính `UX_orders_checkout_key` của V14), khai báo qua V1–V13 và V15.
+**19 bảng**, tất cả trong `dbo`. Tổng: **25 FK**, **30 `CREATE INDEX`**, đếm từ V1–V18 ngày 2026-12-24.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |
 |---|---|---|---|---|
@@ -50,9 +50,11 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 | 14 | `cart_items` | V12 | Cart | `V12:18-32` |
 | 15 | `orders` | V13 | Order | `V13:1-30` |
 | 16 | `order_items` | V13 | Order | `V13:37-59` |
+| 17 | `banners` | V17 | Nội dung | `V17:1-18` |
+| 18 | `articles` | V18 | Nội dung | `V18:1-13` |
+| 19 | `article_tags` | V18 | Nội dung | `V18:19-26` |
 
-> Cột 16 trên do `product_variants` được sửa ở V9 — thực tế là **15 bảng**.
-> Cùng cơ chế: `V9__add_variant_pricing.sql` dùng `ALTER TABLE ADD` chứ không tạo bảng mới.
+> `V9__add_variant_pricing.sql` dùng `ALTER TABLE ADD` chứ không tạo bảng mới.
 
 ## 3. Bảng chi tiết
 
@@ -343,6 +345,10 @@ Các annotation đó ở đây chỉ mang tính tài liệu; **SQL là nguồn s
 | V13 | `IX_order_items_order` | `order_id` | | |
 | V15 | `IX_order_items_product` | `product_id` INCLUDE `order_id, quantity` | | Bán chạy, món hay mua cùng |
 
+V17: `IX_banners_starts_on` (`starts_on DESC, id DESC`). `category_id` là `ON DELETE SET NULL` (xóa danh mục thì banner mở tất cả các món); CHECK chỉ cho một trong hai `category_id`, `product_id`, và `ends_on >= starts_on`.
+
+V18: `IX_articles_published_on` (`published_on DESC, id DESC`), `IX_article_tags_name` (`name, article_id`). `article_tags` xóa theo bài (`ON DELETE CASCADE`); `slug` là duy nhất.
+
 V16 không thêm index: thêm 4 cột INT nullable vào `products` (`weight_grams`, `length_cm`, `width_cm`, `height_cm`), mỗi cột có CHECK > 0. NULL = chưa cân đo.
 
 **Quan sát hiệu năng:**
@@ -401,7 +407,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 17  (V1..V16 đã apply)
+1. Version kế tiếp = 19  (V1..V18 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

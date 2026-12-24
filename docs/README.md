@@ -66,7 +66,7 @@ Hai bộ **không trùng nội dung**. File người đọc trỏ tới file AI 
 | [`AI_RULES.md`](AI_RULES.md) | Luật coding · architecture · money · enum/state · security · test · **17 NEVER** |
 | [`AI_ARCHITECTURE.md`](AI_ARCHITECTURE.md) | Tầng · dependency direction · service boundary · security architecture · frontend |
 | [`AI_SECURITY.md`](AI_SECURITY.md) | Ma trận authorization · CSRF · IDOR · **13 nợ bảo mật có ID** |
-| [`AI_DATABASE.md`](AI_DATABASE.md) | 15 bảng · 21 FK · 26 index · convention · **thay đổi schema bị cấm** |
+| [`AI_DATABASE.md`](AI_DATABASE.md) | 19 bảng · 25 FK · 30 index · convention · **thay đổi schema bị cấm** |
 | [`AI_DOMAIN_RULES.md`](AI_DOMAIN_RULES.md) | Business rule · vòng đời 9 thực thể · giá · tồn kho |
 | [`AI_CURRENT_STATE.md`](AI_CURRENT_STATE.md) | Trạng thái thật · **26 known issue có evidence** · **kết quả validate đo thật** |
 | [`AI_WORKFLOW.md`](AI_WORKFLOW.md) | Quy trình trước / trong / sau khi sửa code |
@@ -87,7 +87,7 @@ Dự án **đang phát triển**, chưa sẵn sàng production. Ba điều nên 
 | Vấn đề | Mức độ |
 |---|---|
 | **Không có CI/CD.** 203 test backend phải chạy tay, cần SQL Server. Lint đang **fail 9 lỗi**. | Cao |
-| **Banner, phí ship, tài khoản ngân hàng trong trang quản trị chỉ lưu trên trình duyệt**, khách không thấy. | Cao |
+| **Phí ship, tài khoản ngân hàng trong trang quản trị chỉ lưu trên trình duyệt**, khách không thấy. | Cao |
 | **Chưa giới hạn số lần đăng nhập, tra cứu đơn, đặt hàng.** | Trung bình |
 
 Kế hoạch làm tiếp: [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md) · Thương hiệu, nội dung: [`THUONG_HIEU_VA_NOI_DUNG.md`](THUONG_HIEU_VA_NOI_DUNG.md) · Pháp lý: [`PHAP_LY_VAN_HANH.md`](PHAP_LY_VAN_HANH.md)

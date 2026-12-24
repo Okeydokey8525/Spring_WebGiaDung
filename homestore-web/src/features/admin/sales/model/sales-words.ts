@@ -1,34 +1,15 @@
-const WEEKDAYS = [
-  'Chủ nhật',
-  'Thứ Hai',
-  'Thứ Ba',
-  'Thứ Tư',
-  'Thứ Năm',
-  'Thứ Sáu',
-  'Thứ Bảy',
-];
-
-/** Tách chữ thay vì `new Date('2026-12-24')`: cách kia hiểu là giờ quốc tế, có máy lùi mất một ngày. */
-const parts = (date: string) => date.split('-').map(Number);
-
-export function shortDate(date: string): string {
-  const [, month, day] = parts(date);
-  return `${day}/${month}`;
-}
+import { dateParts, dayName, shortDate } from '@/lib/format-date';
 
 /** "1/12 đến 24/12"; `withYear` khi so với năm khác. */
 export function rangeText(from: string, to: string, withYear = false): string {
-  const year = withYear ? `/${parts(to)[0]}` : '';
+  const year = withYear ? `/${dateParts(to)[0]}` : '';
   return from === to
     ? `ngày ${shortDate(from)}${year}`
     : `${shortDate(from)} đến ${shortDate(to)}${year}`;
 }
 
 export function barName(start: string, byMonth: boolean): string {
-  const [year, month, day] = parts(start);
-  return byMonth
-    ? `Tháng ${month}`
-    : `${WEEKDAYS[new Date(year, month - 1, day).getDay()]} ${day}/${month}`;
+  return byMonth ? `Tháng ${dateParts(start)[1]}` : dayName(start);
 }
 
 /** Chữ dưới trục. Tháng có tới 31 cột nên chỉ ghi ngày 1 và các ngày chẵn 5. */
@@ -37,7 +18,7 @@ export function barTick(
   byMonth: boolean,
   barCount: number
 ): string {
-  const [, month, day] = parts(start);
+  const [, month, day] = dateParts(start);
   if (byMonth) return `T${month}`;
   if (barCount <= 7) return `${day}/${month}`;
   return day === 1 || day % 5 === 0 ? String(day) : '';

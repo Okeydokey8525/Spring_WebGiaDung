@@ -8,6 +8,7 @@ import {
   fetchPublicProductBySlug,
   fetchRelatedProducts,
 } from '@/features/catalog/data/catalog-api';
+import type { PublicProductSummary } from '@/features/catalog/model/public-product';
 import {
   categoryHref,
   findCategoryPath,
@@ -21,6 +22,9 @@ import { getShopContact } from '@/lib/config/shop';
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
 }
+
+/** Mỗi hàng 4 món: một hàng cùng loại, một hàng dùng kèm. */
+const ROW = 4;
 
 const getProduct = cache(fetchPublicProductBySlug);
 
@@ -44,9 +48,14 @@ export default async function ProductDetailPage({
   const [product, categories, related] = await Promise.all([
     getProduct(slug),
     fetchPublicCategories(),
-    fetchRelatedProducts(slug),
+    fetchRelatedProducts(slug, ROW * 3),
   ]);
   if (!product) notFound();
+
+  const isSameKind = (item: PublicProductSummary) =>
+    item.category?.slug === product.category?.slug;
+  const similar = related.filter(isSameKind).slice(0, ROW);
+  const others = related.filter((item) => !isSameKind(item)).slice(0, ROW);
 
   return (
     <Container className="pb-12 pt-1.5 lg:pb-16 lg:pt-4">
@@ -67,7 +76,8 @@ export default async function ProductDetailPage({
         contact={getShopContact()}
       />
       <ProductDetailInfo product={product} />
-      <ProductRow title="Nhà mình có cần thêm?" products={related} />
+      <ProductRow title="Món tương tự" products={similar} />
+      <ProductRow title="Nhà mình có cần thêm?" products={others} />
       <RecentlyViewed currentSlug={product.slug} />
     </Container>
   );

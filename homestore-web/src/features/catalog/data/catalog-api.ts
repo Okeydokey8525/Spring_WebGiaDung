@@ -12,6 +12,7 @@ import type {
   PublicCategoryTreeItem,
   PublicBrand,
 } from '@/features/catalog/model/public-product';
+import type { SearchReading } from '@/features/catalog/model/search-reading';
 
 const apiOrigin = (
   process.env.HOMESTORE_API_ORIGIN ?? 'http://localhost:18080'
@@ -75,9 +76,11 @@ async function getJson<T>(path: string): Promise<T | null> {
 const MAX_REQUEST_SIZE = PRODUCTS_PER_PAGE * 8;
 
 /** Mọi món từ đầu tới lượt "Xem thêm" hiện tại. Trả null khi API hỏng, để không báo nhầm là shop hết hàng. */
-export async function searchProducts(
-  filter: ProductFilter
-): Promise<{ items: PublicProductSummary[]; total: number } | null> {
+export async function searchProducts(filter: ProductFilter): Promise<{
+  items: PublicProductSummary[];
+  total: number;
+  reading: SearchReading | null;
+} | null> {
   const params = new URLSearchParams({ sort: filter.sort });
   if (filter.q) params.set('q', filter.q);
   if (filter.category) params.set('category', filter.category);
@@ -103,15 +106,17 @@ export async function searchProducts(
   return {
     items: pages.flatMap((page) => page?.items ?? []).slice(0, wanted),
     total: pages[0]?.totalElements ?? 0,
+    reading: pages[0]?.reading ?? null,
   };
 }
 
 export async function fetchRelatedProducts(
-  slug: string
+  slug: string,
+  size: number
 ): Promise<PublicProductSummary[]> {
   return (
     (await getJson<PublicProductSummary[]>(
-      `/products/${encodeURIComponent(slug)}/related?size=4`
+      `/products/${encodeURIComponent(slug)}/related?size=${size}`
     )) ?? []
   );
 }

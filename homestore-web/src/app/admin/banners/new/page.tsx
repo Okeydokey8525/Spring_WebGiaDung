@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
-import { BannerCreatePreview } from '@/components/admin/content/banner-create-preview';
+import { BannerEditor } from '@/features/admin/banners/components/banner-editor';
 
-export const metadata: Metadata = {
-  title: 'Tạo banner',
-};
+export const metadata: Metadata = { title: 'Đăng banner mới' };
 
 export default function NewBannerPage() {
-  return <BannerCreatePreview />;
+  return <BannerEditor />;
 }

@@ -8,6 +8,7 @@ import type {
   PublicProductPage,
   PublicProductSummary,
 } from '@/features/catalog/model/public-product';
+import { readingNote } from '@/features/catalog/model/search-reading';
 import { formatPriceRange } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 import { SearchIcon } from './site-icons';
@@ -16,19 +17,25 @@ const MAX_SUGGESTIONS = 6;
 
 const TYPING_PAUSE_MS = 200;
 
-async function findProducts(query: string, signal: AbortSignal): Promise<PublicProductSummary[]> {
+interface Suggestions {
+  items: PublicProductSummary[];
+  note: string;
+}
+
+async function findProducts(query: string, signal: AbortSignal): Promise<Suggestions> {
   const response = await fetch(
     `/api/backend/v1/products?size=${MAX_SUGGESTIONS}&q=${encodeURIComponent(query)}`,
     { headers: { Accept: 'application/json' }, signal }
   );
   if (!response.ok) throw new Error('Không tải được gợi ý');
-  return ((await response.json()) as PublicProductPage).items;
+  const { items, reading } = (await response.json()) as PublicProductPage;
+  return { items, note: readingNote(reading) };
 }
 
 export function SearchAutocomplete() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<PublicProductSummary[] | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -97,7 +104,7 @@ export function SearchAutocomplete() {
             if (!event.target.value.trim()) setSuggestions(null);
           }}
           onFocus={() => setIsOpen(true)}
-          placeholder="Tìm thớt, chăn, tất, bánh kẹo"
+          placeholder="Tìm chăn, tất, chảo dưới 200k"
           autoComplete="off"
           enterKeyHint="search"
           className="h-[50px] w-full rounded-[var(--radius-control)] border-0 bg-white pl-4 pr-14 text-base outline-none placeholder:text-[var(--color-muted)] focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
@@ -113,14 +120,17 @@ export function SearchAutocomplete() {
 
       {isOpen && trimmed && suggestions && (
         <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-[var(--radius-surface)] bg-white shadow-[var(--shadow-elevated)] lg:min-w-[380px]">
-          {suggestions.length === 0 ? (
+          {suggestions.items.length === 0 ? (
             <p className="p-4">
-              Chưa thấy món nào tên “{trimmed}”. Thử gõ ngắn hơn, ví dụ “chăn”.
+              Chưa thấy món nào khớp “{trimmed}”. Thử gõ ngắn hơn, ví dụ “chăn”.
             </p>
           ) : (
             <>
+              {suggestions.note && (
+                <p className="px-4 pt-3 text-[15px]">{suggestions.note}</p>
+              )}
               <ul className="max-h-[60dvh] overflow-y-auto p-2">
-                {suggestions.map((product) => (
+                {suggestions.items.map((product) => (
                   <li key={product.id}>
                     <Link
                       href={`/products/${product.slug}`}

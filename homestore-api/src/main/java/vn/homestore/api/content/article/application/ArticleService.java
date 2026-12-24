@@ -1,0 +1,177 @@
+package vn.homestore.api.content.article.application;
+
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.homestore.api.catalog.category.domain.Category;
+import vn.homestore.api.catalog.category.infrastructure.CategoryRepository;
+import vn.homestore.api.catalog.media.application.ImageStorage;
+import vn.homestore.api.catalog.product.api.PublicProductSummaryResponse;
+import vn.homestore.api.catalog.product.application.PublicProductService;
+import vn.homestore.api.common.error.InvalidRequestException;
+import vn.homestore.api.common.error.ResourceConflictException;
+import vn.homestore.api.common.error.ResourceNotFoundException;
+import vn.homestore.api.common.text.SearchText;
+import vn.homestore.api.common.text.SlugNormalizer;
+import vn.homestore.api.content.article.api.ArticlePageResponse;
+import vn.homestore.api.content.article.api.ArticlePreviewResponse;
+import vn.homestore.api.content.article.api.ArticleResponse;
+import vn.homestore.api.content.article.api.PreviewArticleRequest;
+import vn.homestore.api.content.article.api.PublicArticleResponse;
+import vn.homestore.api.content.article.api.PublicArticleSummaryResponse;
+import vn.homestore.api.content.article.api.SaveArticleRequest;
+import vn.homestore.api.content.article.domain.Article;
+import vn.homestore.api.content.article.infrastructure.ArticleRepository;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/** Days follow the clock of the machine, like banners. */
+@Service
+@Transactional(readOnly = true)
+public class ArticleService {
+
+    private static final int ADMIN_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_PRODUCTS = 8;
+    private static final int MAX_OTHERS = 3;
+    private static final int SUMMARY_LENGTH = 160;
+
+    private final ArticleRepository articleRepository;
+    private final ArticleReader articleReader;
+    private final CategoryRepository categoryRepository;
+    private final PublicProductService publicProductService;
+    private final ImageStorage imageStorage;
+
+    public ArticleService(
+            ArticleRepository articleRepository,
+            ArticleReader articleReader,
+            CategoryRepository categoryRepository,
+            PublicProductService publicProductService,
+            ImageStorage imageStorage
+    ) {
+        this.articleRepository = articleRepository;
+        this.articleReader = articleReader;
+        this.categoryRepository = categoryRepository;
+        this.publicProductService = publicProductService;
+        this.imageStorage = imageStorage;
+    }
+
+    public ArticlePageResponse<PublicArticleSummaryResponse> published(
+            String tag, int page, int size, LocalDate today) {
+        if (page < 0 || size <= 0 || size > MAX_PAGE_SIZE) {
+            throw new InvalidRequestException("Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE);
+        }
+        String wanted = tag == null || tag.isBlank() ? null : SearchText.normalize(tag);
+        return ArticlePageResponse.from(articleRepository
+                .findPublished(today, wanted, PageRequest.of(page, size))
+                .map(ArticleService::toSummary));
+    }
+
+    public PublicArticleResponse read(String slug, LocalDate today) {
+        Article article = articleRepository.findBySlugAndPublishedOnLessThanEqual(slug, today)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài này"));
+        // An empty list would make "IN ()"; no hashtag is ever blank.
+        List<String> tags = article.getTags().isEmpty() ? List.of("") : article.getTags();
+        return new PublicArticleResponse(
+                toSummary(article), article.getBody(),
+                productsIn(article.getTitle(), article.getBody(), article.getTags()),
+                articleRepository.findOthers(article.getId(), tags, today, Limit.of(MAX_OTHERS)).stream()
+                        .map(ArticleService::toSummary).toList());
+    }
+
+    public ArticlePageResponse<ArticleResponse> list(int page, LocalDate today) {
+        return ArticlePageResponse.from(articleRepository
+                .findAllByOrderByPublishedOnDescIdDesc(PageRequest.of(Math.max(0, page), ADMIN_PAGE_SIZE))
+                .map(article -> toResponse(article, today)));
+    }
+
+    public ArticleResponse get(Long id, LocalDate today) {
+        return toResponse(find(id), today);
+    }
+
+    public ArticlePreviewResponse preview(PreviewArticleRequest request) {
+        List<String> found = articleReader.read(request.title(), request.body(), null, kindsOnSale()).tags();
+        return new ArticlePreviewResponse(found, productsIn(
+                request.title(), request.body(), request.tags() != null ? request.tags() : found));
+    }
+
+    @Transactional
+    public ArticleResponse create(SaveArticleRequest request, LocalDate today) {
+        String slug = SlugNormalizer.normalize(request.title());
+        if (slug.isEmpty()) {
+            throw new InvalidRequestException("Tên bài phải có chữ.");
+        }
+        // Also stops a repeated tap from posting the same article twice.
+        if (articleRepository.existsBySlug(slug)) {
+            throw new ResourceConflictException("Đã có bài tên này. Đổi tên khác, hoặc mở bài cũ ra sửa.");
+        }
+        return save(new Article(slug), request, today);
+    }
+
+    @Transactional
+    public ArticleResponse update(Long id, SaveArticleRequest request, LocalDate today) {
+        return save(find(id), request, today);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        articleRepository.delete(find(id));
+    }
+
+    private ArticleResponse save(Article article, SaveArticleRequest request, LocalDate today) {
+        if (request.coverImageUrl() != null && !imageStorage.holds(request.coverImageUrl())) {
+            throw new InvalidRequestException("Ảnh chưa tải lên xong. Chọn lại ảnh đó.");
+        }
+        List<String> tags = request.tags() != null
+                ? request.tags().stream().map(SearchText::normalize).distinct().toList()
+                : articleReader.read(request.title(), request.body(), null, kindsOnSale()).tags();
+        article.update(request.title().strip(), request.body().strip(), request.coverImageUrl(), tags,
+                request.publishedOn());
+        return toResponse(articleRepository.saveAndFlush(article), today);
+    }
+
+    private List<PublicProductSummaryResponse> productsIn(String title, String body, List<String> tags) {
+        ArticleReader.Reading reading = articleReader.read(title, body, tags, kindsOnSale());
+        return publicProductService.listMentionedProducts(
+                reading.kinds(), String.join(" ", title, body, String.join(" ", tags)), MAX_PRODUCTS);
+    }
+
+    private List<ArticleReader.Kind> kindsOnSale() {
+        List<Long> ids = categoryRepository.countActiveProducts().stream()
+                .map(CategoryRepository.ProductCount::getCategoryId)
+                .toList();
+        return categoryRepository.findAllById(ids).stream()
+                .filter(Category::isActive)
+                .map(category -> new ArticleReader.Kind(category.getId(), category.getName()))
+                .toList();
+    }
+
+    private Article find(Long id) {
+        return articleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài này"));
+    }
+
+    private static ArticleResponse toResponse(Article article, LocalDate today) {
+        return new ArticleResponse(
+                article.getId(), article.getTitle(), article.getSlug(), article.getBody(),
+                article.getCoverImageUrl(), article.getTags(), article.getPublishedOn(),
+                article.getPublishedOn().isAfter(today));
+    }
+
+    private static PublicArticleSummaryResponse toSummary(Article article) {
+        return new PublicArticleSummaryResponse(
+                article.getTitle(), article.getSlug(), summaryOf(article.getBody()),
+                article.getCoverImageUrl(), article.getTags(), article.getPublishedOn());
+    }
+
+    private static String summaryOf(String body) {
+        String text = body.replaceAll("#[\\p{L}\\p{N}_]+", " ").replaceAll("\\s+", " ").strip();
+        if (text.length() <= SUMMARY_LENGTH) {
+            return text;
+        }
+        int end = text.lastIndexOf(' ', SUMMARY_LENGTH);
+        return text.substring(0, end > 0 ? end : SUMMARY_LENGTH) + "…";
+    }
+}

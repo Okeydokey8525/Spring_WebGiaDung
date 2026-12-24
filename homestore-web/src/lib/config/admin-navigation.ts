@@ -12,11 +12,13 @@ export const adminDailyNavigation = [
 ] as const satisfies readonly AdminNavItem[];
 
 /**
- * Việc thỉnh thoảng mới làm. Trang chưa lưu được vào máy chủ (banner, trang chủ, cài đặt, thanh toán, hình ảnh, giá)
+ * Việc thỉnh thoảng mới làm. Trang chưa lưu được vào máy chủ (trang chủ, cài đặt, thanh toán, hình ảnh, giá)
  * không đưa vào đây, để chủ shop khỏi nhập rồi tưởng khách đã thấy.
  */
 export const adminOtherNavigation: readonly AdminNavItem[] = [
   { href: '/admin/sales', label: 'Số liệu' },
+  { href: '/admin/articles', label: 'Tin tức' },
+  { href: '/admin/banners', label: 'Banner' },
   { href: '/admin/categories', label: 'Danh mục' },
   { href: '/admin/brands', label: 'Hãng' },
   { href: '/admin/customers', label: 'Khách hàng' },

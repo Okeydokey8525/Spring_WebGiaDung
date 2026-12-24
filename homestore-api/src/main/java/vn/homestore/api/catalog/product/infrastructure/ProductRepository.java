@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import vn.homestore.api.catalog.product.domain.Product;
 import vn.homestore.api.catalog.product.domain.ProductStatus;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
@@ -19,4 +21,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> findAllByStatus(ProductStatus status, Pageable pageable);
 
     Optional<Product> findBySlugAndStatus(String slug, ProductStatus status);
+
+    List<Product> findAllBySlugInAndStatus(Collection<String> slugs, ProductStatus status);
 }

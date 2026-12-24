@@ -24,6 +24,7 @@ import {
   productsHref,
   type SearchParams,
 } from '@/features/catalog/model/product-filter';
+import { readingNote } from '@/features/catalog/model/search-reading';
 import { getShopContact } from '@/lib/config/shop';
 
 const ALL_GOODS = 'Tất cả các món';
@@ -58,6 +59,7 @@ export default async function ProductsPage({
   const path = findCategoryPath(categories, filter.category);
   const category = path.at(-1);
   const total = result?.total ?? 0;
+  const note = total > 0 ? readingNote(result?.reading) : '';
   const narrowedBy = [filter.price, filter.brand, filter.inStock].filter(
     Boolean
   ).length;
@@ -82,12 +84,10 @@ export default async function ProductsPage({
           ...(filter.q || category
             ? [{ href: '/products', label: ALL_GOODS }]
             : []),
-          ...path
-            .slice(0, -1)
-            .map(({ slug, name }) => ({
-              href: categoryHref(slug),
-              label: name,
-            })),
+          ...path.slice(0, -1).map(({ slug, name }) => ({
+            href: categoryHref(slug),
+            label: name,
+          })),
         ]}
       />
 
@@ -102,6 +102,8 @@ export default async function ProductsPage({
           isSeasonal={Boolean(category) && path[0]?.id === categories[0]?.id}
         />
       )}
+
+      {note && <p className="mt-2 max-w-[60ch] text-lg">{note}</p>}
 
       {!filter.q && chips.length > 1 && (
         <nav aria-label="Danh mục" className="mt-4">
@@ -188,7 +190,7 @@ export default async function ProductsPage({
           title={filter.q ? 'Chưa thấy món này' : 'Chỗ này chưa có món nào'}
           hint={
             filter.q
-              ? 'Thử gõ ngắn hơn, ví dụ “chăn” hoặc “rổ”, hoặc xem hết hàng trong shop.'
+              ? 'Thử gõ ngắn hơn, ví dụ “chăn” hoặc “chảo dưới 200k”, hoặc xem hết hàng trong shop.'
               : 'Shop chưa đăng món nào ở đây. Mời bạn xem các món khác.'
           }
           action={{ href: '/products', label: 'Xem tất cả các món' }}

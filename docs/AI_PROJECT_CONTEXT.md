@@ -34,10 +34,10 @@ Bối cảnh: dự án dùng tiếng Việt cho toàn bộ UI và một phần m
 | Upload file thật | `admin/media/page.tsx:46` input `disabled`; `product_media.url` là chuỗi do client gửi (`CreateProductMediaRequest`) |
 | Wishlist server-side | `wishlist-context.tsx:26` localStorage |
 | Địa chỉ server-side | `customer-address-manager.tsx:38` localStorage |
-| Banner / homepage section server-side | `admin-banners-table.tsx:80`, `admin-homepage-sections-manager.tsx:58` localStorage |
+| Homepage section server-side | `admin-homepage-sections-manager.tsx:58` localStorage |
 | Cài đặt cửa hàng server-side | `admin-store-settings-form.tsx:44,62` localStorage |
 | Quên mật khẩu / reset mật khẩu | `forgot-password/page.tsx:18`, `reset-password/page.tsx:32` — `setTimeout` giả. **Backend không có endpoint nào** |
-| Đa tenant / multi-branch | Không có cột tenant/branch nào trong 15 bảng |
+| Đa tenant / multi-branch | Không có cột tenant/branch nào trong 19 bảng |
 | CI/CD, Dockerfile | `.github/` không tồn tại; không có `Dockerfile` nào |
 | Test frontend | `package.json:5-13` không có script `test`, devDependencies không có test runner |
 
@@ -78,7 +78,7 @@ flowchart TD
     V -->|fail| G[GlobalExceptionHandler<br/>→ problem+json]
     V -->|ok| SV[Service<br/>application/]
     SV --> RP[Repository<br/>infrastructure/]
-    RP --> DB[(SQL Server<br/>15 bảng)]
+    RP --> DB[(SQL Server<br/>19 bảng)]
     DB --> RP
     RP --> SV
     SV --> D[Response DTO record]
@@ -126,12 +126,15 @@ gọi `inventoryService.adjustStock(variantId, new AdjustStockRequest(quantity))
 
 Token đến từ header `X-Cart-Token` → cookie `HOMESTORE_CART_TOKEN` → UUID mới (`CartController.java:98-122`).
 
-## 8. Domain model (15 bảng)
+## 8. Domain model (19 bảng)
 
 ```mermaid
 erDiagram
     categories ||--o{ categories : parent_id
     categories ||--o{ products : FK_products_category
+    categories ||--o{ banners : FK_banners_category
+    products ||--o{ banners : FK_banners_product
+    articles ||--o{ article_tags : FK_article_tags_article
     brands ||--o{ products : FK_products_brand
     products ||--o{ product_variants : FK_product_variants_product
     products ||--o{ product_media : FK_product_media_product
@@ -154,12 +157,12 @@ erDiagram
 ```
 
 **Quan sát quan trọng:** mọi FK đều `ON DELETE NO ACTION` hoặc `SET NULL` — **không FK nào `ON DELETE CASCADE` trừ**
-`FK_cart_items_cart` và `FK_order_items_order`. Sản phẩm/variant **không bao giờ bị xoá cứng** khi còn tham chiếu.
+`FK_cart_items_cart`, `FK_order_items_order` và `FK_article_tags_article`. Sản phẩm/variant **không bao giờ bị xoá cứng** khi còn tham chiếu.
 
 ## 9. Database tổng quan
 
 - Engine: **Microsoft SQL Server 2022**, chạy trong Docker (`infrastructure/docker-compose.yml:3`)
-- Migration: **Flyway**, `classpath:db/migration`, **15 file V1–V15** đã apply
+- Migration: **Flyway**, `classpath:db/migration`, **18 file V1–V18** đã apply
 - Hibernate: `ddl-auto: none` (`application.yaml:28`) — Hibernate **không** được tạo schema
 - Tách credential: app chạy `homestore_app`, Flyway chạy `homestore_migrator` (`application.yaml:13,19`)
 - Chi tiết: [`AI_DATABASE.md`](AI_DATABASE.md)

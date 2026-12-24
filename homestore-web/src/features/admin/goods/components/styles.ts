@@ -16,5 +16,9 @@ export const pageTitle =
  */
 export const inputBox = `min-h-[52px] w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-white px-3.5 text-[17px] aria-invalid:border-[var(--color-price)] focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand)]`;
 
+/** Nhãn bọc ô radio: bấm cả ô để chọn. */
+export const choiceChip =
+  'grid min-h-12 cursor-pointer place-items-center rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] px-4 font-medium hover:border-[var(--color-brand)] has-checked:border-[var(--color-brand)] has-checked:bg-[var(--color-brand)] has-checked:text-white has-focus-visible:ring-3 has-focus-visible:ring-[var(--color-focus-ring)] has-focus-visible:ring-offset-2';
+
 export const errorBox =
   'rounded-[var(--radius-control)] bg-[var(--color-accent-warm)] px-4 py-3 font-medium';

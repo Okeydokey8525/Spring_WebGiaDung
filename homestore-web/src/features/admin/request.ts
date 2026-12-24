@@ -30,6 +30,7 @@ export async function adminRequest<T>(
     throw new AdminError('Mạng đang chậm hoặc mất. Kiểm tra mạng rồi bấm lại.');
   }
 
+  if (response.status === 204) return undefined as T;
   if (response.ok) return (await response.json()) as T;
   if (response.status === 401 || response.status === 403)
     throw new AdminError(

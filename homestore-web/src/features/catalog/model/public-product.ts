@@ -1,3 +1,5 @@
+import type { SearchReading } from './search-reading';
+
 export interface PublicCategory {
   id: number;
   name: string;
@@ -112,4 +114,6 @@ export interface PublicProductPage {
   size: number;
   totalElements: number;
   totalPages: number;
+  /** Không có khi khách không gõ gì. */
+  reading?: SearchReading | null;
 }

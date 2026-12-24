@@ -6,6 +6,7 @@ import { SHOP_NAME } from '@/lib/config/shop';
 // Trang giao hàng, đổi trả, bảo vệ thông tin khách: thêm vào đây khi chủ shop đã chốt nội dung.
 const footerLinks = [
   { href: '/products', label: 'Tất cả các món' },
+  { href: '/news', label: 'Tin tức' },
   { href: '/orders', label: 'Tra cứu đơn hàng' },
   { href: '/cart', label: 'Giỏ hàng' },
   { href: '/account', label: 'Tài khoản' },

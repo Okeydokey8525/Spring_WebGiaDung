@@ -26,6 +26,7 @@ import vn.homestore.api.catalog.variant.domain.VariantStatus;
 import vn.homestore.api.catalog.variant.infrastructure.ProductVariantRepository;
 import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
+import vn.homestore.api.common.text.SearchText;
 import vn.homestore.api.inventory.domain.InventoryItem;
 import vn.homestore.api.inventory.domain.InventoryStatus;
 import vn.homestore.api.inventory.infrastructure.InventoryRepository;
@@ -42,8 +43,11 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class PublicProductService {
 
+    private static final int MAX_VIEWED = 8;
+
     private final ProductRepository productRepository;
     private final ProductSearchRepository productSearchRepository;
+    private final ProductFinder productFinder;
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final ProductMediaRepository productMediaRepository;
@@ -54,6 +58,7 @@ public class PublicProductService {
     public PublicProductService(
             ProductRepository productRepository,
             ProductSearchRepository productSearchRepository,
+            ProductFinder productFinder,
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
             ProductMediaRepository productMediaRepository,
@@ -63,6 +68,7 @@ public class PublicProductService {
     ) {
         this.productRepository = productRepository;
         this.productSearchRepository = productSearchRepository;
+        this.productFinder = productFinder;
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.productMediaRepository = productMediaRepository;
@@ -82,23 +88,45 @@ public class PublicProductService {
             throw new InvalidRequestException("Minimum price cannot be greater than maximum price");
         }
 
-        ProductSearchRepository.Result result = productSearchRepository.search(filter, page, size);
+        ProductFinder.Found found = productFinder.find(filter, page, size);
+        ProductSearchRepository.Result result = found.result();
         return new PublicProductPageResponse(
                 summarize(result.productIds()),
                 page,
                 size,
                 result.total(),
-                Math.toIntExact((result.total() + size - 1) / size)
+                Math.toIntExact((result.total() + size - 1) / size),
+                found.reading()
         );
     }
 
     public List<PublicProductSummaryResponse> listRelatedProducts(String slug, int size) {
+        requireRowSize(size);
+        Product product = productRepository.findBySlugAndStatus(slug.trim(), ProductStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Active product not found with slug: " + slug));
+        return summarize(productSearchRepository.findNearest(List.of(product.getId()), size));
+    }
+
+    /** Slugs that are no longer on sale are skipped, because the list comes from an old visit. */
+    public List<PublicProductSummaryResponse> suggestProducts(List<String> viewedSlugs, int size) {
+        requireRowSize(size);
+        List<Long> viewed = productRepository.findAllBySlugInAndStatus(
+                        viewedSlugs.stream().limit(MAX_VIEWED).toList(), ProductStatus.ACTIVE).stream()
+                .map(Product::getId)
+                .toList();
+        return viewed.isEmpty() ? List.of() : summarize(productSearchRepository.findNearest(viewed, size));
+    }
+
+    /** @param kinds categories the text talks about, with how strongly */
+    public List<PublicProductSummaryResponse> listMentionedProducts(Map<Long, Integer> kinds, String text, int size) {
+        requireRowSize(size);
+        return summarize(productSearchRepository.findMentioned(kinds, SearchText.normalize(text), size));
+    }
+
+    private static void requireRowSize(int size) {
         if (size <= 0 || size > 12) {
             throw new InvalidRequestException("Related product count must be between 1 and 12");
         }
-        Product product = productRepository.findBySlugAndStatus(slug.trim(), ProductStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Active product not found with slug: " + slug));
-        return summarize(productSearchRepository.findRelated(product.getId(), size));
     }
 
     /** Loads the products of one page and everything their cards show, keeping the order of {@code productIds}. */

@@ -1,0 +1,33 @@
+import { formatVND } from '@/lib/format-currency';
+
+/** Máy chủ hiểu câu khách gõ thế nào; xem SearchReadingResponse. */
+export interface SearchReading {
+  words: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  match: 'EXACT' | 'SIMILAR' | 'OTHER_PRICE' | 'SOLD_OUT';
+}
+
+function priceWords({ minPrice, maxPrice }: SearchReading): string {
+  if (minPrice && maxPrice)
+    return `từ ${formatVND(minPrice)} đến ${formatVND(maxPrice)}`;
+  if (minPrice) return `từ ${formatVND(minPrice)} trở lên`;
+  return maxPrice ? `từ ${formatVND(maxPrice)} trở xuống` : '';
+}
+
+/** Một câu nói lại cho khách biết đang xem gì; rỗng khi tìm đúng như chữ đã gõ. */
+export function readingNote(reading: SearchReading | null | undefined): string {
+  if (!reading) return '';
+  const price = priceWords(reading);
+  const goods = reading.words ? `“${reading.words}”` : 'món nào';
+  switch (reading.match) {
+    case 'OTHER_PRICE':
+      return `Chưa có ${goods} ${price}. Đây là món cùng loại ở giá khác.`;
+    case 'SOLD_OUT':
+      return `Đang hết ${goods}. Gọi hoặc nhắn shop để hỏi ngày có hàng.`;
+    case 'SIMILAR':
+      return `Chưa có món đúng hết chữ ${goods}. Đây là những món gần nhất.`;
+    default:
+      return price ? `Chỉ lấy món giá ${price}.` : '';
+  }
+}

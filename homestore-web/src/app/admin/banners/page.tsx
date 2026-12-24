@@ -1,21 +1,24 @@
 import type { Metadata } from 'next';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AdminBannersTable } from '@/features/admin/banners/components/admin-banners-table';
+import Link from 'next/link';
+import { BannerList } from '@/features/admin/banners/components/banner-list';
+import {
+  mainButton,
+  pageTitle,
+} from '@/features/admin/goods/components/styles';
 
-export const metadata: Metadata = {
-  title: 'Quản lý Banner',
-};
+export const metadata: Metadata = { title: 'Banner' };
 
 export default function AdminBannersPage() {
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Nội dung"
-        title="Quản lý Banner Quảng cáo"
-        description="Quản trị các banner khuyến mãi, slider trang chủ, thanh thông báo và vị trí hiển thị trên Storefront."
-      />
-
-      <AdminBannersTable />
-    </div>
+    <>
+      <h1 className={pageTitle}>Banner</h1>
+      <Link
+        href="/admin/banners/new"
+        className={`${mainButton} mt-5 w-full sm:w-auto`}
+      >
+        Đăng banner mới
+      </Link>
+      <BannerList />
+    </>
   );
 }

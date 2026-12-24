@@ -250,6 +250,8 @@ stateDiagram-v2
 | O18 | Nhận đơn và phí ship lưu cùng lúc; chỉ từ `PENDING`; gọi lại với cùng phí thì không đổi gì, khác phí thì 409 | `OrderService.adminConfirmOrder()` |
 | O19 | `CANCELLED` + `PAID` = shop còn nợ khách tiền, nằm trong mục Cần làm tới khi thành `REFUNDED`; bước này không hoàn kho lần nữa | `OrderBoardRepository` |
 | O20 | Doanh thu = tiền hàng của đơn `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, theo ngày đặt; không gồm phí ship, đơn `PENDING`, đơn `CANCELLED` | `SalesRepository` |
+| O21 | Banner hiện từ ngày đầu tới hết ngày cuối (trống = tới khi gỡ), tối đa 3 cái bắt đầu gần nhất; món đã ẩn hoặc danh mục đã tắt thì banner mở tất cả các món | `BannerService`, `BannerRepository.findShowing()` |
+| O22 | Bài viết hiện từ `published_on`; ngày ở tương lai là hẹn đăng. Món dưới bài tính lại mỗi lần mở (tối đa 8), bài khác lấy theo hashtag chung (tối đa 3) | `ArticleService`, `ArticleReader` |
 | O17 | SĐT chuẩn hóa về dạng `0xxxxxxxxx`; email và quận/huyện không bắt buộc | `PhoneNumbers`, `CheckoutRequest` |
 
 ### 6.2 Hoàn kho đúng một lần
@@ -492,7 +494,9 @@ taxonomy tĩnh và fixture không còn trang nào dùng.
 | Từ đồng nghĩa | `SearchTerm.SAME_GOODS` ("chăn" = "mền"); chỉ khớp cả từ, để "vớ" không ra "vớt" |
 | Danh mục | Gồm cả danh mục con đang bật; `productCount` cũng đếm như vậy. Danh mục 0 món bị ẩn ở trang khách |
 | Bán chạy | Tổng số lượng trong đơn không hủy, 30 ngày gần nhất |
-| Món liên quan | Còn hàng trước; điểm: cùng loại 40, cùng nhóm 15, mua cùng 10 mỗi đơn (tối đa 30), chung thuộc tính 5 (tối đa 15), giá lệch dưới 30% 10; thiếu thì lấy món mới nhất |
+| Giá trong câu tìm | "dưới 300k", "trên 1tr5", "từ 100 đến 200 nghìn"; "khoảng" hoặc chỉ ghi giá thì cộng trừ 20%. Cỡ ("26 cm") không phải giá. Luật nằm ở `ShoppingQuery` |
+| Không có món đúng | Thử sửa chữ, rồi món hết hàng, món giá khác, món gần giống; `reading.match` cho biết đang ở mức nào, trang phải ghi ra |
+| Món gần nhất (`findNearest`) | Còn hàng trước; điểm: cùng loại 40, cùng nhóm 15, chữ giống nhau tới 30 (TF-IDF của tên và mô tả ngắn), mua cùng 10 mỗi đơn (tối đa 30), chung thuộc tính 5 (tối đa 15), giá lệch dưới 30% 10 |
 | Giá 0 | Coi là chưa có giá: hiện "Liên hệ", xếp cuối, không cho thêm vào giỏ ở trang khách |
 
 ## 12. Quy tắc không có state machine

@@ -32,6 +32,7 @@ export function CategoryMenu({
   const close = () => dialogRef.current?.close();
 
   const otherLinks = [
+    { href: '/news', label: 'Tin tức' },
     { href: '/orders', label: 'Tra cứu đơn hàng' },
     { href: '/account', label: isSignedIn ? 'Tài khoản' : 'Đăng nhập' },
     ...(isAdmin ? [{ href: '/admin', label: 'Quản trị' }] : []),

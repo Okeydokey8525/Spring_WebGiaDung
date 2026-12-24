@@ -106,7 +106,8 @@ class ProductSearchIntegrationTests {
 
         search("%").andExpect(names()).andExpect(jsonPath("$.totalElements").value(0));
         search("[a-z]_").andExpect(names());
-        search("thớt'; DROP TABLE products --").andExpect(names());
+        search("thớt'; DROP TABLE products --").andExpect(names("Thớt nhựa"))
+                .andExpect(jsonPath("$.reading.match").value("SIMILAR"));
     }
 
     @Test
@@ -140,6 +141,53 @@ class ProductSearchIntegrationTests {
                 .andExpect(names("Vừa", "Đắt"));
         mockMvc.perform(get("/api/v1/products").param("inStock", "true").param("sort", "price-desc"))
                 .andExpect(names("Đắt", "Rẻ", "Chưa có giá"));
+    }
+
+    @Test
+    void shouldUnderstandThePriceInTheText() throws Exception {
+        product(pans, "Chảo gang", 350_000, 5);
+        product(pans, "Chảo chống dính", 145_000, 5);
+        product(boards, "Thớt nghiến", 420_000, 5);
+
+        search("cái chảo trên 300.000").andExpect(names("Chảo gang"))
+                .andExpect(jsonPath("$.reading.words").value("chảo"))
+                .andExpect(jsonPath("$.reading.minPrice").value(300_000))
+                .andExpect(jsonPath("$.reading.match").value("EXACT"));
+        search("chao duoi 300k").andExpect(names("Chảo chống dính"));
+        search("sản phẩm trên 300k").andExpect(names("Thớt nghiến", "Chảo gang"));
+        search("chảo rẻ nhất").andExpect(names("Chảo chống dính", "Chảo gang"));
+        mockMvc.perform(get("/api/v1/products").param("q", "chảo trên 100k").param("maxPrice", "200000"))
+                .andExpect(names("Chảo chống dính"));
+        list("sort", "default").andExpect(jsonPath("$.reading").doesNotExist());
+    }
+
+    @Test
+    void shouldOfferTheClosestGoodsWhenNothingFits() throws Exception {
+        product(pans, "Chảo chống dính", 145_000, 5);
+        product(pans, "Chảo gang đỏ", 90_000, 5);
+        product(boards, "Thớt đỏ", 50_000, 5);
+
+        search("chảo trên 2 triệu").andExpect(names("Chảo gang đỏ", "Chảo chống dính"))
+                .andExpect(jsonPath("$.reading.match").value("OTHER_PRICE"));
+        search("chảo sâu lòng màu đỏ").andExpect(names("Chảo gang đỏ", "Chảo chống dính"))
+                .andExpect(jsonPath("$.reading.words").value("chảo sâu lòng màu đỏ"))
+                .andExpect(jsonPath("$.reading.match").value("SIMILAR"));
+        search("tủ lạnh").andExpect(names());
+
+        product(kitchen, "Rổ nhựa", 30_000, 0);
+        search("rổ còn hàng").andExpect(names("Rổ nhựa")).andExpect(jsonPath("$.reading.match").value("SOLD_OUT"));
+    }
+
+    @Test
+    void shouldForgiveTypingSlips() throws Exception {
+        product(pans, "Chảo chống dính", 145_000, 5);
+        product(boards, "Thớt nghiến", 50_000, 5);
+        product(bedding, "Chăn nỉ", 185_000, 5);
+
+        search("chaor chong dinnh").andExpect(names("Chảo chống dính"))
+                .andExpect(jsonPath("$.reading.match").value("EXACT"));
+        search("thowts").andExpect(names("Thớt nghiến"));
+        search("mềnn").andExpect(names("Chăn nỉ"));
     }
 
     @Test
@@ -186,6 +234,22 @@ class ProductSearchIntegrationTests {
                 .andExpect(jsonPath("$[*].name", contains("Tất len", "Thớt gỗ")));
 
         mockMvc.perform(get("/api/v1/products/khong-co/related")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldSuggestGoodsCloseToEverythingViewed() throws Exception {
+        Product gang = product(pans, "Chảo gang sâu lòng", 150_000, 5);
+        Product nonStick = product(pans, "Chảo chống dính", 145_000, 5);
+        product(pans, "Chảo chống dính sâu lòng", 160_000, 5);
+        product(bedding, "Chăn nỉ", 185_000, 5);
+        product(pans, "Vung kính", 40_000, 5);
+
+        mockMvc.perform(get("/api/v1/products/suggestions").param("viewed", gang.getSlug(), nonStick.getSlug(), "da-go"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", contains("Chảo chống dính sâu lòng", "Vung kính", "Chăn nỉ")));
+        mockMvc.perform(get("/api/v1/products/suggestions").param("viewed", "da-go"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", empty()));
+        mockMvc.perform(get("/api/v1/products/suggestions")).andExpect(status().isBadRequest());
     }
 
     private ResultActions search(String query) throws Exception {

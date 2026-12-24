@@ -15,3 +15,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Ảnh gốc của banner, mỗi tệp gần 7 MB; bản đã cắt nằm ở homestore-web/public/anh-banner
+anh-banner-goc/
