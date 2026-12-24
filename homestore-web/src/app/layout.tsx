@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Be_Vietnam_Pro, Phudu } from 'next/font/google';
 import './globals.css';
 import { SHOP_NAME } from '@/lib/config/shop';
+import { absoluteUrl, siteUrl } from '@/lib/seo';
 import { CartProvider } from '@/features/cart/context/cart-context';
 import { WishlistProvider } from '@/features/wishlist/context/wishlist-context';
 
@@ -19,6 +20,8 @@ const phudu = Phudu({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(absoluteUrl('/')),
+  robots: siteUrl ? undefined : { index: false, follow: false },
   title: { default: SHOP_NAME, template: `%s | ${SHOP_NAME}` },
   description:
     'Đồ dùng trong nhà, giao tận nơi: đồ bếp, chăn, tất, đồ dọn dẹp, bánh kẹo.',

@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import Link from 'next/link';
 import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import type { PublicCategoryTreeItem } from '@/features/catalog/model/public-product';
+import { DISCOUNTS_HREF } from '@/features/catalog/model/product-filter';
 import type { ShopContact } from '@/lib/config/shop';
 import { CATEGORY_MENU_ID } from './category-menu-button';
 import { ChatIcon, CloseIcon, PhoneIcon } from './site-icons';
@@ -14,6 +15,7 @@ const focusRing =
 interface CategoryMenuProps {
   categories: PublicCategoryTreeItem[];
   contact: ShopContact;
+  hasSale: boolean;
   isAdmin: boolean;
   isSignedIn: boolean;
 }
@@ -25,6 +27,7 @@ interface CategoryMenuProps {
 export function CategoryMenu({
   categories,
   contact,
+  hasSale,
   isAdmin,
   isSignedIn,
 }: CategoryMenuProps) {
@@ -68,6 +71,14 @@ export function CategoryMenu({
       </div>
 
       <div className="px-4 pb-10 pt-2 lg:px-6 lg:pb-6">
+        {hasSale && (
+          <Link
+            href={DISCOUNTS_HREF}
+            className={`mt-2 flex min-h-14 items-center rounded-[var(--radius-surface)] bg-[var(--color-price)] px-4 font-editorial text-[23px] font-bold leading-tight text-white hover:bg-[#9d1a35] lg:mt-3 ${focusRing}`}
+          >
+            Hàng đang giảm giá
+          </Link>
+        )}
         <ul className="grid lg:grid-cols-2 lg:gap-x-10">
           {categories.map((category) => {
             const children = category.children ?? [];

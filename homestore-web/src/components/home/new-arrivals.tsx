@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import { QuickAddButton } from '@/features/cart/components/quick-add-button';
 import type { PublicProductSummary } from '@/features/catalog/model/public-product';
-import { formatStartingPrice } from '@/lib/format-currency';
+import { formatStartingPrice, formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 
 const linkFocus =
@@ -61,8 +61,18 @@ export function NewArrivals({ products }: { products: PublicProductSummary[] }) 
                     {product.name}
                   </Link>
                 </h3>
-                <p className="mt-1 font-editorial text-[25px] font-bold leading-[1.1] text-[var(--color-price)]">
-                  {formatStartingPrice(product.priceRange)}
+                <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-editorial text-[25px] font-bold leading-[1.1] text-[var(--color-price)]">
+                    {formatStartingPrice(product.priceRange)}
+                  </span>
+                  {product.priceRange?.minCompareAtPrice &&
+                  product.priceRange.minCompareAtPrice >
+                    product.priceRange.minPrice ? (
+                    <s className="text-[15px] text-[var(--color-muted)]">
+                      <span className="sr-only">Giá cũ </span>
+                      {formatVND(product.priceRange.minCompareAtPrice)}
+                    </s>
+                  ) : null}
                 </p>
               </div>
 

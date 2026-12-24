@@ -11,6 +11,7 @@ export interface PublicBanner {
   phoneImageUrl: string;
   categorySlug: string | null;
   productSlug: string | null;
+  opensDiscounts: boolean;
   endsOn: string | null;
 }
 

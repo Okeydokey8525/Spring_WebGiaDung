@@ -11,10 +11,10 @@
 | Cổng | `1433` |
 | Database | `HomeStoreDb` |
 | Schema | `dbo` |
-| **Số bảng** | **19** |
-| Khoá ngoại | **25** |
-| Index | **30** |
-| Công cụ migration | **Flyway** — **20** file `V1`…`V20`, đã áp dụng hết |
+| **Số bảng** | **22** |
+| Khoá ngoại | **27** |
+| Index | **32** |
+| Công cụ migration | **Flyway** — **21** file `V1`…`V21`, đã áp dụng hết |
 | Dữ liệu mẫu | **KHÔNG có** — phải nhập tay |
 
 **Không có** cột nào cho "chi nhánh" hay "nhiều chủ cửa hàng". Đây là mô hình một cửa hàng.
@@ -378,7 +378,7 @@ trước. Hiện chưa có công cụ hỗ trợ việc này trong giao diện q
 ### 5.1 Trước khi viết
 
 ```text
-□ Migration kế tiếp là V21 (V1…V20 đã áp dụng hết)
+□ Migration kế tiếp là V22 (V1…V21 đã áp dụng hết)
 □ Đọc lại schema hiện tại trong database để chắc chắn
 □ Nếu thêm cột enum mới → kèm ràng buộc CHECK
 □ Nếu đổi tên constraint → kiểm tra code có dò tên cũ không

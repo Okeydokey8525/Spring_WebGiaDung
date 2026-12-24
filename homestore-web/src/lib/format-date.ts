@@ -23,9 +23,16 @@ export function dayName(date: string): string {
   return `${WEEKDAYS[new Date(year, month - 1, day).getDay()]} ${day}/${month}`;
 }
 
-/** Hôm nay theo giờ của máy đang dùng, dạng "2026-12-24". */
-export function todayDate(): string {
-  const now = new Date();
+function toText(date: Date): string {
   const two = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** Hôm nay theo giờ của máy đang dùng, dạng "2026-12-24". */
+export const todayDate = () => toText(new Date());
+
+/** "2026-12-27" từ "2026-12-24" và 3. */
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = dateParts(date);
+  return toText(new Date(year, month - 1, day + days));
 }

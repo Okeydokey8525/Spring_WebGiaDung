@@ -99,6 +99,10 @@ Nguồn: `homestore-api/src/main/resources/application.yaml:1-29`
 | Tên | Bắt buộc | Mặc định | Mục đích |
 |---|---|---|---|
 | `HOMESTORE_API_ORIGIN` | Không | `http://localhost:18080` | Địa chỉ máy chủ API |
+| `HOMESTORE_SITE_URL` | Khi đưa lên mạng | Trống | Địa chỉ thật của web, ví dụ `https://ten-mien.vn`. Đặt **trước khi build**. Trống thì `robots.txt` chặn hết và mọi trang là `noindex` |
+
+> Banner, bài hẹn ngày và đợt giảm giá tính ngày theo đồng hồ máy chủ. Máy chủ phải chạy giờ Việt Nam
+> (`TZ=Asia/Ho_Chi_Minh`) cho cả API và web, nếu không đợt giảm giá bắt đầu và kết thúc lệch 7 tiếng.
 
 Nguồn: `homestore-web/.env.example:1`
 

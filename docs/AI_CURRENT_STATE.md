@@ -17,7 +17,7 @@ giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chí
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test` | **296/296 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `.\mvnw.cmd -B -o test` | **315/315 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
 | `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
@@ -59,7 +59,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 
 | # | Hạng mục | Bằng chứng | Test cover |
 |---|---|---|---|
-| 1 | Flyway foundation, 20 migration, tách credential | `db/migration/V1..V20`, `application.yaml:16-24` | — |
+| 1 | Flyway foundation, 21 migration, tách credential | `db/migration/V1..V21`, `application.yaml:16-24` | — |
 | 2 | Category phân cấp + chặn cycle | `CategoryService.validateNoCycle()` `:231-254` | `CategoryIntegrationTests` (16) |
 | 3 | Brand + validate website URL | `BrandService.validateWebsiteUrl()` `:170-191` | `BrandIntegrationTests` (20) |
 | 4 | Attribute + AttributeValue | `AttributeService` | `AttributeIntegrationTests` (24) |
@@ -85,6 +85,8 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 24 | 8 ảnh banner có sẵn | `public/anh-banner/`, `features/admin/banners/model/stock-pictures.ts` | — |
 | 25 | Ảnh giữa bài, chuyên mục | `ArticleBody`, `ArticleTopic`, `features/admin/articles/components/body-editor.tsx` | `ArticleIntegrationTests` (9), `ArticleReaderTests` (8) |
 | 26 | Thông tin shop, mã QR nhận tiền, công tắc đặt hàng | `shop/`, `features/admin/shop/`, `features/shop/`, `features/order/components/transfer-card.tsx` | `ShopSettingsIntegrationTests` (5), `OrderIntegrationTests` (17) |
+| 27 | Đợt giảm giá, gợi ý hàng bán chậm, bài đăng Facebook | `catalog/promotion/`, `features/admin/promotions/`, `features/promotions/` | `PromotionIntegrationTests` (11), `ShoppingQueryTests` (42) |
+| 28 | Phần cho Google và Facebook | `lib/seo.ts`, `app/{robots,sitemap}.ts`, `components/seo/json-ld.tsx`, `features/catalog/model/product-json-ld.ts` | — |
 
 ## 4. Đang dở / chưa hoàn chỉnh
 
@@ -188,7 +190,7 @@ Xem [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md).
 | ~~Q3~~ | Đã quyết: giỏ và đơn luôn dùng giá hiện tại; giá đổi thì khách phải xem lại | — |
 | Q4 | Frontend dùng taxonomy tĩnh hay API category? Hiện cả hai cùng tồn tại. | Ảnh hưởng toàn bộ storefront |
 | Q5 | `totalSpent` của khách hàng tính theo "đã đặt" hay "đã thanh toán"? | Ảnh hưởng `AdminCustomerService` |
-| Q6 | Có kế hoạch bán multi-vendor không? Cần thêm cột `tenant_id`/`branch_id` sớm không? | Ảnh hưởng 20 bảng |
+| Q6 | Có kế hoạch bán multi-vendor không? Cần thêm cột `tenant_id`/`branch_id` sớm không? | Ảnh hưởng 22 bảng |
 | Q7 | Có giữ `documents` cũ trong `docs/*.md` không, hay gộp/xoá? | Nhiều file đã lỗi thời (mục 9) |
 | Q8 | Có deploy production không? Nếu có, hạ tầng ở đâu? | `DEPLOYMENT.md` chưa xác minh được |
 

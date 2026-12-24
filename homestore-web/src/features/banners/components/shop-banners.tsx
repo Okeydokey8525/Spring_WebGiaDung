@@ -3,10 +3,16 @@ import Link from 'next/link';
 import { shortDate } from '@/lib/format-date';
 import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
+import { DISCOUNTS_HREF } from '@/features/catalog/model/product-filter';
 import type { PublicBanner } from '../data/public-banners';
 
-function bannerHref({ productSlug, categorySlug }: PublicBanner): string {
+function bannerHref({
+  productSlug,
+  categorySlug,
+  opensDiscounts,
+}: PublicBanner): string {
   if (productSlug) return `/products/${productSlug}`;
+  if (opensDiscounts) return DISCOUNTS_HREF;
   return categorySlug
     ? `/products?category=${encodeURIComponent(categorySlug)}`
     : '/products';

@@ -135,6 +135,13 @@ class BannerIntegrationTests {
         twoLinks.put("categoryId", category.getId());
         twoLinks.put("productId", 1);
         create(twoLinks).andExpect(status().isBadRequest());
+
+        Map<String, Object> discounts = form("Xả hàng", DAY, null);
+        discounts.put("opensDiscounts", true);
+        create(discounts).andExpect(status().isCreated());
+        assertThat(bannerService.showing(DAY).get(0).opensDiscounts()).isTrue();
+        discounts.put("categoryId", category.getId());
+        create(discounts).andExpect(status().isBadRequest());
     }
 
     @Test

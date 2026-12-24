@@ -6,9 +6,10 @@ interface BannerBase {
   title: string;
   wideImageUrl: string;
   phoneImageUrl: string;
-  /** Không có cả hai mã thì banner mở trang tất cả các món. */
+  /** Không có cả hai mã thì banner mở trang tất cả các món, hoặc các món đang giảm giá. */
   categoryId: number | null;
   productId: number | null;
+  opensDiscounts: boolean;
   startsOn: string;
   /** null: hiện tới khi gỡ. */
   endsOn: string | null;

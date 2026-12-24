@@ -76,6 +76,7 @@ Nguồn duy nhất: `identity/security/SecurityConfig.java:110-127`
 | `GET /api/v1/brands/**` | **Ai cũng được** | Xem danh sách thương hiệu |
 | `GET /api/v1/banners` | **Ai cũng được** | Banner đang hiện trên trang chủ |
 | `GET /api/v1/articles`, `/api/v1/articles/*` | **Ai cũng được** | Tin tức đã tới ngày đăng |
+| `GET /api/v1/promotions` | **Ai cũng được** | Tên và ngày cuối của đợt giảm giá đang chạy |
 | `GET /api/v1/shop` | **Ai cũng được** | Số điện thoại, địa chỉ shop; không có tài khoản ngân hàng |
 | `GET /api/v1/products`, `/api/v1/products/**` | **Ai cũng được** | Xem sản phẩm đang bán |
 | **Mọi** `/api/v1/cart/**` | **Ai cũng được** | Giỏ hàng cho khách chưa đăng nhập |

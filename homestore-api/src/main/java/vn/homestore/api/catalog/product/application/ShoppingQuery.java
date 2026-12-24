@@ -20,7 +20,8 @@ import java.util.stream.Collectors;
  * @param sort  {@link ProductSort#DEFAULT} when the text does not ask for an order
  */
 public record ShoppingQuery(
-        String words, BigDecimal minPrice, BigDecimal maxPrice, ProductSort sort, boolean inStockOnly) {
+        String words, BigDecimal minPrice, BigDecimal maxPrice, ProductSort sort, boolean inStockOnly,
+        boolean discountedOnly) {
 
     private static final int MAX_LENGTH = 100;
     private static final BigDecimal THOUSAND = BigDecimal.valueOf(1_000);
@@ -60,12 +61,20 @@ public record ShoppingQuery(
     private static final Set<String> ALSO_GOODS = Set.of("tu", "den", "toi", "tam");
 
     private static final List<Phrase<ProductSort>> ORDERS = List.of(
+            new Phrase<>("giảm giá nhiều nhất", ProductSort.BIGGEST_DISCOUNT),
+            new Phrase<>("giảm nhiều nhất", ProductSort.BIGGEST_DISCOUNT),
+            new Phrase<>("giảm sâu nhất", ProductSort.BIGGEST_DISCOUNT),
             new Phrase<>("bán chạy nhất", ProductSort.BEST_SELLING), new Phrase<>("bán chạy", ProductSort.BEST_SELLING),
             new Phrase<>("giá rẻ nhất", ProductSort.PRICE_ASC), new Phrase<>("rẻ nhất", ProductSort.PRICE_ASC),
             new Phrase<>("giá rẻ", ProductSort.PRICE_ASC), new Phrase<>("đắt nhất", ProductSort.PRICE_DESC),
             new Phrase<>("mắc nhất", ProductSort.PRICE_DESC), new Phrase<>("mới nhất", ProductSort.DEFAULT),
             new Phrase<>("mới về", ProductSort.DEFAULT));
     private static final Phrase<Boolean> IN_STOCK = new Phrase<>("còn hàng", true);
+    private static final List<Phrase<Boolean>> DISCOUNTED = List.of(
+            new Phrase<>("đang giảm giá", true), new Phrase<>("được giảm giá", true), new Phrase<>("giảm giá", true),
+            new Phrase<>("đang giảm", true), new Phrase<>("đang khuyến mãi", true), new Phrase<>("khuyến mãi", true),
+            new Phrase<>("khuyến mại", true), new Phrase<>("hạ giá", true), new Phrase<>("đang sale", true),
+            new Phrase<>("flash sale", true), new Phrase<>("sale", true));
 
     /** Words around the goods that no product name needs. */
     private static final Set<String> FILLERS = Set.of(
@@ -99,7 +108,7 @@ public record ShoppingQuery(
 
     public static ShoppingQuery parse(String query) {
         if (query == null || query.isBlank()) {
-            return new ShoppingQuery("", null, null, ProductSort.DEFAULT, false);
+            return new ShoppingQuery("", null, null, ProductSort.DEFAULT, false, false);
         }
         String text = SearchText.normalize(query).replaceAll("\\s+", " ");
         if (text.length() > MAX_LENGTH) {
@@ -122,6 +131,12 @@ public record ShoppingQuery(
         }
 
         private ShoppingQuery read() {
+            ProductSort sort = readOrder(ProductSort.BIGGEST_DISCOUNT);
+            boolean discounted = sort != null;
+            // Before the prices: "giảm giá dưới 100k" would otherwise lose its "giá" to the price.
+            for (Phrase<Boolean> phrase : DISCOUNTED) {
+                discounted |= cut(phrase);
+            }
             if (!readRange()) {
                 // Two bounds may be written apart: "trên 100k dưới 300k".
                 while (readPrice()) {
@@ -136,15 +151,21 @@ public record ShoppingQuery(
                 min = lower;
             }
             boolean inStock = cut(IN_STOCK);
-            ProductSort sort = null;
+            for (ProductSort order : ProductSort.values()) {
+                sort = sort == null ? readOrder(order) : sort;
+            }
+            boolean understood = min != null || max != null || sort != null || inStock || discounted;
+            return new ShoppingQuery(
+                    words(understood), min, max, sort == null ? ProductSort.DEFAULT : sort, inStock, discounted);
+        }
+
+        private ProductSort readOrder(ProductSort wanted) {
             for (Phrase<ProductSort> order : ORDERS) {
-                if (sort == null && cut(order)) {
-                    sort = order.meaning();
+                if (order.meaning() == wanted && cut(order)) {
+                    return wanted;
                 }
             }
-            boolean understood = min != null || max != null || sort != null || inStock;
-            return new ShoppingQuery(
-                    words(understood), min, max, sort == null ? ProductSort.DEFAULT : sort, inStock);
+            return null;
         }
 
         private boolean readRange() {

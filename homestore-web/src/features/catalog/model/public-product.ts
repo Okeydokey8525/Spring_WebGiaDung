@@ -36,6 +36,10 @@ export interface PublicProductPriceRange {
   maxPrice: number;
   minCompareAtPrice?: number | null;
   maxCompareAtPrice?: number | null;
+  /** Mức giảm lớn nhất trong các loại; 0 là không giảm. */
+  discountPercent: number;
+  /** Ngày cuối của giá đang giảm; null là giảm không hẹn ngày. */
+  discountEndsOn: string | null;
   currency: string;
 }
 
@@ -55,6 +59,8 @@ export interface PublicProductVariant {
   title: string;
   price: number;
   compareAtPrice?: number | null;
+  discountPercent: number;
+  discountEndsOn: string | null;
   currency: string;
   inStock: boolean;
   availableQuantity: number;

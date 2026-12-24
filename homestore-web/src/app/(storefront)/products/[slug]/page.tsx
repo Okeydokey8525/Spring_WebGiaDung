@@ -2,6 +2,7 @@ import React, { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
+import { JsonLd } from '@/components/seo/json-ld';
 import { Container } from '@/components/ui';
 import {
   fetchPublicCategories,
@@ -13,12 +14,15 @@ import {
   categoryHref,
   findCategoryPath,
 } from '@/features/catalog/model/product-filter';
+import { productJsonLd } from '@/features/catalog/model/product-json-ld';
 import { ProductDetailClient } from '@/features/product-detail/components/product-detail-client';
 import { ProductDetailInfo } from '@/features/product-detail/components/product-detail-info';
 import { ProductRow } from '@/features/product-detail/components/product-row';
 import { RecentlyViewed } from '@/features/product-detail/components/recently-viewed';
 import { fetchShop } from '@/features/shop/data/public-shop';
 import { contactOf, hasContact } from '@/lib/config/shop';
+import { pictureAt } from '@/lib/picture-size';
+import { absoluteUrl, pageInfo } from '@/lib/seo';
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -35,11 +39,15 @@ export async function generateMetadata({
   const product = await getProduct((await params).slug);
   if (!product) return { title: 'Không tìm thấy sản phẩm' };
 
-  return {
+  const media = product.media ?? [];
+  const picture = (media.find(({ isPrimary }) => isPrimary) ?? media[0])?.url;
+  return pageInfo({
     title: product.seoTitle ?? product.name,
     description:
       product.seoDescription ?? product.shortDescription ?? undefined,
-  };
+    path: `/products/${product.slug}`,
+    picture: picture && pictureAt(picture, 1200),
+  });
 }
 
 export default async function ProductDetailPage({
@@ -61,6 +69,7 @@ export default async function ProductDetailPage({
 
   return (
     <Container className="pb-12 pt-1.5 lg:pb-16 lg:pt-4">
+      <JsonLd data={productJsonLd(product, absoluteUrl)} />
       <Breadcrumb
         links={[
           { href: '/', label: 'Trang chủ' },

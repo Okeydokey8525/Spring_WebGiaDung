@@ -3,14 +3,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
+import { JsonLd } from '@/components/seo/json-ld';
 import { Container } from '@/components/ui';
 import { ArticleCards } from '@/features/articles/components/article-cards';
 import { ArticleText } from '@/features/articles/components/article-text';
 import { fetchArticle } from '@/features/articles/data/public-articles';
 import { newsHref, TOPICS } from '@/features/articles/model/article';
 import { ProductRow } from '@/features/product-detail/components/product-row';
+import { SHOP_NAME } from '@/lib/config/shop';
 import { dayName } from '@/lib/format-date';
 import { pictureAt } from '@/lib/picture-size';
+import { absoluteUrl, pageInfo } from '@/lib/seo';
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -23,7 +26,14 @@ export async function generateMetadata({
 }: ArticlePageProps): Promise<Metadata> {
   const found = await getArticle((await params).slug);
   if (!found) return { title: 'Không tìm thấy bài' };
-  return { title: found.article.title, description: found.article.summary };
+  const { title, summary, slug, coverImageUrl } = found.article;
+  return pageInfo({
+    title,
+    description: summary,
+    path: `/news/${slug}`,
+    picture: coverImageUrl && pictureAt(coverImageUrl, 1200),
+    type: 'article',
+  });
 }
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
@@ -42,6 +52,19 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             label: TOPICS[article.topic],
           },
         ]}
+      />
+      <JsonLd
+        data={{
+          '@type': 'Article',
+          headline: article.title,
+          description: article.summary,
+          datePublished: article.publishedOn,
+          url: absoluteUrl(`/news/${article.slug}`),
+          author: { '@type': 'Organization', name: SHOP_NAME },
+          ...(article.coverImageUrl && {
+            image: absoluteUrl(pictureAt(article.coverImageUrl, 1200)),
+          }),
+        }}
       />
       <article className="max-w-[68ch]">
         <h1 className="text-balance break-words font-editorial text-[34px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-[50px]">

@@ -30,12 +30,13 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(defaultValue = "false") boolean inStock,
+            @RequestParam(defaultValue = "false") boolean discounted,
             @RequestParam(defaultValue = "default") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size
     ) {
         ProductFilter filter = new ProductFilter(
-                query, category, brand, minPrice, maxPrice, inStock, ProductSort.fromKey(sort));
+                query, category, brand, minPrice, maxPrice, inStock, discounted, ProductSort.fromKey(sort));
         return publicProductService.listActiveProducts(filter, page, size);
     }
 

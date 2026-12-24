@@ -13,31 +13,53 @@ import {
   fetchPublicProducts,
 } from '@/features/catalog/data/catalog-api';
 import { ForReturningCustomer } from '@/features/product-detail/components/recently-viewed';
+import { SaleSection } from '@/features/promotions/components/sale-section';
+import {
+  fetchReducedGoods,
+  fetchRunningPromotions,
+} from '@/features/promotions/data/public-promotions';
 import { fetchShopContact } from '@/features/shop/data/public-shop';
 import { SHOP_NAME } from '@/lib/config/shop';
+import { pageInfo } from '@/lib/seo';
 import { cn } from '@/lib/utils/cn';
 
+const TITLE = `${SHOP_NAME}: đồ dùng trong nhà, giao tận nơi`;
+
 export const metadata: Metadata = {
-  title: { absolute: `${SHOP_NAME}: đồ dùng trong nhà, giao tận nơi` },
+  ...pageInfo({
+    title: TITLE,
+    description:
+      'Đồ bếp, chăn, tất, đồ dọn dẹp, bánh kẹo. Xem giá và đặt hàng ngay trên web.',
+    path: '/',
+  }),
+  title: { absolute: TITLE },
 };
 
 const NEW_ARRIVAL_COUNT = 5;
 const NEWS_COUNT = 3;
 
 export default async function Home() {
-  const [banners, categories, newest, news, contact] = await Promise.all([
-    fetchPublicBanners(),
-    fetchPublicCategories(),
-    fetchPublicProducts({ page: 0, size: NEW_ARRIVAL_COUNT }),
-    fetchArticles({ size: NEWS_COUNT }),
-    fetchShopContact(),
-  ]);
+  const [banners, reduced, promotions, categories, newest, news, contact] =
+    await Promise.all([
+      fetchPublicBanners(),
+      fetchReducedGoods(),
+      fetchRunningPromotions(),
+      fetchPublicCategories(),
+      fetchPublicProducts({ page: 0, size: NEW_ARRIVAL_COUNT }),
+      fetchArticles({ size: NEWS_COUNT }),
+      fetchShopContact(),
+    ]);
   const hasProducts = newest.items.length > 0;
 
   return (
     <>
       <Container>
         <ShopBanners banners={banners} />
+        <SaleSection
+          goods={reduced.items}
+          total={reduced.total}
+          promotions={promotions}
+        />
       </Container>
 
       <Container

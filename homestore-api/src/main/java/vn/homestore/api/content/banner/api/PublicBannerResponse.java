@@ -10,6 +10,7 @@ public record PublicBannerResponse(
         String phoneImageUrl,
         String categorySlug,
         String productSlug,
+        boolean opensDiscounts,
         LocalDate endsOn
 ) {
 }

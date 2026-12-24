@@ -11,6 +11,8 @@ import type {
   PublicProductDetail,
   PublicProductVariant,
 } from '@/features/catalog/model/public-product';
+import { DiscountTag } from '@/features/promotions/components/discount-tag';
+import { timeLeft } from '@/features/promotions/model/promotion';
 import { useOrderingOpen } from '@/features/shop/context/ordering-context';
 import { WishlistButton } from '@/features/wishlist/components/wishlist-button';
 import { hasContact, type ShopContact } from '@/lib/config/shop';
@@ -161,7 +163,17 @@ export function ProductDetailClient({
               {formatVND(variant.compareAtPrice)}
             </s>
           ) : null}
+          <DiscountTag
+            percent={variant?.discountPercent}
+            className="self-center"
+          />
         </p>
+        {variant?.compareAtPrice && variant.compareAtPrice > variant.price ? (
+          <p className="text-[17px] font-medium">
+            Rẻ hơn {formatVND(variant.compareAtPrice - variant.price)}.
+            {variant.discountEndsOn && ` ${timeLeft(variant.discountEndsOn)}.`}
+          </p>
+        ) : null}
 
         <p
           className={cn(

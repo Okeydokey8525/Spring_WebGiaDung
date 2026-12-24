@@ -36,7 +36,7 @@ Bối cảnh: dự án dùng tiếng Việt cho toàn bộ UI và một phần m
 | Địa chỉ server-side | `customer-address-manager.tsx:38` localStorage |
 | Homepage section server-side | `admin-homepage-sections-manager.tsx:58` localStorage |
 | Quên mật khẩu / reset mật khẩu | `forgot-password/page.tsx:18`, `reset-password/page.tsx:32` — `setTimeout` giả. **Backend không có endpoint nào** |
-| Đa tenant / multi-branch | Không có cột tenant/branch nào trong 20 bảng |
+| Đa tenant / multi-branch | Không có cột tenant/branch nào trong 22 bảng |
 | CI/CD, Dockerfile | `.github/` không tồn tại; không có `Dockerfile` nào |
 | Test frontend | `package.json:5-13` không có script `test`, devDependencies không có test runner |
 
@@ -77,7 +77,7 @@ flowchart TD
     V -->|fail| G[GlobalExceptionHandler<br/>→ problem+json]
     V -->|ok| SV[Service<br/>application/]
     SV --> RP[Repository<br/>infrastructure/]
-    RP --> DB[(SQL Server<br/>20 bảng)]
+    RP --> DB[(SQL Server<br/>22 bảng)]
     DB --> RP
     RP --> SV
     SV --> D[Response DTO record]
@@ -125,7 +125,7 @@ gọi `inventoryService.adjustStock(variantId, new AdjustStockRequest(quantity))
 
 Token đến từ header `X-Cart-Token` → cookie `HOMESTORE_CART_TOKEN` → UUID mới (`CartController.java:98-122`).
 
-## 8. Domain model (20 bảng)
+## 8. Domain model (22 bảng)
 
 ```mermaid
 erDiagram
@@ -134,6 +134,8 @@ erDiagram
     categories ||--o{ banners : FK_banners_category
     products ||--o{ banners : FK_banners_product
     articles ||--o{ article_tags : FK_article_tags_article
+    promotions ||--o{ promotion_prices : FK_promotion_prices_promotion
+    product_variants ||--o{ promotion_prices : FK_promotion_prices_variant
     brands ||--o{ products : FK_products_brand
     products ||--o{ product_variants : FK_product_variants_product
     products ||--o{ product_media : FK_product_media_product
@@ -161,7 +163,7 @@ erDiagram
 ## 9. Database tổng quan
 
 - Engine: **Microsoft SQL Server 2022**, chạy trong Docker (`infrastructure/docker-compose.yml:3`)
-- Migration: **Flyway**, `classpath:db/migration`, **20 file V1–V20** đã apply
+- Migration: **Flyway**, `classpath:db/migration`, **21 file V1–V21** đã apply
 - Hibernate: `ddl-auto: none` (`application.yaml:28`) — Hibernate **không** được tạo schema
 - Tách credential: app chạy `homestore_app`, Flyway chạy `homestore_migrator` (`application.yaml:13,19`)
 - Chi tiết: [`AI_DATABASE.md`](AI_DATABASE.md)

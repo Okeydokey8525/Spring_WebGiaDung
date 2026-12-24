@@ -61,9 +61,9 @@ class ShoppingQueryTests {
     @Test
     void shouldReadOrderAndStock() {
         assertThat(ShoppingQuery.parse("chảo rẻ nhất còn hàng"))
-                .isEqualTo(new ShoppingQuery("chảo", null, null, ProductSort.PRICE_ASC, true));
+                .isEqualTo(new ShoppingQuery("chảo", null, null, ProductSort.PRICE_ASC, true, false));
         assertThat(ShoppingQuery.parse("hàng bán chạy"))
-                .isEqualTo(new ShoppingQuery("", null, null, ProductSort.BEST_SELLING, false));
+                .isEqualTo(new ShoppingQuery("", null, null, ProductSort.BEST_SELLING, false, false));
     }
 
     @Test
@@ -72,6 +72,29 @@ class ShoppingQueryTests {
         assertThat(ShoppingQuery.parse("%_[ -- ").words()).isEqualTo("%_[ --");
         assertThat(ShoppingQuery.parse("9".repeat(300)).minPrice()).isNull();
         assertThat(ShoppingQuery.parse("dưới 99999999999999999999 triệu").maxPrice()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "chảo đang giảm giá           | chảo          | DEFAULT          | ",
+            "chao giam gia duoi 200k      | chao          | DEFAULT          | 200000",
+            "đồ sale                      | ''            | DEFAULT          | ",
+            "hàng khuyến mãi giá rẻ       | ''            | PRICE_ASC        | ",
+            "chăn giảm giá nhiều nhất     | chăn          | BIGGEST_DISCOUNT | "
+    })
+    void shouldUnderstandDiscounts(String text, String words, ProductSort sort, BigDecimal max) {
+        ShoppingQuery query = ShoppingQuery.parse(text);
+
+        assertThat(query.discountedOnly()).isTrue();
+        assertThat(query.words()).isEqualTo(words);
+        assertThat(query.sort()).isEqualTo(sort);
+        assertPrice(query.maxPrice(), max);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"trà giảm cân", "chảo giá rẻ", "cân mới nhất"})
+    void shouldNotSeeDiscountsElsewhere(String text) {
+        assertThat(ShoppingQuery.parse(text).discountedOnly()).isFalse();
     }
 
     private static void assertPrice(BigDecimal actual, BigDecimal expected) {

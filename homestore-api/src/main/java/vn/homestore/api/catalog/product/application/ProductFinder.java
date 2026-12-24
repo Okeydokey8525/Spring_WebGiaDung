@@ -32,6 +32,7 @@ public class ProductFinder {
                 query.words(), filter.categorySlug(), filter.brandSlug(),
                 higher(filter.minPrice(), query.minPrice()), lower(filter.maxPrice(), query.maxPrice()),
                 filter.inStockOnly() || query.inStockOnly(),
+                filter.discountedOnly() || query.discountedOnly(),
                 filter.sort() == ProductSort.DEFAULT ? query.sort() : filter.sort());
 
         Result result = repository.search(wanted, page, size);
@@ -46,6 +47,14 @@ public class ProductFinder {
             result = repository.search(respelled, page, size);
             if (result.total() > 0) {
                 return found(result, query, corrected, Match.EXACT);
+            }
+        }
+
+        if (query.discountedOnly() && !filter.discountedOnly()) {
+            respelled = evenAtFullPrice(respelled);
+            result = repository.search(respelled, page, size);
+            if (result.total() > 0) {
+                return found(result, query, corrected, Match.NOT_DISCOUNTED);
             }
         }
 
@@ -71,23 +80,29 @@ public class ProductFinder {
     }
 
     private static Found found(Result result, ShoppingQuery query, String words, Match match) {
-        return new Found(result, new SearchReadingResponse(words, query.minPrice(), query.maxPrice(), match));
+        return new Found(result, new SearchReadingResponse(
+                words, query.minPrice(), query.maxPrice(), query.discountedOnly(), match));
     }
 
     private static ProductFilter withWords(ProductFilter filter, String words) {
         return new ProductFilter(words, filter.categorySlug(), filter.brandSlug(), filter.minPrice(),
-                filter.maxPrice(), filter.inStockOnly(), filter.sort());
+                filter.maxPrice(), filter.inStockOnly(), filter.discountedOnly(), filter.sort());
     }
 
     private static ProductFilter evenSoldOut(ProductFilter filter) {
         return new ProductFilter(filter.query(), filter.categorySlug(), filter.brandSlug(), filter.minPrice(),
-                filter.maxPrice(), false, filter.sort());
+                filter.maxPrice(), false, filter.discountedOnly(), filter.sort());
+    }
+
+    private static ProductFilter evenAtFullPrice(ProductFilter filter) {
+        return new ProductFilter(filter.query(), filter.categorySlug(), filter.brandSlug(), filter.minPrice(),
+                filter.maxPrice(), filter.inStockOnly(), false, filter.sort());
     }
 
     /** Drops the price in the text but keeps the one chosen with the filter buttons. */
     private static ProductFilter withPrice(ProductFilter filter, ProductFilter chosen) {
         return new ProductFilter(filter.query(), filter.categorySlug(), filter.brandSlug(), chosen.minPrice(),
-                chosen.maxPrice(), filter.inStockOnly(), filter.sort());
+                chosen.maxPrice(), filter.inStockOnly(), filter.discountedOnly(), filter.sort());
     }
 
     private static BigDecimal higher(BigDecimal first, BigDecimal second) {

@@ -8,6 +8,7 @@ import vn.homestore.api.catalog.product.application.ProductSort;
 import vn.homestore.api.catalog.product.application.SearchTerm;
 import vn.homestore.api.common.text.SearchText;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,21 +22,38 @@ public class ProductSearchRepository {
     public record Result(List<Long> productIds, long total) {
     }
 
-    /** min_price is the price shown on the product card ("Từ ..."). A variant without a stock row counts as in stock. */
+    /**
+     * min_price is the price shown on the product card ("Từ ..."), promotions included; discount is the largest share
+     * taken off a variant. Same rule as {@code PriceService}. A variant without a stock row counts as in stock.
+     */
+    private static final String OFFER = """
+            OUTER APPLY (
+                SELECT NULLIF(MIN(shown.price), 0) AS min_price,
+                       MAX(CASE WHEN shown.price > 0 AND shown.old_price > shown.price
+                                THEN (shown.old_price - shown.price) / shown.old_price ELSE 0 END) AS discount,
+                       MAX(CASE WHEN i.id IS NULL OR i.allow_backorder = 1
+                                  OR i.quantity_on_hand > i.reserved_quantity THEN 1 ELSE 0 END) AS in_stock
+                FROM dbo.product_variants v
+                LEFT JOIN dbo.inventory_items i ON i.variant_id = v.id
+                OUTER APPLY (
+                    SELECT MIN(pp.price) AS price
+                    FROM dbo.promotion_prices pp JOIN dbo.promotions pr ON pr.id = pp.promotion_id
+                    WHERE pp.variant_id = v.id AND pp.price < v.price AND pr.starts_on <= :today AND pr.ends_on >= :today
+                ) promotion
+                CROSS APPLY (
+                    SELECT COALESCE(promotion.price, v.price) AS price,
+                           CASE WHEN promotion.price IS NULL THEN v.compare_at_price ELSE v.price END AS old_price
+                ) shown
+                WHERE v.product_id = p.id AND v.status = 'ACTIVE'
+            ) offer
+            """;
+
     private static final String FROM_ACTIVE_PRODUCTS = """
             FROM dbo.products p
             JOIN dbo.categories c ON c.id = p.category_id
             LEFT JOIN dbo.categories parent ON parent.id = c.parent_id
             LEFT JOIN dbo.brands b ON b.id = p.brand_id
-            OUTER APPLY (
-                SELECT NULLIF(MIN(v.price), 0) AS min_price,
-                       MAX(CASE WHEN i.id IS NULL OR i.allow_backorder = 1
-                                  OR i.quantity_on_hand > i.reserved_quantity THEN 1 ELSE 0 END) AS in_stock
-                FROM dbo.product_variants v
-                LEFT JOIN dbo.inventory_items i ON i.variant_id = v.id
-                WHERE v.product_id = p.id AND v.status = 'ACTIVE'
-            ) offer
-            """;
+            """ + OFFER;
 
     /** The folded columns have no diacritics to compare: the collation ignores them, except that it keeps đ apart from d. */
     private static final String SEARCH_TEXTS = """
@@ -119,7 +137,7 @@ public class ProductSearchRepository {
     private enum Match { TYPED, NO_ACCENTS, FIRST_WORD }
 
     private Result search(ProductFilter filter, List<SearchTerm> terms, Match match, int page, int size) {
-        MapSqlParameterSource params = new MapSqlParameterSource();
+        MapSqlParameterSource params = new MapSqlParameterSource("today", LocalDate.now());
         List<String> conditions = new ArrayList<>(List.of("p.status = 'ACTIVE'"));
         String with = "";
         String from = FROM_ACTIVE_PRODUCTS;
@@ -161,6 +179,9 @@ public class ProductSearchRepository {
         if (filter.inStockOnly()) {
             conditions.add("offer.in_stock = 1");
         }
+        if (filter.discountedOnly()) {
+            conditions.add("offer.discount > 0");
+        }
 
         String where = " WHERE " + String.join(" AND ", conditions);
         Long total = jdbc.queryForObject(with + "SELECT COUNT(*) " + from + where, params, Long.class);
@@ -174,6 +195,7 @@ public class ProductSearchRepository {
         order = switch (filter.sort()) {
             case DEFAULT -> order + IN_STOCK_FIRST;
             case BEST_SELLING -> "COALESCE(sold.quantity, 0) DESC, " + IN_STOCK_FIRST;
+            case BIGGEST_DISCOUNT -> IN_STOCK_FIRST + "offer.discount DESC, ";
             case PRICE_ASC -> NO_PRICE_LAST + "offer.min_price ASC, ";
             case PRICE_DESC -> NO_PRICE_LAST + "offer.min_price DESC, ";
             case NAME_ASC -> "p.name COLLATE Vietnamese_100_CI_AS ASC, ";
@@ -195,10 +217,9 @@ public class ProductSearchRepository {
     public List<Long> findNearest(List<Long> productIds, int size) {
         String sql = """
                 WITH mine AS (
-                    SELECT p.id, p.category_id, c.parent_id, (
-                        SELECT NULLIF(MIN(v.price), 0) FROM dbo.product_variants v
-                        WHERE v.product_id = p.id AND v.status = 'ACTIVE') AS min_price
+                    SELECT p.id, p.category_id, c.parent_id, offer.min_price
                     FROM dbo.products p JOIN dbo.categories c ON c.id = p.category_id
+                """ + OFFER + """
                     WHERE p.id IN (:productIds)
                 ),
                 words AS (
@@ -263,7 +284,8 @@ public class ProductSearchRepository {
                 OFFSET 0 ROWS FETCH NEXT :size ROWS ONLY
                 """;
         return jdbc.queryForList(
-                sql, new MapSqlParameterSource("productIds", productIds).addValue("size", size), Long.class);
+                sql, new MapSqlParameterSource("productIds", productIds).addValue("size", size)
+                        .addValue("today", LocalDate.now()), Long.class);
     }
 
     /**
@@ -271,7 +293,8 @@ public class ProductSearchRepository {
      * Rare name words count more (TF-IDF), so "nghiến" says more than "nhựa".
      */
     public List<Long> findMentioned(Map<Long, Integer> categoryWeights, String text, int size) {
-        MapSqlParameterSource params = new MapSqlParameterSource("text", text).addValue("size", size);
+        MapSqlParameterSource params = new MapSqlParameterSource("text", text).addValue("size", size)
+                .addValue("today", LocalDate.now());
         StringBuilder categoryScore = new StringBuilder("CASE p.category_id");
         categoryWeights.forEach((id, weight) -> {
             int index = params.getValues().size();

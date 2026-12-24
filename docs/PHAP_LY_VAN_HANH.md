@@ -24,6 +24,16 @@ Công tắc nằm ở `/admin/shop`. Web mới cài thì tắt sẵn; database �
 - [ ] Vận chuyển, đổi trả, thanh toán
 - [ ] Cách tiếp nhận và xử lý khiếu nại
 
+## Giảm giá
+
+Đọc ngày 2026-12-24 từ hai bài phân tích, chưa đọc văn bản gốc. Nghị định 239/2026/NĐ-CP, hiệu lực 26/6/2026, sửa NĐ 81/2018:
+
+- Bỏ mức giảm tối đa (trước là 50%) và bỏ giới hạn tổng số ngày giảm giá trong năm (trước là 120 ngày).
+- Bài của KPMG nói việc thông báo giờ chủ yếu còn với khuyến mãi may rủi có tổng giải từ 100 triệu đồng. Từ đó **suy ra** giảm giá
+  thông thường không phải thông báo; hai bài không nói riêng về hộ kinh doanh ⇒ hỏi lại Sở Công Thương.
+- Vẫn không được khuyến mãi: rượu, thuốc lá, xổ số, sữa thay thế sữa mẹ, thuốc kê đơn. Shop có bán bánh kẹo, đồ uống thì để ý.
+- Giá gạch ngang phải là giá shop bán thật trước đó. Web tự lấy giá thường của món, không cho gõ giá cũ khi tạo đợt giảm.
+
 ## Nội dung
 
 Mẹo tự viết thì được. Tổng hợp tin báo chí là hoạt động cần giấy phép ⇒ không làm.
@@ -43,3 +53,5 @@ Mẹo tự viết thì được. Tổng hợp tin báo chí là hoạt động c
 - https://vutruso.com/website-ban-hang-co-phai-thong-bao-bo-cong-thuong/
 - https://thuvienphapluat.vn/van-ban/Thuong-mai/Nghi-dinh-248-2026-ND-CP-huong-dan-Luat-Thuong-mai-dien-tu-713280.aspx
 - https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-dinh-so-141-2026-nd-cp-nang-nguong-doanh-thu-khong-phai-chiu-thue-len-1-ty-dong-119260504154326455.htm
+- https://luatvietnam.vn/doanh-nghiep/diem-moi-ve-xuc-tien-thuong-mai-tai-nghi-dinh-239-2026-nd-cp-561-111132-article.html
+- https://kpmg.com/vn/vi/insights/2026/07/decree-239-on-sales-promotion.html

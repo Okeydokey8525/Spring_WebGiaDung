@@ -60,7 +60,7 @@ public class BannerService {
                     banner.getId(), banner.getTitle(), banner.getWideImageUrl(), banner.getPhoneImageUrl(),
                     category != null && category.isActive() ? category.getSlug() : null,
                     product != null && product.getStatus() == ProductStatus.ACTIVE ? product.getSlug() : null,
-                    banner.getEndsOn());
+                    banner.isOpensDiscounts(), banner.getEndsOn());
         }).toList();
     }
 
@@ -95,8 +95,10 @@ public class BannerService {
         if (!imageStorage.holds(request.wideImageUrl()) || !imageStorage.holds(request.phoneImageUrl())) {
             throw new InvalidRequestException("Có ảnh chưa tải lên xong. Chọn lại ảnh đó.");
         }
-        if (request.categoryId() != null && request.productId() != null) {
-            throw new InvalidRequestException("Banner chỉ mở được một danh mục hoặc một món.");
+        boolean opensDiscounts = Boolean.TRUE.equals(request.opensDiscounts());
+        if (request.categoryId() != null && request.productId() != null
+                || opensDiscounts && (request.categoryId() != null || request.productId() != null)) {
+            throw new InvalidRequestException("Banner chỉ mở được một chỗ: một danh mục, một món hoặc hàng giảm giá.");
         }
         if (request.categoryId() != null && !categoryRepository.existsById(request.categoryId())) {
             throw new InvalidRequestException("Danh mục này không còn. Chọn danh mục khác.");
@@ -106,7 +108,7 @@ public class BannerService {
         }
         banner.update(
                 request.title().strip(), request.wideImageUrl(), request.phoneImageUrl(),
-                request.categoryId(), request.productId(), request.startsOn(), request.endsOn());
+                request.categoryId(), request.productId(), opensDiscounts, request.startsOn(), request.endsOn());
         return toResponses(List.of(bannerRepository.saveAndFlush(banner)), today).get(0);
     }
 
@@ -124,7 +126,7 @@ public class BannerService {
             String linkName = category != null ? category.getName() : product != null ? product.getName() : null;
             return new BannerResponse(
                     banner.getId(), banner.getTitle(), banner.getWideImageUrl(), banner.getPhoneImageUrl(),
-                    banner.getCategoryId(), banner.getProductId(), linkName,
+                    banner.getCategoryId(), banner.getProductId(), banner.isOpensDiscounts(), linkName,
                     banner.getStartsOn(), banner.getEndsOn(), banner.statusOn(today));
         }).toList();
     }

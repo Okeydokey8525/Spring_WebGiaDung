@@ -7,6 +7,31 @@
 
 ---
 
+## 2026-12-24 — Đợt giảm giá, Google và ảnh chia sẻ Facebook
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Giảm giá | Chỉ có giá cũ gạch ngang nhập tay (`compare_at_price`) | Bảng `promotions`, `promotion_prices` (V21), gói `catalog/promotion`; quản trị `/api/v1/admin/promotions` (GET, POST, PUT, DELETE, GET `/goods`, `/slow-goods`), khách `GET /api/v1/promotions`; trang `/admin/promotions` |
+| Giá trả về cho khách | Đọc thẳng từ variant | `PriceService.offersToday()` cho trang món, giỏ, đặt hàng; hằng `OFFER` cho danh sách, lọc giá, sắp xếp, món tương tự |
+| `GET /api/v1/products` | — | Thêm `discounted=true`, `sort=discount`; `priceRange` và variant có `discountPercent`, `discountEndsOn` |
+| `minCompareAtPrice` | Giá cũ nhỏ nhất trong các loại | Giá cũ của đúng loại có giá thấp nhất |
+| Ô tìm kiếm | — | Hiểu "đang giảm giá", "khuyến mãi", "sale", "giảm nhiều nhất"; không có thì ghi rõ (`NOT_DISCOUNTED`) |
+| Banner | Mở tất cả, một danh mục, một món | Thêm mở trang hàng giảm giá (`banners.opens_discounts`) |
+| Google, Facebook | Chỉ có tiêu đề | `lib/seo.ts`, `app/robots.ts`, `app/sitemap.ts`, dữ liệu có cấu trúc của món và bài, ảnh `public/chia-se.jpg` |
+
+### Quyết định đang hiệu lực
+
+- Giá thường không bao giờ bị ghi đè; đợt giảm hết ngày, bị dừng hay bị xóa thì giá tự về. Đơn đã đặt giữ giá lúc đặt.
+- Một loại nằm trong nhiều đợt thì khách được giá thấp nhất. Giá đợt không thấp hơn giá thường thì coi như không giảm.
+- Bắt buộc có ngày kết thúc. Web chỉ hiện số ngày còn lại thật, không đếm ngược theo giờ, không cửa sổ bật lên.
+- Khu giảm giá ở trang chủ chỉ mang tên và hạn của đợt khi mọi món đang hiện đều thuộc đợt đó.
+- Không chặn mức giảm; chỉ nhắc khi giảm hơn một nửa, vì dễ là gõ thiếu số 0. Phần pháp lý: `PHAP_LY_VAN_HANH.md`.
+- Chưa đặt `HOMESTORE_SITE_URL` thì Google không được đọc web, để bản chạy thử không lọt lên tìm kiếm.
+
+---
+
 ## 2026-12-24 — Thông tin shop, mã QR nhận tiền, công tắc đặt hàng, ảnh giữa bài
 
 ### Change

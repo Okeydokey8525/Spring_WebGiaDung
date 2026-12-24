@@ -30,7 +30,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
-**20 bảng**, tất cả trong `dbo`. Tổng: **25 FK**, **30 `CREATE INDEX`**, đếm từ V1–V20 ngày 2026-12-24.
+**22 bảng**, tất cả trong `dbo`. Tổng: **27 FK**, **32 `CREATE INDEX`**, đếm từ V1–V21 ngày 2026-12-24.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |
 |---|---|---|---|---|
@@ -54,6 +54,8 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 | 18 | `articles` | V18 | Nội dung | `V18:1-13` |
 | 19 | `article_tags` | V18 | Nội dung | `V18:19-26` |
 | 20 | `shop_settings` | V20 | Shop | `V20:2-19` |
+| 21 | `promotions` | V21 | Giảm giá | `V21:1-11` |
+| 22 | `promotion_prices` | V21 | Giảm giá | `V21:18-27` |
 
 > `V9__add_variant_pricing.sql` dùng `ALTER TABLE ADD` chứ không tạo bảng mới.
 
@@ -354,6 +356,8 @@ V19 không thêm index: thêm `articles.topic` (`DF_articles_topic` = `TIPS`, `C
 
 V20: `shop_settings` có đúng một dòng (`CK_shop_settings_one_row`: `id = 1`). Mọi cột thông tin đều nullable; NULL = chủ shop chưa cho hiện.
 
+V21: `IX_promotions_dates` (`ends_on, starts_on`), `IX_promotion_prices_variant` (`variant_id` INCLUDE `price`). `promotion_prices` khóa chính `(promotion_id, variant_id)`, xóa theo đợt và theo variant (`ON DELETE CASCADE`), CHECK `price > 0`. Thêm `banners.opens_discounts`, CHECK không đi cùng `category_id` hay `product_id`.
+
 V16 không thêm index: thêm 4 cột INT nullable vào `products` (`weight_grams`, `length_cm`, `width_cm`, `height_cm`), mỗi cột có CHECK > 0. NULL = chưa cân đo.
 
 **Quan sát hiệu năng:**
@@ -412,7 +416,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 21  (V1..V20 đã apply)
+1. Version kế tiếp = 22  (V1..V21 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

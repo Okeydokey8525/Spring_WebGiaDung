@@ -14,16 +14,20 @@ import {
 
 const ROWS = 5;
 
-/** Chọn một món đang bán. */
+const NOTHING: ReadonlySet<number> = new Set();
+
+/** Chọn một món đang bán. Món có mã trong `taken` đã chọn rồi nên không bấm được nữa. */
 export function GoodsFinder({
   id,
   chosen,
   invalid,
+  taken = NOTHING,
   onChoose,
 }: {
   id: string;
   chosen: { id: number; name: string } | null;
   invalid: boolean;
+  taken?: ReadonlySet<number>;
   onChoose: (goods: { id: number; name: string } | null) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -98,11 +102,19 @@ export function GoodsFinder({
           >
             <button
               type="button"
+              disabled={taken.has(row.id)}
               onClick={() => onChoose({ id: row.id, name: row.name })}
-              className={`flex w-full items-center gap-3 rounded-[var(--radius-control)] text-left text-[17px] font-medium hover:bg-[var(--color-surface-subtle)] ${focusRing}`}
+              className={`flex w-full items-center gap-3 rounded-[var(--radius-control)] text-left text-[17px] font-medium hover:bg-[var(--color-surface-subtle)] disabled:bg-white ${focusRing}`}
             >
               <GoodsThumb imageUrl={row.imageUrl} name={row.name} />
-              <span className="min-w-0 break-words">{row.name}</span>
+              <span className="min-w-0 break-words">
+                {row.name}
+                {taken.has(row.id) && (
+                  <span className="block text-[15px] text-[var(--color-muted)]">
+                    Đã chọn
+                  </span>
+                )}
+              </span>
             </button>
           </li>
         ))}

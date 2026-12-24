@@ -86,6 +86,7 @@ export async function searchProducts(filter: ProductFilter): Promise<{
   if (filter.category) params.set('category', filter.category);
   if (filter.brand) params.set('brand', filter.brand);
   if (filter.inStock) params.set('inStock', 'true');
+  if (filter.sale) params.set('discounted', 'true');
   const range: { min?: number; max?: number } | undefined = PRICE_RANGES.find(
     ({ key }) => key === filter.price
   );

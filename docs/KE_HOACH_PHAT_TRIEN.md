@@ -39,15 +39,18 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 3. ✅ Đơn hàng: việc cần làm ngay nằm trên cùng.
 4. ✅ Bảng số liệu: doanh thu không tính đơn hủy, đơn chờ, hàng sắp hết, bán chạy.
 5. ✅ Banner có ngày bắt đầu, ngày kết thúc và ảnh riêng cho điện thoại; có sẵn 8 ảnh minh họa để chọn. Đã duyệt 2026-12-24.
-6. ✅ Thông tin shop và ảnh mã QR nhận tiền do shop tự làm rồi tải lên; lưu trong database thay cho trình duyệt (chờ duyệt).
+6. ✅ Thông tin shop và ảnh mã QR nhận tiền do shop tự làm rồi tải lên; lưu trong database thay cho trình duyệt. Đã duyệt 2026-12-24.
    Không gợi ý phí ship: shop tự báo phí cho từng đơn (chủ dự án chốt 2026-12-24).
 7. ✅ Công tắc **"Cho đặt hàng"**: tắt thì web chỉ giới thiệu sản phẩm kèm nút gọi và Zalo (xem `PHAP_LY_VAN_HANH.md`).
-   Chờ duyệt.
+   Đã duyệt 2026-12-24.
+8. ✅ Giảm giá: tạo đợt có tên, ngày bắt đầu, ngày kết thúc; chọn mức chung rồi sửa từng món; máy gợi ý hàng bán chậm;
+   chép sẵn bài đăng Facebook. Khách thấy khu giảm giá ở trang chủ, trang riêng, nhãn trên món (chờ duyệt).
 
 ## Giai đoạn 4 — Tin tức và tìm trên Google
 
-1. ✅ Bài viết, hẹn ngày đăng, hashtag và món tự tìm theo bài. Đã duyệt 2026-12-24. Ảnh giữa bài và chuyên mục: chờ duyệt.
-2. Đường dẫn chuẩn, dữ liệu có cấu trúc, sitemap, ảnh chia sẻ Facebook.
+1. ✅ Bài viết, hẹn ngày đăng, hashtag và món tự tìm theo bài. Ảnh giữa bài và chuyên mục. Đã duyệt 2026-12-24.
+2. ✅ Đường dẫn chuẩn, dữ liệu có cấu trúc, sitemap, ảnh chia sẻ Facebook (chờ duyệt). Khi có tên miền: đặt
+   `HOMESTORE_SITE_URL`, build lại, rồi gửi sitemap cho Google Search Console.
 
 ## Phần máy tự làm
 
@@ -65,6 +68,7 @@ Nguyên tắc: chủ shop chỉ đăng, máy lo phần còn lại; việc máy �
 | Chuyên mục của bài | Đếm chữ đặc trưng ("giảm giá", "hàng mới", "mẹo", "nghỉ Tết"), tên bài tính nặng hơn; người viết sửa được | 4 |
 | Gắn sản phẩm vào bài | So hashtag, tiêu đề, nội dung với danh mục và tên món; tính lại mỗi lần khách mở bài | 4 |
 | Bài liên quan | Có chung hashtag, rồi cùng chuyên mục, rồi mới nhất | 4 |
+| Gợi ý món nên giảm giá | Đã đăng từ 14 ngày, tồn kho nhiều hơn 2 lần số bán 30 ngày qua, chưa nằm trong đợt giảm nào; món đang giữ nhiều tiền hàng nhất đứng trước | 3 |
 | Cảnh báo sắp hết hàng | So tồn kho với ngưỡng của từng món | 3 |
 
 Tất cả chạy bằng SQL và Java, miễn phí, không cần dịch vụ AI. Khi shop chưa có đơn, "hay mua cùng" và "bán chạy" chưa có
@@ -76,4 +80,4 @@ Sao lưu và thử khôi phục, giới hạn số lần đăng nhập và tra c
 
 ## Để sau
 
-Flash sale, tự đối soát chuyển khoản, chat, hiệu ứng theo mùa.
+Giảm giá theo giờ, mã giảm giá, mua nhiều giảm nhiều, tự đối soát chuyển khoản, chat, hiệu ứng theo mùa.

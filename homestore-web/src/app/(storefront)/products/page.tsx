@@ -19,6 +19,7 @@ import {
 } from '@/features/catalog/data/catalog-api';
 import {
   categoryHref,
+  DISCOUNTS_HREF,
   findCategoryPath,
   parseProductFilter,
   productsHref,
@@ -26,8 +27,10 @@ import {
 } from '@/features/catalog/model/product-filter';
 import { readingNote } from '@/features/catalog/model/search-reading';
 import { fetchShopContact } from '@/features/shop/data/public-shop';
+import { pageInfo } from '@/lib/seo';
 
 const ALL_GOODS = 'Tất cả các món';
+const REDUCED_GOODS = 'Đang giảm giá';
 
 interface ProductsPageProps {
   searchParams: Promise<SearchParams>;
@@ -37,12 +40,20 @@ export async function generateMetadata({
   searchParams,
 }: ProductsPageProps): Promise<Metadata> {
   const filter = parseProductFilter(await searchParams);
-  if (filter.q) return { title: `Tìm “${filter.q}”` };
+  // Mỗi câu khách gõ là một địa chỉ khác nhau, Google không cần lưu.
+  if (filter.q) return { title: `Tìm “${filter.q}”`, robots: { index: false } };
   const category = findCategoryPath(
     await fetchPublicCategories(),
     filter.category
   ).at(-1);
-  return { title: category?.name ?? ALL_GOODS };
+  if (category)
+    return pageInfo({
+      title: category.name,
+      path: categoryHref(category.slug),
+    });
+  return filter.sale
+    ? pageInfo({ title: REDUCED_GOODS, path: DISCOUNTS_HREF })
+    : pageInfo({ title: ALL_GOODS, path: '/products' });
 }
 
 export default async function ProductsPage({
@@ -60,13 +71,18 @@ export default async function ProductsPage({
   const category = path.at(-1);
   const total = result?.total ?? 0;
   const note = total > 0 ? readingNote(result?.reading) : '';
-  const narrowedBy = [filter.price, filter.brand, filter.inStock].filter(
-    Boolean
-  ).length;
+  const narrowedBy = [
+    filter.price,
+    filter.brand,
+    filter.inStock,
+    filter.sale,
+  ].filter(Boolean).length;
+  const isSalePage = filter.sale && !filter.q && !category;
   const withoutNarrowing = productsHref(filter, {
     price: null,
     brand: null,
     inStock: false,
+    sale: false,
   });
 
   // Đang ở danh mục con thì vẫn thấy các danh mục cạnh nó, để đổi qua lại mà không phải quay về.
@@ -81,7 +97,7 @@ export default async function ProductsPage({
       <Breadcrumb
         links={[
           { href: '/', label: 'Trang chủ' },
-          ...(filter.q || category
+          ...(filter.q || category || isSalePage
             ? [{ href: '/products', label: ALL_GOODS }]
             : []),
           ...path.slice(0, -1).map(({ slug, name }) => ({
@@ -97,7 +113,8 @@ export default async function ProductsPage({
         </h1>
       ) : (
         <CatalogBanner
-          title={category?.name ?? ALL_GOODS}
+          title={category?.name ?? (isSalePage ? REDUCED_GOODS : ALL_GOODS)}
+          isSale={isSalePage}
           category={category}
           isSeasonal={Boolean(category) && path[0]?.id === categories[0]?.id}
         />
@@ -125,9 +142,12 @@ export default async function ProductsPage({
                   isActive={filter.category === chip.slug}
                 >
                   {chip.name}
-                  <span className="text-[15px] opacity-75">
-                    {chip.productCount}
-                  </span>
+                  {/* Số này đếm mọi món, nên đang lọc thì không ghi. */}
+                  {narrowedBy === 0 && (
+                    <span className="text-[15px] opacity-75">
+                      {chip.productCount}
+                    </span>
+                  )}
                 </FilterChip>
               </li>
             ))}
@@ -178,6 +198,13 @@ export default async function ProductsPage({
             total={total}
           />
         </>
+      ) : isSalePage && narrowedBy === 1 ? (
+        <CatalogEmptyState
+          title="Hôm nay chưa có món nào giảm giá"
+          hint="Khi shop có đợt giảm giá mới, các món sẽ hiện ở đây."
+          action={{ href: '/products', label: 'Xem tất cả các món' }}
+          contact={contact}
+        />
       ) : narrowedBy > 0 ? (
         <CatalogEmptyState
           title="Không có món nào khớp bộ lọc"

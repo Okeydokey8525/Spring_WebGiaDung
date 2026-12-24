@@ -12,6 +12,7 @@ public record BannerResponse(
         String phoneImageUrl,
         Long categoryId,
         Long productId,
+        boolean opensDiscounts,
         String linkName,
         LocalDate startsOn,
         LocalDate endsOn,

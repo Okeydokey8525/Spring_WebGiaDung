@@ -40,6 +40,7 @@ const MAX_TITLE = 80;
 
 const places: { key: BannerDraft['opens']; label: string }[] = [
   { key: 'all', label: 'Tất cả các món' },
+  { key: 'discounts', label: 'Hàng đang giảm giá' },
   { key: 'category', label: 'Một danh mục' },
   { key: 'product', label: 'Một món' },
 ];
@@ -134,6 +135,7 @@ export function BannerForm({
         categoryId: draft.opens === 'category' ? draft.categoryId : null,
         productId:
           draft.opens === 'product' ? (draft.product?.id ?? null) : null,
+        opensDiscounts: draft.opens === 'discounts',
         startsOn: draft.startsOn,
         endsOn: draft.endsOn || null,
       };

@@ -36,6 +36,9 @@ public class Banner {
     @Column(name = "product_id")
     private Long productId;
 
+    @Column(name = "opens_discounts", nullable = false)
+    private boolean opensDiscounts;
+
     @Column(name = "starts_on", nullable = false)
     private LocalDate startsOn;
 
@@ -52,13 +55,14 @@ public class Banner {
     public Banner() {
     }
 
-    /** With neither a category nor a product the banner opens the list of all goods. */
+    /** With no category, product or discounts chosen the banner opens the list of all goods. */
     public void update(
             String title,
             String wideImageUrl,
             String phoneImageUrl,
             Long categoryId,
             Long productId,
+            boolean opensDiscounts,
             LocalDate startsOn,
             LocalDate endsOn
     ) {
@@ -67,6 +71,7 @@ public class Banner {
         this.phoneImageUrl = phoneImageUrl;
         this.categoryId = categoryId;
         this.productId = productId;
+        this.opensDiscounts = opensDiscounts;
         this.startsOn = startsOn;
         this.endsOn = endsOn;
     }
@@ -96,6 +101,7 @@ public class Banner {
     public String getPhoneImageUrl() { return phoneImageUrl; }
     public Long getCategoryId() { return categoryId; }
     public Long getProductId() { return productId; }
+    public boolean isOpensDiscounts() { return opensDiscounts; }
     public LocalDate getStartsOn() { return startsOn; }
     public LocalDate getEndsOn() { return endsOn; }
 }

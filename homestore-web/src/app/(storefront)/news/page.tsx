@@ -6,11 +6,13 @@ import { Container } from '@/components/ui';
 import { ArticleCards } from '@/features/articles/components/article-cards';
 import { fetchArticles } from '@/features/articles/data/public-articles';
 import { newsHref, topicList, TOPICS } from '@/features/articles/model/article';
+import { pageInfo } from '@/lib/seo';
 import { cn } from '@/lib/utils/cn';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageInfo({
   title: 'Tin tức và mẹo dùng đồ trong nhà',
-};
+  path: '/news',
+});
 
 const PAGE_SIZE = 12;
 const linkStyle =

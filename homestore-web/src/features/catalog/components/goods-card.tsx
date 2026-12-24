@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
 import { QuickAddButton } from '@/features/cart/components/quick-add-button';
 import type { PublicProductSummary } from '@/features/catalog/model/public-product';
+import { DiscountTag } from '@/features/promotions/components/discount-tag';
+import { lastDay } from '@/features/promotions/model/promotion';
 import { formatStartingPrice, formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
@@ -64,6 +66,11 @@ export function GoodsCard({
             )}
           />
         )}
+        <DiscountTag
+          percent={range?.discountPercent}
+          isUpTo={product.hasVariants}
+          className="absolute left-2 top-2 text-[15px]"
+        />
         {isSoldOut && (
           <span className="absolute inset-x-0 bottom-0 bg-[var(--color-brand-hover)] py-1.5 text-center text-[15px] font-bold text-white">
             Tạm hết hàng
@@ -80,18 +87,25 @@ export function GoodsCard({
         </Link>
       </Heading>
 
-      <p className="mb-3 mt-1 flex flex-wrap items-baseline gap-x-2">
-        <span className="font-editorial text-[25px] font-bold leading-[1.1] text-[var(--color-price)]">
-          {formatStartingPrice(range)}
-        </span>
-        {range?.minCompareAtPrice &&
-        range.minCompareAtPrice > range.minPrice ? (
-          <s className="text-[15px] text-[var(--color-muted)]">
-            <span className="sr-only">Giá cũ </span>
-            {formatVND(range.minCompareAtPrice)}
-          </s>
-        ) : null}
-      </p>
+      <div className="mb-3 mt-1">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-editorial text-[25px] font-bold leading-[1.1] text-[var(--color-price)]">
+            {formatStartingPrice(range)}
+          </span>
+          {range?.minCompareAtPrice &&
+          range.minCompareAtPrice > range.minPrice ? (
+            <s className="text-[15px] text-[var(--color-muted)]">
+              <span className="sr-only">Giá cũ </span>
+              {formatVND(range.minCompareAtPrice)}
+            </s>
+          ) : null}
+        </p>
+        {range?.discountEndsOn && (
+          <p className="text-[15px] font-medium">
+            {lastDay(range.discountEndsOn)}
+          </p>
+        )}
+      </div>
 
       <div className="mt-auto grid gap-2">
         {canAdd ? (

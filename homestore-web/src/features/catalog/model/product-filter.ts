@@ -24,6 +24,7 @@ export const PRICE_RANGES = [
 export const SORT_OPTIONS = [
   { key: 'default', label: 'Mới nhất' },
   { key: 'best-selling', label: 'Bán chạy' },
+  { key: 'discount', label: 'Giảm nhiều nhất' },
   { key: 'price-asc', label: 'Giá thấp trước' },
   { key: 'price-desc', label: 'Giá cao trước' },
   { key: 'name-asc', label: 'Tên A đến Z' },
@@ -39,6 +40,8 @@ export interface ProductFilter {
   brand: string | null;
   price: PriceRangeKey | null;
   inStock: boolean;
+  /** Chỉ món đang giảm giá. */
+  sale: boolean;
   sort: SortKey;
   /** Số lần đã bấm "Xem thêm", cộng 1. */
   page: number;
@@ -59,6 +62,7 @@ export function parseProductFilter(params: SearchParams): ProductFilter {
     brand: text('brand') || null,
     price: PRICE_RANGES.find(({ key }) => key === text('price'))?.key ?? null,
     inStock: text('stock') === '1',
+    sale: text('sale') === '1',
     sort:
       SORT_OPTIONS.find(({ key }) => key === text('sort'))?.key ?? 'default',
     page: Number.isNaN(page) ? 1 : Math.min(Math.max(page, 1), MAX_PAGE),
@@ -77,12 +81,16 @@ export function productsHref(
   if (next.brand) params.set('brand', next.brand);
   if (next.price) params.set('price', next.price);
   if (next.inStock) params.set('stock', '1');
+  if (next.sale) params.set('sale', '1');
   if (next.sort !== 'default') params.set('sort', next.sort);
   if (next.page > 1) params.set('page', String(next.page));
 
   const query = params.toString();
   return query ? `/products?${query}` : '/products';
 }
+
+/** Trang mọi món đang giảm giá. */
+export const DISCOUNTS_HREF = '/products?sale=1&sort=discount';
 
 export function categoryHref(slug: string): string {
   return `/products?category=${encodeURIComponent(slug)}`;

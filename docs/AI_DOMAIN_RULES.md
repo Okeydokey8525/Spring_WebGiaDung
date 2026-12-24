@@ -254,6 +254,8 @@ stateDiagram-v2
 | O22 | Bài viết hiện từ `published_on`; ngày ở tương lai là hẹn đăng. Món dưới bài tính lại mỗi lần mở (tối đa 8), bài khác lấy theo hashtag chung (tối đa 3) | `ArticleService`, `ArticleReader` |
 | O23 | Tắt nhận đơn thì `checkout` trả 409; bấm lại với `checkoutKey` của đơn đã tạo vẫn nhận lại đơn đó. Đơn cũ vẫn xem và xử lý bình thường | `OrderService.checkout()`, `ShopSettingsService.isOrderingOpen()` |
 | O24 | Khách thấy nơi chuyển tiền khi đơn là `BANK_TRANSFER`, thanh toán `PENDING`, chưa hủy và đã báo phí ship | `Order.isWaitingForTransfer()` |
+| O25 | Khách trả giá thấp nhất trong các đợt giảm đang chạy có giá thấp hơn giá thường; tính cả ngày đầu và ngày cuối, theo đồng hồ máy chủ. Giá đổi trong lúc đặt thì `expectedSubtotal` lệch và trả 409 | `PriceService`, `ProductSearchRepository` (`OFFER`) |
+| O26 | Lưu đợt giảm: ngày kết thúc bắt buộc và chưa qua, mỗi giá phải thấp hơn giá đang bán | `PromotionService` |
 | O17 | SĐT chuẩn hóa về dạng `0xxxxxxxxx`; email và quận/huyện không bắt buộc | `PhoneNumbers`, `CheckoutRequest` |
 
 ### 6.2 Hoàn kho đúng một lần

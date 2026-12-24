@@ -8,6 +8,7 @@ import java.time.LocalDate;
 
 /**
  * @param categoryId opens this category; leave out both ids to open the list of all goods
+ * @param opensDiscounts opens the goods that are reduced right now, null counts as false; leave out both ids
  * @param endsOn     last day shown, null to keep it until the owner removes it
  */
 public record SaveBannerRequest(
@@ -24,6 +25,8 @@ public record SaveBannerRequest(
         Long categoryId,
 
         Long productId,
+
+        Boolean opensDiscounts,
 
         @NotNull(message = "Chọn ngày bắt đầu.")
         LocalDate startsOn,

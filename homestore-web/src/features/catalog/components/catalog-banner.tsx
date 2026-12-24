@@ -8,20 +8,24 @@ export function CatalogBanner({
   title,
   category,
   isSeasonal = false,
+  isSale = false,
 }: {
   title: string;
   category?: PublicCategoryTreeItem;
   isSeasonal?: boolean;
+  isSale?: boolean;
 }) {
   return (
     <div
       className={cn(
         'relative flex min-h-[118px] items-center overflow-hidden rounded-[var(--radius-surface)] py-4 pl-4 pr-[124px] lg:min-h-[168px] lg:pl-8 lg:pr-[260px]',
-        isSeasonal
-          ? 'bg-[var(--color-sun)] text-[var(--color-brand-hover)]'
-          : category
-            ? 'bg-[var(--color-brand-soft)] text-[var(--color-brand-hover)]'
-            : 'bg-[var(--color-brand)] text-white'
+        isSale
+          ? 'bg-[var(--color-price)] text-white'
+          : isSeasonal
+            ? 'bg-[var(--color-sun)] text-[var(--color-brand-hover)]'
+            : category
+              ? 'bg-[var(--color-brand-soft)] text-[var(--color-brand-hover)]'
+              : 'bg-[var(--color-brand)] text-white'
       )}
     >
       <h1 className="text-balance font-editorial text-[34px] font-extrabold leading-[1.05] lg:text-[56px]">

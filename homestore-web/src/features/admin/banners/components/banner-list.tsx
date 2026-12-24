@@ -85,7 +85,9 @@ function Row({ banner, isWaiting }: { banner: Banner; isWaiting: boolean }) {
             {showingTime(banner.startsOn, banner.endsOn)}
           </span>
           <span className="block text-[15px] text-[var(--color-muted)]">
-            Mở: {banner.linkName ?? 'Tất cả các món'}
+            Mở:{' '}
+            {banner.linkName ??
+              (banner.opensDiscounts ? 'Hàng đang giảm giá' : 'Tất cả các món')}
           </span>
           {isWaiting && (
             <span className="block text-[15px] font-bold text-[var(--color-price)]">

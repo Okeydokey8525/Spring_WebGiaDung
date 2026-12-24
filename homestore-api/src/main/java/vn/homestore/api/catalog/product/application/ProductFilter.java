@@ -10,6 +10,7 @@ public record ProductFilter(
         BigDecimal minPrice,
         BigDecimal maxPrice,
         boolean inStockOnly,
+        boolean discountedOnly,
         ProductSort sort
 ) {
 }

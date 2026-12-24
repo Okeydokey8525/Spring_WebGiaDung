@@ -7,6 +7,7 @@ import { MobileBottomBar } from '@/components/layout/mobile-bottom-bar';
 import { fetchPublicCategories } from '@/features/catalog/data/catalog-api';
 import { getServerAuthUser } from '@/lib/auth/server';
 import { OrderingProvider } from '@/features/shop/context/ordering-context';
+import { fetchReducedGoods } from '@/features/promotions/data/public-promotions';
 import { fetchShop } from '@/features/shop/data/public-shop';
 import { contactOf } from '@/lib/config/shop';
 
@@ -15,11 +16,13 @@ export default async function StorefrontLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [user, categories, shop] = await Promise.all([
+  const [user, categories, shop, reduced] = await Promise.all([
     getServerAuthUser(),
     fetchPublicCategories(),
     fetchShop(),
+    fetchReducedGoods(),
   ]);
+  const hasSale = reduced.total > 0;
   const contact = contactOf(shop);
   const isAdmin = user?.role === 'ADMIN';
 
@@ -28,6 +31,7 @@ export default async function StorefrontLayout({
       <SkipLink />
       <SiteHeader
         contact={contact}
+        hasSale={hasSale}
         isAdmin={isAdmin}
         isOrderingOpen={shop.isOrderingOpen}
       />
@@ -42,6 +46,7 @@ export default async function StorefrontLayout({
       <CategoryMenu
         categories={categories}
         contact={contact}
+        hasSale={hasSale}
         isAdmin={isAdmin}
         isSignedIn={Boolean(user)}
       />

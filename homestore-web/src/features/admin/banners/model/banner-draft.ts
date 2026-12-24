@@ -18,7 +18,7 @@ export interface BannerDraft {
   title: string;
   wide: Picture | null;
   phone: Picture | null;
-  opens: 'all' | 'category' | 'product';
+  opens: 'all' | 'discounts' | 'category' | 'product';
   categoryId: number | null;
   product: { id: number; name: string } | null;
   startsOn: string;
@@ -47,7 +47,9 @@ export function toDraft(banner?: Banner): BannerDraft {
       ? 'product'
       : banner.categoryId
         ? 'category'
-        : 'all',
+        : banner.opensDiscounts
+          ? 'discounts'
+          : 'all',
     categoryId: banner.categoryId,
     product: banner.productId
       ? { id: banner.productId, name: banner.linkName ?? '' }

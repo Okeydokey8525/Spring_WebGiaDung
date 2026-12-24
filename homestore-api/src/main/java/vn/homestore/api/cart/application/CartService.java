@@ -17,6 +17,8 @@ import vn.homestore.api.catalog.product.domain.Product;
 import vn.homestore.api.catalog.product.domain.ProductStatus;
 import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
 import vn.homestore.api.catalog.product.infrastructure.PublicProductAttributeQueryService;
+import vn.homestore.api.catalog.promotion.application.PriceService;
+import vn.homestore.api.catalog.promotion.domain.Offer;
 import vn.homestore.api.catalog.variant.domain.ProductVariant;
 import vn.homestore.api.catalog.variant.domain.VariantStatus;
 import vn.homestore.api.catalog.variant.infrastructure.ProductVariantRepository;
@@ -45,6 +47,7 @@ public class CartService {
     private final ProductMediaRepository mediaRepository;
     private final InventoryRepository inventoryRepository;
     private final PublicProductAttributeQueryService attributeQueryService;
+    private final PriceService priceService;
 
     public CartService(
             CartRepository cartRepository,
@@ -53,7 +56,8 @@ public class CartService {
             ProductRepository productRepository,
             ProductMediaRepository mediaRepository,
             InventoryRepository inventoryRepository,
-            PublicProductAttributeQueryService attributeQueryService
+            PublicProductAttributeQueryService attributeQueryService,
+            PriceService priceService
     ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
@@ -62,6 +66,7 @@ public class CartService {
         this.mediaRepository = mediaRepository;
         this.inventoryRepository = inventoryRepository;
         this.attributeQueryService = attributeQueryService;
+        this.priceService = priceService;
     }
 
     public Cart getOrCreateCartEntity(String sessionToken, Long userId) {
@@ -130,13 +135,14 @@ public class CartService {
 
         validateStockAvailability(variant.getId(), targetQty);
 
+        BigDecimal unitPrice = priceService.offersToday(List.of(variant)).get(variant.getId()).price();
         if (existingItemOpt.isPresent()) {
             CartItem item = existingItemOpt.get();
             item.addQuantity(request.quantity());
-            item.updateUnitPrice(variant.getPrice());
+            item.updateUnitPrice(unitPrice);
             cartItemRepository.save(item);
         } else {
-            CartItem item = new CartItem(cart.getId(), variant.getId(), request.quantity(), variant.getPrice());
+            CartItem item = new CartItem(cart.getId(), variant.getId(), request.quantity(), unitPrice);
             cartItemRepository.save(item);
         }
 
@@ -215,6 +221,8 @@ public class CartService {
         Map<Long, ProductVariant> variantMap = variantRepository.findAllById(variantIds).stream()
                 .collect(Collectors.toMap(ProductVariant::getId, v -> v));
 
+        Map<Long, Offer> offers = priceService.offersToday(variantMap.values());
+
         List<Long> productIds = variantMap.values().stream().map(ProductVariant::getProductId).distinct().toList();
         Map<Long, Product> productMap = productRepository.findAllById(productIds).stream()
                 .collect(Collectors.toMap(Product::getId, p -> p));
@@ -257,7 +265,8 @@ public class CartService {
             boolean inStock = onSale && (inv == null || inv.getStatus() != InventoryStatus.OUT_OF_STOCK);
 
             // Always the current price: the one stored on the cart item may be days old.
-            BigDecimal unitPrice = variant.getPrice();
+            Offer offer = offers.get(variant.getId());
+            BigDecimal unitPrice = offer.price();
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
             totalItemCount += item.getQuantity();
             subtotal = subtotal.add(lineTotal);
@@ -274,7 +283,7 @@ public class CartService {
                     variant.getSku(),
                     thumbnailUrl,
                     unitPrice,
-                    variant.getCompareAtPrice(),
+                    offer.oldPrice(),
                     item.getQuantity(),
                     lineTotal,
                     inStock,

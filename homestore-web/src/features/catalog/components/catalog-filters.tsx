@@ -90,7 +90,13 @@ export function CatalogFilters({
         </div>
       )}
 
-      <div>
+      <div className="flex flex-wrap gap-2">
+        <FilterChip
+          href={productsHref(filter, { sale: !filter.sale })}
+          isActive={filter.sale}
+        >
+          Đang giảm giá
+        </FilterChip>
         <FilterChip
           href={productsHref(filter, { inStock: !filter.inStock })}
           isActive={filter.inStock}

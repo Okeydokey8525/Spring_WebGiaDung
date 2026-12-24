@@ -119,6 +119,7 @@ public class SecurityConfig {
                                 "/api/v1/products/**",
                                 "/api/v1/images/*",
                                 "/api/v1/banners",
+                                "/api/v1/promotions",
                                 "/api/v1/articles",
                                 "/api/v1/articles/*",
                                 "/api/v1/shop"

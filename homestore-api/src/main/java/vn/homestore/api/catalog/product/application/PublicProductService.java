@@ -21,6 +21,8 @@ import vn.homestore.api.catalog.product.domain.ProductStatus;
 import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
 import vn.homestore.api.catalog.product.infrastructure.ProductSearchRepository;
 import vn.homestore.api.catalog.product.infrastructure.PublicProductAttributeQueryService;
+import vn.homestore.api.catalog.promotion.application.PriceService;
+import vn.homestore.api.catalog.promotion.domain.Offer;
 import vn.homestore.api.catalog.variant.domain.ProductVariant;
 import vn.homestore.api.catalog.variant.domain.VariantStatus;
 import vn.homestore.api.catalog.variant.infrastructure.ProductVariantRepository;
@@ -54,6 +56,7 @@ public class PublicProductService {
     private final ProductVariantRepository productVariantRepository;
     private final InventoryRepository inventoryRepository;
     private final PublicProductAttributeQueryService attributeQueryService;
+    private final PriceService priceService;
 
     public PublicProductService(
             ProductRepository productRepository,
@@ -64,7 +67,8 @@ public class PublicProductService {
             ProductMediaRepository productMediaRepository,
             ProductVariantRepository productVariantRepository,
             InventoryRepository inventoryRepository,
-            PublicProductAttributeQueryService attributeQueryService
+            PublicProductAttributeQueryService attributeQueryService,
+            PriceService priceService
     ) {
         this.productRepository = productRepository;
         this.productSearchRepository = productSearchRepository;
@@ -75,6 +79,7 @@ public class PublicProductService {
         this.productVariantRepository = productVariantRepository;
         this.inventoryRepository = inventoryRepository;
         this.attributeQueryService = attributeQueryService;
+        this.priceService = priceService;
     }
 
     public PublicProductPageResponse listActiveProducts(ProductFilter filter, int page, int size) {
@@ -163,10 +168,9 @@ public class PublicProductService {
                 .findAllByProductIdInAndStatus(productIds, VariantStatus.ACTIVE).stream()
                 .collect(Collectors.groupingBy(ProductVariant::getProductId));
 
-        List<Long> allVariantIds = variantsMap.values().stream()
-                .flatMap(List::stream)
-                .map(ProductVariant::getId)
-                .toList();
+        List<ProductVariant> allVariants = variantsMap.values().stream().flatMap(List::stream).toList();
+        List<Long> allVariantIds = allVariants.stream().map(ProductVariant::getId).toList();
+        Map<Long, Offer> offers = priceService.offersToday(allVariants);
 
         Map<Long, InventoryItem> inventoryMap = inventoryRepository.findAllByVariantIdIn(allVariantIds).stream()
                 .collect(Collectors.toMap(InventoryItem::getVariantId, i -> i, (a, b) -> a));
@@ -180,7 +184,7 @@ public class PublicProductService {
                     PublicMediaResponse thumbnail = getPrimaryThumbnail(mediaList);
 
                     List<ProductVariant> variants = variantsMap.getOrDefault(p.getId(), List.of());
-                    PublicProductPriceRangeResponse priceRange = computePriceRange(variants);
+                    PublicProductPriceRangeResponse priceRange = computePriceRange(variants, offers);
                     boolean inStock = computeInStock(variants, inventoryMap);
                     boolean hasVariants = variants.size() > 1;
 
@@ -222,10 +226,13 @@ public class PublicProductService {
         Map<Long, InventoryItem> inventoryMap = inventoryRepository.findAllByVariantIdIn(variantIds).stream()
                 .collect(Collectors.toMap(InventoryItem::getVariantId, i -> i, (a, b) -> a));
 
+        Map<Long, Offer> offers = priceService.offersToday(variants);
+
         Map<Long, List<PublicVariantAttributeValueResponse>> variantAttrMap = attributeQueryService.getVariantAttributes(variantIds);
 
         List<PublicProductVariantResponse> variantResponses = variants.stream()
                 .map(v -> {
+                    Offer offer = offers.get(v.getId());
                     InventoryItem inv = inventoryMap.get(v.getId());
                     int available = inv != null ? inv.getAvailableQuantity() : 0;
                     boolean inStock = inv == null || inv.getStatus() != InventoryStatus.OUT_OF_STOCK;
@@ -236,8 +243,10 @@ public class PublicProductService {
                             v.getSku(),
                             v.getBarcode(),
                             v.getTitle(),
-                            v.getPrice(),
-                            v.getCompareAtPrice(),
+                            offer.price(),
+                            offer.oldPrice(),
+                            offer.discountPercent(),
+                            offer.endsOn(),
                             v.getCurrency(),
                             inStock,
                             available,
@@ -246,7 +255,7 @@ public class PublicProductService {
                 })
                 .toList();
 
-        PublicProductPriceRangeResponse priceRange = computePriceRange(variants);
+        PublicProductPriceRangeResponse priceRange = computePriceRange(variants, offers);
         boolean inStock = computeInStock(variants, inventoryMap);
 
         return PublicProductDetailResponse.from(
@@ -273,20 +282,25 @@ public class PublicProductService {
                 .orElse(null);
     }
 
-    private PublicProductPriceRangeResponse computePriceRange(List<ProductVariant> variants) {
+    private PublicProductPriceRangeResponse computePriceRange(
+            List<ProductVariant> variants, Map<Long, Offer> offers) {
         if (variants.isEmpty()) {
             return null;
         }
 
-        BigDecimal minPrice = variants.stream().map(ProductVariant::getPrice).filter(Objects::nonNull).min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
-        BigDecimal maxPrice = variants.stream().map(ProductVariant::getPrice).filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
-
-        BigDecimal minCompare = variants.stream().map(ProductVariant::getCompareAtPrice).filter(Objects::nonNull).min(BigDecimal::compareTo).orElse(null);
-        BigDecimal maxCompare = variants.stream().map(ProductVariant::getCompareAtPrice).filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(null);
+        List<Offer> prices = variants.stream().map(variant -> offers.get(variant.getId()))
+                .sorted(Comparator.comparing(Offer::price))
+                .toList();
+        Offer cheapest = prices.get(0);
+        Offer mostReduced = prices.stream().max(Comparator.comparingInt(Offer::discountPercent)).orElse(cheapest);
+        BigDecimal maxCompare = prices.stream().map(Offer::oldPrice).filter(Objects::nonNull)
+                .max(BigDecimal::compareTo).orElse(null);
 
         String currency = variants.stream().map(ProductVariant::getCurrency).filter(Objects::nonNull).findFirst().orElse("VND");
 
-        return new PublicProductPriceRangeResponse(minPrice, maxPrice, minCompare, maxCompare, currency);
+        return new PublicProductPriceRangeResponse(
+                cheapest.price(), prices.get(prices.size() - 1).price(), cheapest.oldPrice(), maxCompare,
+                mostReduced.discountPercent(), mostReduced.endsOn(), currency);
     }
 
     private boolean computeInStock(List<ProductVariant> variants, Map<Long, InventoryItem> inventoryMap) {

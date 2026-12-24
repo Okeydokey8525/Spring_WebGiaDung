@@ -50,9 +50,13 @@ Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Requ
 
 **Khóa tồn kho.** Mọi thay đổi kho phải đi qua `InventoryService.lockInventoryItem()` (`flush` rồi `refresh` với `PESSIMISTIC_WRITE`). Chỉ dùng truy vấn có khóa là chưa đủ: giỏ hàng đã nạp entity trước đó nên Hibernate giữ số lượng cũ.
 
+**Giá bán và giảm giá.** Đợt giảm giá (`catalog/promotion`) giữ giá riêng theo từng loại hàng, không đụng `product_variants.price`; hết ngày thì giá tự về. Code Java lấy giá khách trả qua `PriceService.offersToday()`; danh sách và tìm kiếm tính bằng hằng `OFFER` trong `ProductSearchRepository`. Hai nơi phải cùng quy tắc: giá thấp nhất trong các đợt đang chạy, bỏ qua giá không thấp hơn giá thường.
+
 **Phí ship.** `shippingFee = 0` chỉ là miễn phí khi `shippingFeeConfirmed = true`; nếu không thì shop chưa báo phí. Hiển thị qua `formatShippingFee()`.
 
 **Thông tin shop.** Bảng `shop_settings` có đúng một dòng, sửa ở `/admin/shop`. `isOrderingOpen = false` thì `checkout()` trả 409 và web ẩn giỏ, nút mua (`useOrderingOpen()`). Tài khoản ngân hàng không có trong `GET /api/v1/shop`; khách chỉ thấy qua `OrderResponse.transferTo` của đơn chờ chuyển khoản.
+
+**Google và Facebook.** Trang công khai mới dùng `pageInfo()` trong `lib/seo.ts`. Thiếu `HOMESTORE_SITE_URL` thì `robots.txt` chặn hết và mọi trang là `noindex`.
 
 **Entity liên kết bằng ID thô** (`Long categoryId`), không dùng `@ManyToOne`. Service phải tự nạp dữ liệu liên quan theo lô (xem `OrderService.mapPageToResponse()`); đừng thêm quan hệ JPA chỉ để tránh một truy vấn.
 

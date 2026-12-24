@@ -12,6 +12,11 @@ export function CartView() {
   const [busyItemId, setBusyItemId] = useState<number | null>(null);
 
   const items = cart?.items || [];
+  const saved = items.reduce(
+    (sum, { compareAtPrice, unitPrice, quantity }) =>
+      sum + Math.max((compareAtPrice ?? 0) - unitPrice, 0) * quantity,
+    0
+  );
 
   const handleUpdateQty = async (itemId: number, newQty: number) => {
     try {
@@ -129,6 +134,12 @@ export function CartView() {
 
                     <div className="mt-2 text-sm font-bold text-[var(--color-brand-hover)] sm:hidden">
                       {formatVND(item.unitPrice)}
+                      {item.compareAtPrice && item.compareAtPrice > item.unitPrice ? (
+                        <s className="ml-2 font-normal text-[var(--color-muted)]">
+                          <span className="sr-only">Giá cũ </span>
+                          {formatVND(item.compareAtPrice)}
+                        </s>
+                      ) : null}
                     </div>
                   </div>
 
@@ -205,6 +216,13 @@ export function CartView() {
               <span>Tạm tính ({itemCount} món)</span>
               <span className="font-semibold text-[var(--color-primary)]">{formatVND(subtotal)}</span>
             </div>
+
+            {saved > 0 && (
+              <div className="flex justify-between pt-3 font-semibold text-[var(--color-price)]">
+                <span>Rẻ hơn giá thường</span>
+                <span>{formatVND(saved)}</span>
+              </div>
+            )}
 
             <div className="flex justify-between pt-3 text-[var(--color-muted)]">
               <span>Phí vận chuyển</span>

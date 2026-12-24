@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Container } from '@/components/ui';
 import { CartBadge } from '@/features/cart/components/cart-badge';
+import { DISCOUNTS_HREF } from '@/features/catalog/model/product-filter';
 import { SHOP_NAME, type ShopContact } from '@/lib/config/shop';
 import { CategoryMenuButton } from './category-menu-button';
 import { SearchAutocomplete } from './search-autocomplete';
@@ -16,12 +17,15 @@ const iconLinkClass = `inline-flex h-[46px] w-[46px] items-center justify-center
 
 interface SiteHeaderProps {
   contact: ShopContact;
+  /** Có món đang giảm giá. */
+  hasSale: boolean;
   isAdmin: boolean;
   isOrderingOpen: boolean;
 }
 
 export function SiteHeader({
   contact,
+  hasSale,
   isAdmin,
   isOrderingOpen,
 }: SiteHeaderProps) {
@@ -37,12 +41,22 @@ export function SiteHeader({
               {SHOP_NAME}
             </Link>
 
-            <CategoryMenuButton
-              className={`hidden min-h-[50px] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-brand-hover)] px-4 font-bold text-white hover:bg-black/40 lg:inline-flex ${focusRing}`}
-            >
-              <GridIcon width={20} height={20} />
-              Danh mục
-            </CategoryMenuButton>
+            <div className="hidden items-center gap-2 lg:flex">
+              <CategoryMenuButton
+                className={`inline-flex min-h-[50px] items-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-[var(--color-brand-hover)] px-4 font-bold text-white hover:bg-black/40 ${focusRing}`}
+              >
+                <GridIcon width={20} height={20} />
+                Danh mục
+              </CategoryMenuButton>
+              {hasSale && (
+                <Link
+                  href={DISCOUNTS_HREF}
+                  className={`inline-flex min-h-[50px] items-center whitespace-nowrap rounded-[var(--radius-control)] bg-[var(--color-price)] px-4 font-bold text-white hover:bg-[#9d1a35] ${focusRing}`}
+                >
+                  Giảm giá
+                </Link>
+              )}
+            </div>
 
             <div className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto">
               <SearchAutocomplete />
