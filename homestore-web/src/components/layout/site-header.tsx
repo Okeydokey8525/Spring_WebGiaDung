@@ -17,9 +17,14 @@ const iconLinkClass = `inline-flex h-[46px] w-[46px] items-center justify-center
 interface SiteHeaderProps {
   contact: ShopContact;
   isAdmin: boolean;
+  isOrderingOpen: boolean;
 }
 
-export function SiteHeader({ contact, isAdmin }: SiteHeaderProps) {
+export function SiteHeader({
+  contact,
+  isAdmin,
+  isOrderingOpen,
+}: SiteHeaderProps) {
   return (
     <>
       <header className="z-30 w-full bg-[var(--color-brand)] text-white lg:sticky lg:top-0">
@@ -79,16 +84,18 @@ export function SiteHeader({ contact, isAdmin }: SiteHeaderProps) {
               >
                 <UserIcon aria-hidden="true" width={24} height={24} />
               </Link>
-              <Link
-                href="/cart"
-                aria-label="Giỏ hàng"
-                className={`${iconLinkClass} max-lg:hidden`}
-              >
-                <span className="relative">
-                  <BasketIcon width={26} height={26} />
-                  <CartBadge />
-                </span>
-              </Link>
+              {isOrderingOpen && (
+                <Link
+                  href="/cart"
+                  aria-label="Giỏ hàng"
+                  className={`${iconLinkClass} max-lg:hidden`}
+                >
+                  <span className="relative">
+                    <BasketIcon width={26} height={26} />
+                    <CartBadge />
+                  </span>
+                </Link>
+              )}
             </div>
           </div>
         </Container>

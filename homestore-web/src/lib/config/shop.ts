@@ -7,21 +7,29 @@ export interface ShopContact {
   zaloHref: string | null;
 }
 
-function toDigits(value: string | undefined): string | null {
-  const digits = (value ?? '').replace(/\D/g, '');
-  return digits.length >= 9 ? digits : null;
+/** Thông tin chủ shop đã điền ở trang quản trị. Chỗ nào null thì web bỏ trống, không thay bằng số tạm. */
+export interface ShopInfo {
+  phone: string | null;
+  zalo: string | null;
+  address: string | null;
+  openingHours: string | null;
+  ownerName: string | null;
+  taxCode: string | null;
+  /** false: web chỉ giới thiệu hàng, khách gọi hoặc nhắn Zalo để mua. */
+  isOrderingOpen: boolean;
 }
 
-/**
- * Chỉ gọi ở Server Component: hai biến này không có tiền tố NEXT_PUBLIC_.
- * Thiếu số thì nút tương ứng phải ẩn, không thay bằng số tạm.
- */
-export function getShopContact(): ShopContact {
-  const phone = toDigits(process.env.HOMESTORE_SHOP_PHONE);
-  const zalo = toDigits(process.env.HOMESTORE_SHOP_ZALO);
+export const contactOf = ({
+  phone,
+  zalo,
+}: Pick<ShopInfo, 'phone' | 'zalo'>): ShopContact => ({
+  callHref: phone ? `tel:${phone}` : null,
+  zaloHref: zalo ? `https://zalo.me/${zalo}` : null,
+});
 
-  return {
-    callHref: phone ? `tel:${phone}` : null,
-    zaloHref: zalo ? `https://zalo.me/${zalo}` : null,
-  };
-}
+export const hasContact = ({ callHref, zaloHref }: ShopContact) =>
+  Boolean(callHref || zaloHref);
+
+/** 0912345678 thành 0912 345 678. */
+export const spacedPhone = (phone: string) =>
+  phone.replace(/^(\d{4})(\d{3})(\d+)$/, '$1 $2 $3');

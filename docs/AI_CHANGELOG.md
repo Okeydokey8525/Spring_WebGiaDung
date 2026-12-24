@@ -7,6 +7,28 @@
 
 ---
 
+## 2026-12-24 — Thông tin shop, mã QR nhận tiền, công tắc đặt hàng, ảnh giữa bài
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Thông tin shop | Biến môi trường `HOMESTORE_SHOP_PHONE`, `HOMESTORE_SHOP_ZALO`; trang `/admin/settings` lưu localStorage | Bảng `shop_settings` (V20, đúng một dòng), bounded context mới `shop`; `GET /api/v1/shop`, `GET/PUT /api/v1/admin/shop`; trang `/admin/shop`. Hai biến môi trường đã bỏ; `/admin/settings` chuyển sang trang mới |
+| Nhận chuyển khoản | Chỉ có lời nhắn chờ shop gọi | `OrderResponse.transferTo`: tài khoản và ảnh mã QR, chỉ có khi đơn chuyển khoản đã báo phí ship, chưa trả tiền, chưa hủy |
+| Nhận đơn trên web | Luôn nhận | `PUT /api/v1/admin/shop/ordering`; tắt thì `checkout` trả 409, web ẩn giỏ và nút mua |
+| Bài viết | Chữ và một ảnh đầu bài | Cột `articles.topic` (V19), `GET /api/v1/articles?topic=`; ảnh giữa bài |
+
+### Quyết định đang hiệu lực
+
+- `GET /api/v1/shop` không bao giờ trả tài khoản ngân hàng: khách chỉ thấy trong đơn của mình.
+- Web mới cài thì **tắt** nhận đơn; database đã có đơn lúc chạy V20 thì giữ **bật**. Lý do: `PHAP_LY_VAN_HANH.md`.
+- Giao diện không hỏi được `/shop` thì vẫn hiện giỏ hàng, vì máy chủ mới là nơi chặn đơn.
+- Ảnh giữa bài là một dòng riêng trong `body`: `![chú thích](/media/<32 hex>-1200.jpg)`. `ArticleBody.java` và `readBody()` ở frontend phải đọc giống nhau.
+- Chuyên mục do máy đoán (`ArticleReader.topicOf`) chỉ là gợi ý; người viết đã chọn thì giữ nguyên.
+- Ảnh mã QR không cắt và luôn hiện bản 1200.
+
+---
+
 ## 2026-12-24 — Tìm theo giá, món tương tự, tin tức, ảnh banner có sẵn
 
 ### Change

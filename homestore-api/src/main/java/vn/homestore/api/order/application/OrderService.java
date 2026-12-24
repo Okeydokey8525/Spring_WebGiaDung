@@ -28,6 +28,7 @@ import vn.homestore.api.order.domain.OrderStatus;
 import vn.homestore.api.order.domain.PaymentStatus;
 import vn.homestore.api.order.infrastructure.OrderItemRepository;
 import vn.homestore.api.order.infrastructure.OrderRepository;
+import vn.homestore.api.shop.application.ShopSettingsService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,18 +50,21 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final CartService cartService;
     private final InventoryService inventoryService;
+    private final ShopSettingsService shopSettingsService;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public OrderService(
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
             CartService cartService,
-            InventoryService inventoryService
+            InventoryService inventoryService,
+            ShopSettingsService shopSettingsService
     ) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.cartService = cartService;
         this.inventoryService = inventoryService;
+        this.shopSettingsService = shopSettingsService;
     }
 
     public OrderResponse checkout(String sessionToken, Long userId, CheckoutRequest request) {
@@ -77,6 +81,11 @@ public class OrderService {
                 Order order = existing.get();
                 return mapToOrderResponse(order, orderItemRepository.findAllByOrderId(order.getId()));
             }
+        }
+
+        // After the lookup above: an order placed just before the shop closed must still come back.
+        if (!shopSettingsService.isOrderingOpen()) {
+            throw new ResourceConflictException("Shop đang không nhận đơn trên web. Liên hệ shop để mua nhé.");
         }
 
         CartResponse cart = cartService.getCart(sessionToken, userId);
@@ -331,6 +340,7 @@ public class OrderService {
                 order.getDiscountAmount(),
                 order.getTotalAmount(),
                 itemResponses,
+                order.isWaitingForTransfer() ? shopSettingsService.transferTarget().orElse(null) : null,
                 order.getCreatedAt(),
                 order.getUpdatedAt()
         );

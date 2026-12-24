@@ -4,6 +4,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -37,6 +39,10 @@ public class Article {
     @Column(nullable = false)
     private String body;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ArticleTopic topic;
+
     @Column(name = "cover_image_url", length = 500)
     private String coverImageUrl;
 
@@ -64,9 +70,17 @@ public class Article {
         this.slug = slug;
     }
 
-    public void update(String title, String body, String coverImageUrl, List<String> tags, LocalDate publishedOn) {
+    public void update(
+            String title,
+            String body,
+            ArticleTopic topic,
+            String coverImageUrl,
+            List<String> tags,
+            LocalDate publishedOn
+    ) {
         this.title = title;
         this.body = body;
+        this.topic = topic;
         this.coverImageUrl = coverImageUrl;
         this.publishedOn = publishedOn;
         this.tags.clear();
@@ -88,6 +102,7 @@ public class Article {
     public String getTitle() { return title; }
     public String getSlug() { return slug; }
     public String getBody() { return body; }
+    public ArticleTopic getTopic() { return topic; }
     public String getCoverImageUrl() { return coverImageUrl; }
     public LocalDate getPublishedOn() { return publishedOn; }
     public List<String> getTags() { return List.copyOf(tags); }

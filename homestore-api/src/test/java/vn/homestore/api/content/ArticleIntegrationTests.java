@@ -17,10 +17,14 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 import vn.homestore.api.catalog.category.domain.Category;
 import vn.homestore.api.catalog.category.infrastructure.CategoryRepository;
+import vn.homestore.api.catalog.media.application.ImageStorage;
 import vn.homestore.api.catalog.product.domain.Product;
 import vn.homestore.api.catalog.product.domain.ProductStatus;
 import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +53,7 @@ class ArticleIntegrationTests {
     @Autowired private WebApplicationContext context;
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private ProductRepository productRepository;
+    @Autowired private ImageStorage imageStorage;
     @Autowired private EntityManager entityManager;
 
     private MockMvc mockMvc;
@@ -110,6 +115,38 @@ class ArticleIntegrationTests {
     }
 
     @Test
+    void shouldListByTopicAndGuessIt() throws Exception {
+        create(form("A mẹo chọn chăn", "x", List.of(), TODAY)).andExpect(jsonPath("$.topic").value("TIPS"));
+        Map<String, Object> form = form("A mẹo mà xếp chỗ khác", "x", List.of(), TODAY);
+        form.put("topic", "OFFERS");
+        create(form).andExpect(jsonPath("$.topic").value("OFFERS"));
+        preview("Chăn mới về", "", null).andExpect(jsonPath("$.topic").value("NEW_GOODS"));
+
+        mockMvc.perform(get(PUBLIC).param("topic", "OFFERS"))
+                .andExpect(jsonPath("$.items[0].title").value("A mẹo mà xếp chỗ khác"))
+                .andExpect(jsonPath("$.items[?(@.topic != 'OFFERS')]", empty()));
+        mockMvc.perform(get(PUBLIC).param("topic", "khac")).andExpect(status().isBadRequest());
+        form.put("topic", "khac");
+        create(form).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldKeepPicturesInTheTextButNotReadThem() throws Exception {
+        String url = imageStorage.save(png());
+        String body = "Rửa bằng nước ấm.\n\n![Chăn nỉ hoa](" + url + ")\n\nPhơi khô.";
+        create(form("Giữ chảo", body, null, TODAY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tags", contains("chảo")));
+        mockMvc.perform(get(PUBLIC + "/giu-chao"))
+                .andExpect(jsonPath("$.body").value(body))
+                .andExpect(jsonPath("$.article.summary").value("Rửa bằng nước ấm. Phơi khô."));
+
+        String missing = "![](/media/" + "0".repeat(32) + "-1200.jpg)";
+        create(form("Ảnh không có", missing, null, TODAY)).andExpect(status().isBadRequest());
+        create(form("Nhiều ảnh quá", ("![](" + url + ")\n").repeat(21), null, TODAY)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void shouldKeepTheAddressWhenEditedAndRefuseTheSameTitle() throws Exception {
         String saved = create(form("Tên cũ", "x", List.of("một", "hai"), TODAY))
                 .andReturn().getResponse().getContentAsString();
@@ -158,6 +195,12 @@ class ArticleIntegrationTests {
     private ResultActions create(Map<String, Object> form) throws Exception {
         return mockMvc.perform(post(ADMIN).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json(form)));
+    }
+
+    private static byte[] png() throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8, 6, BufferedImage.TYPE_INT_RGB), "png", output);
+        return output.toByteArray();
     }
 
     private static String json(Object value) {

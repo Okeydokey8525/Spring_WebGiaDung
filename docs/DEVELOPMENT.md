@@ -173,8 +173,8 @@ Nguồn: `application.yaml:1-29`, `infrastructure/.env.example`.
 | Tên | Bắt buộc | Mặc định | Dùng cho |
 |---|---|---|---|
 | `HOMESTORE_API_ORIGIN` | Không | `http://localhost:18080` | Đích gọi API từ server |
-| `HOMESTORE_SHOP_PHONE` | Không | trống | Số cho nút Gọi shop; trống thì ẩn nút |
-| `HOMESTORE_SHOP_ZALO` | Không | trống | Số cho nút Nhắn Zalo; trống thì ẩn nút |
+
+Số điện thoại và Zalo của shop không nằm ở đây: chủ shop điền ở `/admin/shop`.
 
 Nguồn: `homestore-web/.env.example:1`, `next.config.ts:4`, `src/lib/auth/server.ts:7`.
 

@@ -52,6 +52,8 @@ Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Requ
 
 **Phí ship.** `shippingFee = 0` chỉ là miễn phí khi `shippingFeeConfirmed = true`; nếu không thì shop chưa báo phí. Hiển thị qua `formatShippingFee()`.
 
+**Thông tin shop.** Bảng `shop_settings` có đúng một dòng, sửa ở `/admin/shop`. `isOrderingOpen = false` thì `checkout()` trả 409 và web ẩn giỏ, nút mua (`useOrderingOpen()`). Tài khoản ngân hàng không có trong `GET /api/v1/shop`; khách chỉ thấy qua `OrderResponse.transferTo` của đơn chờ chuyển khoản.
+
 **Entity liên kết bằng ID thô** (`Long categoryId`), không dùng `@ManyToOne`. Service phải tự nạp dữ liệu liên quan theo lô (xem `OrderService.mapPageToResponse()`); đừng thêm quan hệ JPA chỉ để tránh một truy vấn.
 
 **Hai tài khoản SQL.** App chạy bằng `homestore_app`, Flyway chạy bằng `homestore_migrator`. Lỗi quyền khi migrate thường nằm ở tài khoản thứ hai.
@@ -64,6 +66,6 @@ Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Requ
 
 - Việc tiếp theo và các quyết định của chủ dự án nằm ở `docs/KE_HOACH_PHAT_TRIEN.md`; đọc trước khi đề xuất tính năng.
 - Không tự đặt chính sách, số khuyến mãi, số tài khoản hay số điện thoại trên giao diện; thiếu thì để trống.
-- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (homepage, settings, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
+- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (homepage, payments, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
 - Lỗi đã biết có mã `KI-xx` ở mục 5 cùng file. Đối chiếu lại với code vì danh sách có thể cũ.
 - Trước khi viết code Next.js, đọc `homestore-web/AGENTS.md`: bản này khác các bản cũ, tài liệu đúng nằm trong `node_modules/next/dist/docs/`.

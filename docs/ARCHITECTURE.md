@@ -12,7 +12,7 @@ flowchart LR
     U([Người dùng<br/>trình duyệt])
     W["Frontend<br/>homestore-web<br/>Next.js 16 · React 19<br/>:3000"]
     A["Backend API<br/>homestore-api<br/>Spring Boot 4.1 · Java 17<br/>:18080"]
-    D[("SQL Server 2022<br/>Docker :1433<br/>19 bảng")]
+    D[("SQL Server 2022<br/>Docker :1433<br/>20 bảng")]
 
     U -->|"HTTP"| W
     W -->|"HTTP qua Next.js rewrite<br/>/api/backend/* → /api/*"| A

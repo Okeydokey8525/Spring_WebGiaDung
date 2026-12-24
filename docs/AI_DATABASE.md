@@ -30,7 +30,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
-**19 bảng**, tất cả trong `dbo`. Tổng: **25 FK**, **30 `CREATE INDEX`**, đếm từ V1–V18 ngày 2026-12-24.
+**20 bảng**, tất cả trong `dbo`. Tổng: **25 FK**, **30 `CREATE INDEX`**, đếm từ V1–V20 ngày 2026-12-24.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |
 |---|---|---|---|---|
@@ -53,6 +53,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 | 17 | `banners` | V17 | Nội dung | `V17:1-18` |
 | 18 | `articles` | V18 | Nội dung | `V18:1-13` |
 | 19 | `article_tags` | V18 | Nội dung | `V18:19-26` |
+| 20 | `shop_settings` | V20 | Shop | `V20:2-19` |
 
 > `V9__add_variant_pricing.sql` dùng `ALTER TABLE ADD` chứ không tạo bảng mới.
 
@@ -349,6 +350,10 @@ V17: `IX_banners_starts_on` (`starts_on DESC, id DESC`). `category_id` là `ON D
 
 V18: `IX_articles_published_on` (`published_on DESC, id DESC`), `IX_article_tags_name` (`name, article_id`). `article_tags` xóa theo bài (`ON DELETE CASCADE`); `slug` là duy nhất.
 
+V19 không thêm index: thêm `articles.topic` (`DF_articles_topic` = `TIPS`, `CK_articles_topic`: `TIPS`, `NEW_GOODS`, `OFFERS`, `SHOP_NEWS`).
+
+V20: `shop_settings` có đúng một dòng (`CK_shop_settings_one_row`: `id = 1`). Mọi cột thông tin đều nullable; NULL = chủ shop chưa cho hiện.
+
 V16 không thêm index: thêm 4 cột INT nullable vào `products` (`weight_grams`, `length_cm`, `width_cm`, `height_cm`), mỗi cột có CHECK > 0. NULL = chưa cân đo.
 
 **Quan sát hiệu năng:**
@@ -407,7 +412,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 19  (V1..V18 đã apply)
+1. Version kế tiếp = 21  (V1..V20 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

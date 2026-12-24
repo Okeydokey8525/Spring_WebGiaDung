@@ -5,9 +5,15 @@ import { formatWeight } from '@/lib/format-weight';
 const headingClass =
   'font-editorial text-[29px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-4xl';
 
-const buyingSteps = [
+const orderingSteps = [
   'Đặt trên web, không cần tạo tài khoản.',
   'Shop gọi lại xác nhận đơn và báo phí ship trước khi gửi.',
+  'Nhận hàng rồi trả tiền, hoặc chuyển khoản trước.',
+];
+
+const contactSteps = [
+  'Gọi hoặc nhắn shop, nói tên món cần mua.',
+  'Shop báo còn hàng không và phí ship trước khi gửi.',
   'Nhận hàng rồi trả tiền, hoặc chuyển khoản trước.',
 ];
 
@@ -26,9 +32,18 @@ function formatSize({
 
 export function ProductDetailInfo({
   product,
+  isOrderingOpen,
+  hasContact,
 }: {
   product: PublicProductDetail;
+  isOrderingOpen: boolean;
+  hasContact: boolean;
 }) {
+  const buyingSteps = isOrderingOpen
+    ? orderingSteps
+    : hasContact
+      ? contactSteps
+      : [];
   const variants = product.variants ?? [];
   const size = formatSize(product);
   const facts = [
@@ -75,25 +90,27 @@ export function ProductDetailInfo({
         )}
       </section>
 
-      <section className="self-start rounded-[var(--radius-surface)] bg-[var(--color-accent-warm)] p-5 lg:p-7">
-        <h2 className={headingClass}>Mua thế nào</h2>
-        <ol className="mt-4 grid gap-3.5">
-          {buyingSteps.map((step, index) => (
-            <li
-              key={step}
-              className="grid grid-cols-[36px_1fr] items-start gap-3"
-            >
-              <span
-                aria-hidden="true"
-                className="grid h-9 w-9 place-items-center rounded-[var(--radius-control)] bg-[var(--color-brand)] font-editorial text-xl font-bold text-white"
+      {buyingSteps.length > 0 && (
+        <section className="self-start rounded-[var(--radius-surface)] bg-[var(--color-accent-warm)] p-5 lg:p-7">
+          <h2 className={headingClass}>Mua thế nào</h2>
+          <ol className="mt-4 grid gap-3.5">
+            {buyingSteps.map((step, index) => (
+              <li
+                key={step}
+                className="grid grid-cols-[36px_1fr] items-start gap-3"
               >
-                {index + 1}
-              </span>
-              <span className="pt-1.5 leading-snug">{step}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+                <span
+                  aria-hidden="true"
+                  className="grid h-9 w-9 place-items-center rounded-[var(--radius-control)] bg-[var(--color-brand)] font-editorial text-xl font-bold text-white"
+                >
+                  {index + 1}
+                </span>
+                <span className="pt-1.5 leading-snug">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

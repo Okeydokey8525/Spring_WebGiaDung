@@ -7,6 +7,7 @@ import {
   focusRing,
   outlineButton,
 } from '@/features/admin/goods/components/styles';
+import { TOPICS } from '@/features/articles/model/article';
 import { dayName } from '@/lib/format-date';
 import { fetchArticles } from '../data/article-api';
 
@@ -38,7 +39,8 @@ export function ArticleList() {
                       {article.title}
                     </span>
                     <span className="block">
-                      {article.isWaiting ? 'Hẹn đăng ' : 'Đã đăng '}
+                      {TOPICS[article.topic]},{' '}
+                      {article.isWaiting ? 'hẹn đăng ' : 'đã đăng '}
                       {dayName(article.publishedOn)}
                     </span>
                     {article.tags.length > 0 && (

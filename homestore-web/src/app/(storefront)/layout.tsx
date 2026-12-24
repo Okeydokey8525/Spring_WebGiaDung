@@ -6,24 +6,31 @@ import { CategoryMenu } from '@/components/layout/category-menu';
 import { MobileBottomBar } from '@/components/layout/mobile-bottom-bar';
 import { fetchPublicCategories } from '@/features/catalog/data/catalog-api';
 import { getServerAuthUser } from '@/lib/auth/server';
-import { getShopContact } from '@/lib/config/shop';
+import { OrderingProvider } from '@/features/shop/context/ordering-context';
+import { fetchShop } from '@/features/shop/data/public-shop';
+import { contactOf } from '@/lib/config/shop';
 
 export default async function StorefrontLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [user, categories] = await Promise.all([
+  const [user, categories, shop] = await Promise.all([
     getServerAuthUser(),
     fetchPublicCategories(),
+    fetchShop(),
   ]);
-  const contact = getShopContact();
+  const contact = contactOf(shop);
   const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <>
+    <OrderingProvider isOpen={shop.isOrderingOpen}>
       <SkipLink />
-      <SiteHeader contact={contact} isAdmin={isAdmin} />
+      <SiteHeader
+        contact={contact}
+        isAdmin={isAdmin}
+        isOrderingOpen={shop.isOrderingOpen}
+      />
       <main
         id="main-content"
         tabIndex={-1}
@@ -31,14 +38,14 @@ export default async function StorefrontLayout({
       >
         {children}
       </main>
-      <SiteFooter />
+      <SiteFooter shop={shop} />
       <CategoryMenu
         categories={categories}
         contact={contact}
         isAdmin={isAdmin}
         isSignedIn={Boolean(user)}
       />
-      <MobileBottomBar callHref={contact.callHref} />
-    </>
+      <MobileBottomBar contact={contact} isOrderingOpen={shop.isOrderingOpen} />
+    </OrderingProvider>
   );
 }

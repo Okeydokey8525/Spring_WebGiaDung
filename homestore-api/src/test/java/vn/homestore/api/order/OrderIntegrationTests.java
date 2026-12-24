@@ -1,5 +1,6 @@
 package vn.homestore.api.order;
 
+import com.jayway.jsonpath.JsonPath;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,8 @@ import vn.homestore.api.order.api.UpdateOrderStatusRequest;
 import vn.homestore.api.order.domain.OrderStatus;
 import vn.homestore.api.order.domain.PaymentMethod;
 import vn.homestore.api.order.domain.PaymentStatus;
+import vn.homestore.api.shop.api.SaveShopSettingsRequest;
+import vn.homestore.api.shop.application.ShopSettingsService;
 
 import java.math.BigDecimal;
 
@@ -66,6 +69,7 @@ class OrderIntegrationTests {
     @Autowired private ProductRepository productRepository;
     @Autowired private ProductVariantRepository productVariantRepository;
     @Autowired private InventoryRepository inventoryRepository;
+    @Autowired private ShopSettingsService shopSettingsService;
     @Autowired private jakarta.persistence.EntityManager entityManager;
 
     private Product product;
@@ -78,6 +82,7 @@ class OrderIntegrationTests {
                 .addFilters(correlationFilter)
                 .apply(springSecurity())
                 .build();
+        shopSettingsService.switchOrdering(true);
 
         Category category = categoryRepository.saveAndFlush(new Category("Cat Order", "cat-order"));
         product = productRepository.saveAndFlush(new Product(
@@ -313,6 +318,42 @@ class OrderIntegrationTests {
     }
 
     @Test
+    void shouldRefuseNewOrdersWhileOrderingIsClosed() throws Exception {
+        String key = "khoa-dong-cua-0123456789";
+        addToCart("session-closed", 1);
+        String placed = JsonPath.read(body(checkout("session-closed", request("0912345678", key, null))
+                .andExpect(status().isCreated())), "$.orderNumber");
+        addToCart("session-closed", 1);
+        shopSettingsService.switchOrdering(false);
+
+        checkout("session-closed", request("0912345678", null, null))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("không nhận đơn")));
+        // The answer to the first click was lost, so the phone sends the same order again.
+        checkout("session-closed", request("0912345678", key, null))
+                .andExpect(jsonPath("$.orderNumber").value(placed));
+        lookup(placed, "0912345678").andExpect(status().isOk());
+        assertThat(stock()).isEqualTo(19);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldTellWhereToPayOnlyWhenTheAmountIsFinal() throws Exception {
+        shopSettingsService.save(new SaveShopSettingsRequest(
+                null, null, null, null, null, null, "Ngân hàng Thử", "0011 2233", "NGUYEN VAN THU", null));
+        long transfer = placeOrder("session-transfer", PaymentMethod.BANK_TRANSFER);
+        long cash = placeOrder("session-cash", PaymentMethod.COD);
+
+        getOrder(transfer).andExpect(jsonPath("$.transferTo").isEmpty());
+        confirm(transfer, "30000")
+                .andExpect(jsonPath("$.transferTo.accountNumber").value("00112233"))
+                .andExpect(jsonPath("$.transferTo.bankName").value("Ngân hàng Thử"));
+        confirm(cash, "30000").andExpect(jsonPath("$.transferTo").isEmpty());
+
+        changeStatus(transfer, OrderStatus.CANCELLED).andExpect(jsonPath("$.transferTo").isEmpty());
+    }
+
+    @Test
     @WithMockUser(roles = "CUSTOMER")
     void shouldForbidCustomerFromQuotingShippingFee() throws Exception {
         quoteFee(1, "0").andExpect(status().isForbidden());
@@ -396,6 +437,16 @@ class OrderIntegrationTests {
         board("", "todo").andExpect(status().isForbidden());
         weigh(1).andExpect(status().isForbidden());
         confirm(1, "0").andExpect(status().isForbidden());
+    }
+
+    private long placeOrder(String token, PaymentMethod method) throws Exception {
+        addToCart(token, 1);
+        return orderId(checkout(token, new CheckoutRequest("Khách Quê", null, "0912345678", "Thôn 1", "Xã Thử", null,
+                "Thanh Hóa", null, method, null, null)));
+    }
+
+    private ResultActions getOrder(long id) throws Exception {
+        return mockMvc.perform(get("/api/v1/admin/orders/{id}", id)).andExpect(status().isOk());
     }
 
     private long namedOrder(String name, String phone) throws Exception {

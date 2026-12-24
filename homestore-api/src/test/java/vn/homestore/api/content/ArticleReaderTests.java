@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import vn.homestore.api.content.article.application.ArticleReader;
 import vn.homestore.api.content.article.application.ArticleReader.Kind;
 import vn.homestore.api.content.article.application.ArticleReader.Reading;
+import vn.homestore.api.content.article.domain.ArticleTopic;
 
 import java.util.List;
 
@@ -71,6 +72,16 @@ class ArticleReaderTests {
         assertThat(reader.read("Hàng mới về", "Ghé shop nhé.", List.of("chăn"), KINDS).kinds()).containsOnlyKeys(2L);
         assertThat(reader.read("Hàng mới về", "Ghé shop nhé.", List.of(), KINDS).kinds()).isEmpty();
         assertThat(read("", "").tags()).isEmpty();
+    }
+
+    @Test
+    void shouldGuessTheTopic() {
+        assertThat(reader.topicOf("Cách giữ chảo bền lâu", "")).isEqualTo(ArticleTopic.TIPS);
+        assertThat(reader.topicOf("Meo chon chan am", "")).isEqualTo(ArticleTopic.TIPS);
+        assertThat(reader.topicOf("Chăn mẫu mới vừa về", "Ghé shop nhé.")).isEqualTo(ArticleTopic.NEW_GOODS);
+        assertThat(reader.topicOf("Hàng mới giảm giá", "")).isEqualTo(ArticleTopic.OFFERS);
+        assertThat(reader.topicOf("Shop nghỉ Tết từ 27", "")).isEqualTo(ArticleTopic.SHOP_NEWS);
+        assertThat(reader.topicOf("Cảm ơn bà con", "Shop cách đây một cây số.")).isEqualTo(ArticleTopic.SHOP_NEWS);
     }
 
     private Reading read(String title, String body) {

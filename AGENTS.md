@@ -35,7 +35,7 @@ Khi tài liệu mâu thuẫn nhau, theo đúng thứ tự này:
 ## 3. Kiến trúc tóm tắt
 
 Backend là **Modular Monolith**, package-by-feature, 4 tầng: `api` → `application` → `domain` → `infrastructure`.
-Root package `vn.homestore.api`, 7 bounded context: `catalog` (7 sub-module), `identity`, `inventory`, `cart`, `order`, `content` (banner, tin tức), `common`.
+Root package `vn.homestore.api`, 8 bounded context: `catalog` (7 sub-module), `identity`, `inventory`, `cart`, `order`, `content` (banner, tin tức), `shop` (thông tin shop, bật tắt nhận đơn), `common`.
 
 Frontend gọi backend **qua Next.js rewrite** `/api/backend/:path*` → `${HOMESTORE_API_ORIGIN}/api/:path*`
 (`homestore-web/next.config.ts:8-15`) ⇒ **same-origin, không cần CORS**.
@@ -49,7 +49,7 @@ Luồng chính: Browser → Next rewrite → Spring Security filter chain → Co
 cd homestore-api; .\mvnw.cmd -B -o test-compile          # VERIFIED: BUILD SUCCESS
 
 # Backend — chạy test (CẦN SQL Server đang chạy)
-cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-24: 286/286
+cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-24: 296/296
 
 # Frontend
 cd homestore-web; npm run typecheck                      # VERIFIED: exit 0
@@ -109,7 +109,7 @@ Chi tiết: [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md).
 | [`docs/AI_RULES.md`](docs/AI_RULES.md) | Luật coding/architecture/security/money/test |
 | [`docs/AI_ARCHITECTURE.md`](docs/AI_ARCHITECTURE.md) | Tầng, dependency direction, boundary |
 | [`docs/AI_SECURITY.md`](docs/AI_SECURITY.md) | Ma trận authorization, CSRF, nợ bảo mật |
-| [`docs/AI_DATABASE.md`](docs/AI_DATABASE.md) | 19 bảng, 25 FK, 30 index, migration rule |
+| [`docs/AI_DATABASE.md`](docs/AI_DATABASE.md) | 20 bảng, 25 FK, 30 index, migration rule |
 | [`docs/AI_DOMAIN_RULES.md`](docs/AI_DOMAIN_RULES.md) | Business rule, vòng đời thực thể |
 | [`docs/AI_CURRENT_STATE.md`](docs/AI_CURRENT_STATE.md) | Trạng thái thật, known issue, kết quả validate |
 | [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md) | Quy trình trước/trong/sau khi sửa |

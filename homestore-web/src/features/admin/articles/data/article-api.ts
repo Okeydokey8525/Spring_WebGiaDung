@@ -1,9 +1,12 @@
 import { adminRequest } from '@/features/admin/request';
+import type { ArticleTopic } from '@/features/articles/model/article';
 import type { PublicProductSummary } from '@/features/catalog/model/public-product';
 
 export interface SaveArticle {
   title: string;
   body: string;
+  /** Null thì máy tự xếp chuyên mục theo chữ trong bài. */
+  topic: ArticleTopic | null;
   coverImageUrl: string | null;
   /** Không có dấu #. */
   tags: string[];
@@ -14,6 +17,7 @@ export interface SaveArticle {
 export interface Article extends SaveArticle {
   id: number;
   slug: string;
+  topic: ArticleTopic;
   isWaiting: boolean;
 }
 
@@ -23,8 +27,9 @@ export interface ArticlePage {
   totalPages: number;
 }
 
-/** Hashtag máy tìm thấy trong bài và các món khách sẽ thấy dưới bài. */
+/** Chuyên mục, hashtag máy tìm thấy trong bài và các món khách sẽ thấy dưới bài. */
 export interface ArticlePreview {
+  topic: ArticleTopic;
   tags: string[];
   products: PublicProductSummary[];
 }

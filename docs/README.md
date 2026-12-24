@@ -66,7 +66,7 @@ Hai bộ **không trùng nội dung**. File người đọc trỏ tới file AI 
 | [`AI_RULES.md`](AI_RULES.md) | Luật coding · architecture · money · enum/state · security · test · **17 NEVER** |
 | [`AI_ARCHITECTURE.md`](AI_ARCHITECTURE.md) | Tầng · dependency direction · service boundary · security architecture · frontend |
 | [`AI_SECURITY.md`](AI_SECURITY.md) | Ma trận authorization · CSRF · IDOR · **13 nợ bảo mật có ID** |
-| [`AI_DATABASE.md`](AI_DATABASE.md) | 19 bảng · 25 FK · 30 index · convention · **thay đổi schema bị cấm** |
+| [`AI_DATABASE.md`](AI_DATABASE.md) | 20 bảng · 25 FK · 30 index · convention · **thay đổi schema bị cấm** |
 | [`AI_DOMAIN_RULES.md`](AI_DOMAIN_RULES.md) | Business rule · vòng đời 9 thực thể · giá · tồn kho |
 | [`AI_CURRENT_STATE.md`](AI_CURRENT_STATE.md) | Trạng thái thật · **26 known issue có evidence** · **kết quả validate đo thật** |
 | [`AI_WORKFLOW.md`](AI_WORKFLOW.md) | Quy trình trước / trong / sau khi sửa code |

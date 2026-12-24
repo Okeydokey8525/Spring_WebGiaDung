@@ -17,7 +17,8 @@ import { ProductDetailClient } from '@/features/product-detail/components/produc
 import { ProductDetailInfo } from '@/features/product-detail/components/product-detail-info';
 import { ProductRow } from '@/features/product-detail/components/product-row';
 import { RecentlyViewed } from '@/features/product-detail/components/recently-viewed';
-import { getShopContact } from '@/lib/config/shop';
+import { fetchShop } from '@/features/shop/data/public-shop';
+import { contactOf, hasContact } from '@/lib/config/shop';
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -45,10 +46,11 @@ export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
   const { slug } = await params;
-  const [product, categories, related] = await Promise.all([
+  const [product, categories, related, shop] = await Promise.all([
     getProduct(slug),
     fetchPublicCategories(),
     fetchRelatedProducts(slug, ROW * 3),
+    fetchShop(),
   ]);
   if (!product) notFound();
 
@@ -73,9 +75,13 @@ export default async function ProductDetailPage({
       <ProductDetailClient
         key={product.id}
         product={product}
-        contact={getShopContact()}
+        contact={contactOf(shop)}
       />
-      <ProductDetailInfo product={product} />
+      <ProductDetailInfo
+        product={product}
+        isOrderingOpen={shop.isOrderingOpen}
+        hasContact={hasContact(contactOf(shop))}
+      />
       <ProductRow title="Món tương tự" products={similar} />
       <ProductRow title="Nhà mình có cần thêm?" products={others} />
       <RecentlyViewed currentSlug={product.slug} />

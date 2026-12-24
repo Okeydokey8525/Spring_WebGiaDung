@@ -88,7 +88,7 @@ WEB_GIA_DUNG/
 | Thêm / sửa endpoint | `<context>/api/<X>Controller.java` | **Phải** khai báo trong `SecurityConfig.java:110-127`, nếu không sẽ bị 403 |
 | Sửa business rule | `<context>/application/<X>Service.java` | Giữ `@Transactional` |
 | Thêm / đổi trạng thái | `<context>/domain/<X>.java` + enum | Enum ⇒ **thêm migration** sửa CHECK constraint |
-| Thêm / sửa DB | `db/migration/V19__<ten>.sql` | Version kế tiếp là **19**. **Không** sửa V1–V18 |
+| Thêm / sửa DB | `db/migration/V21__<ten>.sql` | Version kế tiếp là **21**. **Không** sửa V1–V20 |
 | Đổi câu trả lời API | `<context>/api/<X>Response.java` | Kiểm tra frontend có đọc field đó không |
 | Đổi phân quyền | `identity/security/SecurityConfig.java` | Thứ tự matcher quan trọng — cái nào khớp trước thắng |
 | Đổi format lỗi | `common/error/GlobalExceptionHandler.java` | Phải trả `application/problem+json` |
@@ -96,7 +96,7 @@ WEB_GIA_DUNG/
 | Đổi cách sinh slug | `common/text/SlugNormalizer.java` | Bỏ dấu tiếng Việt, dùng cho cả category/brand/product |
 | Màn đăng món của chủ shop | `catalog/goods/application/GoodsService.java`; giao diện ở `features/admin/goods/` | Một lời gọi lưu cả món, loại, số lượng, ảnh |
 | Cách hiểu câu tìm kiếm | `catalog/product/application/ShoppingQuery.java`, `ProductFinder.java` | Thêm câu thử vào `ShoppingQueryTests` |
-| Cách tìm hashtag, món trong bài | `content/article/application/ArticleReader.java` | Thêm câu thử vào `ArticleReaderTests` |
+| Cách tìm hashtag, món, chuyên mục của bài | `content/article/application/ArticleReader.java` | Thêm câu thử vào `ArticleReaderTests` |
 | Sửa trạng thái đơn hàng | `order/application/OrderService.java:167-184` | ⚠️ Chưa có state machine — xem `DOMAIN.md` mục 6 |
 
 ### 3.2 Frontend
@@ -104,6 +104,7 @@ WEB_GIA_DUNG/
 | Muốn sửa | Mở file | Nhớ |
 |---|---|---|
 | Đổi API backend mà frontend gọi | `<feature>/data/<feature>-api.ts` | Prefix `/api/backend/v1/...` (client) hoặc `${HOMESTORE_API_ORIGIN}/api/v1/...` (server) |
+| Số điện thoại, địa chỉ, mã QR, bật tắt nhận đơn | Không sửa code: trang `/admin/shop` | Giao diện đọc qua `features/shop/data/public-shop.ts` |
 | Thêm ảnh banner có sẵn | `public/anh-banner/` và `features/admin/banners/model/stock-pictures.ts` | Hai tệp mỗi ảnh: máy tính 5:2, điện thoại 4:3 |
 | Thêm trang mới | `src/app/<group>/<route>/page.tsx` | Storefront → trong `(storefront)/` để có header/footer |
 | Đổi giao diện | `src/styles/tokens.css` **trước**, rồi component | Không hardcode hex |

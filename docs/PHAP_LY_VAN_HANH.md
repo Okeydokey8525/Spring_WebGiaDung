@@ -14,12 +14,12 @@
 | Thuế hộ kinh doanh | Doanh thu tới 1 tỷ đồng/năm không phải chịu thuế nhưng vẫn phải kê khai (NĐ 141/2026) |
 
 ⇒ Cách làm an toàn: mở web với công tắc **"Cho đặt hàng" tắt** (chỉ giới thiệu, gọi, Zalo), xong thủ tục mới bật.
-Công tắc này làm ở giai đoạn 3, **hiện chưa có**.
+Công tắc nằm ở `/admin/shop`. Web mới cài thì tắt sẵn; database đã có đơn từ trước thì đang bật, phải tự tắt.
 
 ## Thông tin web phải hiện
 
-- [ ] Tên chủ sở hữu, địa chỉ, mã số thuế hoặc số đăng ký
-- [ ] Điện thoại liên hệ (cần chủ shop đồng ý)
+- [ ] Tên chủ sở hữu, địa chỉ, mã số thuế hoặc số đăng ký (điền ở `/admin/shop`, hiện ở chân trang)
+- [ ] Điện thoại liên hệ (điền ở `/admin/shop`, cần chủ shop đồng ý)
 - [ ] Chính sách bảo vệ dữ liệu cá nhân: thu gì, để làm gì, giữ bao lâu
 - [ ] Vận chuyển, đổi trả, thanh toán
 - [ ] Cách tiếp nhận và xử lý khiếu nại

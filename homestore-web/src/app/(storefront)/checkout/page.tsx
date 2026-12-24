@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { Container, Section } from '@/components/ui';
+import { OrderingClosed } from '@/features/shop/components/ordering-closed';
+import { fetchShop } from '@/features/shop/data/public-shop';
+import { contactOf } from '@/lib/config/shop';
 import { CheckoutForm } from '@/features/checkout/components/checkout-form';
 
 export const metadata: Metadata = {
@@ -7,7 +10,15 @@ export const metadata: Metadata = {
   description: 'Thanh toán đơn hàng nhanh chóng, an toàn tại Gia Dụng Trâm Anh.',
 };
 
-export default function CheckoutPage() {
+export default async function CheckoutPage() {
+  const shop = await fetchShop();
+  if (!shop.isOrderingOpen)
+    return (
+      <Container className="py-8 lg:py-14">
+        <OrderingClosed contact={contactOf(shop)} />
+      </Container>
+    );
+
   return (
     <Section className="bg-[var(--color-canvas)] py-10 lg:py-16">
       <Container>

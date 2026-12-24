@@ -3,6 +3,7 @@ package vn.homestore.api.content.article.application;
 import org.springframework.stereotype.Component;
 import vn.homestore.api.catalog.product.application.SearchTerm;
 import vn.homestore.api.common.text.SearchText;
+import vn.homestore.api.content.article.domain.ArticleTopic;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Reads what the owner wrote: which kinds of goods it is about, and which hashtags fit. */
+/** Reads what the owner wrote: which kinds of goods it is about, which hashtags fit and which topic it belongs to. */
 @Component
 public class ArticleReader {
 
@@ -47,6 +48,9 @@ public class ArticleReader {
             "rất", "rồi", "sau", "sẽ", "shop", "thì", "theo", "thêm", "thể", "trong", "trên", "trước", "tới", "từ",
             "và", "vào", "vẫn", "về", "vì", "với", "xem", "xuống", "đang", "đi", "đã", "đó", "được", "đến", "đều",
             "để", "ở", "ạ", "ơi", "thật", "quá", "ngay", "cùng", "hai", "ba", "hết", "người");
+
+    /** Words that give a topic away. On a tie the earlier topic wins: goods that just arrived with a discount are an offer. */
+    private static final Map<ArticleTopic, String> TOPIC_WORDS = topicWords();
 
     /** One kind of goods the shop sells. */
     public record Kind(Long id, String name) {
@@ -90,6 +94,38 @@ public class ArticleReader {
                 .flatMap(stream -> stream)
                 .collect(ArrayList::new, ArticleReader::addIfNew, ArrayList::addAll);
         return new Reading(strongestFirst, tags.stream().limit(Math.max(MAX_TAGS, typed.size())).toList());
+    }
+
+    /** An article without any telling word is a note from the shop. */
+    public ArticleTopic topicOf(String title, String body) {
+        String titleText = SearchText.normalize(title);
+        String bodyText = SearchText.normalize(body);
+        boolean hasAccents = SearchText.hasAccents(titleText + bodyText);
+        ArticleTopic best = ArticleTopic.SHOP_NEWS;
+        int bestWeight = 0;
+        for (Map.Entry<ArticleTopic, String> entry : TOPIC_WORDS.entrySet()) {
+            String words = hasAccents ? entry.getValue() : SearchText.removeAccents(entry.getValue());
+            Pattern pattern = Pattern.compile(NOT_IN_WORD + "(?:" + words + ")" + WORD_END);
+            int weight = Math.min(MAX_BODY_MENTIONS, count(pattern, bodyText))
+                    + (count(pattern, titleText) > 0 ? STRONG_MENTION : 0);
+            if (weight > bestWeight) {
+                best = entry.getKey();
+                bestWeight = weight;
+            }
+        }
+        return best;
+    }
+
+    private static Map<ArticleTopic, String> topicWords() {
+        Map<ArticleTopic, String> words = new LinkedHashMap<>();
+        words.put(ArticleTopic.OFFERS, "giảm giá|khuyến mãi|khuyến mại|ưu đãi|xả hàng|xả kho|đồng giá|tặng kèm"
+                + "|mua \\d+ tặng \\d+");
+        words.put(ArticleTopic.SHOP_NEWS, "nghỉ tết|nghỉ lễ|nghỉ bán|lịch nghỉ|mở cửa|đóng cửa|giờ bán|bán lại"
+                + "|chuyển địa chỉ|địa chỉ mới|thông báo");
+        words.put(ArticleTopic.NEW_GOODS, "hàng mới|hàng về|mới về|vừa về|về hàng|mẫu mới");
+        words.put(ArticleTopic.TIPS, "mẹo|bí quyết|kinh nghiệm|làm sao|cách (?!đây|nhiệt|điện|xa|nhau)\\p{L}+"
+                + "|bảo quản|nên chọn|nên mua|bền lâu");
+        return words;
     }
 
     private static List<String> typedTags(String text) {

@@ -36,6 +36,7 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 | 6b | GET | `/api/v1/images/*` | `permitAll`; tên tệp phải khớp `[0-9a-f]{32}-(1200\|600\|200).jpg` | — |
 | 6c | GET | `/api/v1/banners` | `permitAll`; chỉ trả banner đang tới ngày hiện | — |
 | 6d | GET | `/api/v1/articles`, `/api/v1/articles/*` | `permitAll`; bài hẹn ngày chưa tới thì 404 | — |
+| 6e | GET | `/api/v1/shop` | `permitAll`; không có tài khoản ngân hàng | — |
 | 7 | ANY | `/api/v1/cart`, `/api/v1/cart/**` | `permitAll` | 121 |
 | 8 | POST | `/api/v1/checkout` | `permitAll` | 122 |
 | 9 | POST | `/api/v1/orders/lookup` | `permitAll` (cần mã đơn + SĐT) | — |

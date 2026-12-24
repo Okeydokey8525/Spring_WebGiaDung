@@ -252,6 +252,8 @@ stateDiagram-v2
 | O20 | Doanh thu = tiền hàng của đơn `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, theo ngày đặt; không gồm phí ship, đơn `PENDING`, đơn `CANCELLED` | `SalesRepository` |
 | O21 | Banner hiện từ ngày đầu tới hết ngày cuối (trống = tới khi gỡ), tối đa 3 cái bắt đầu gần nhất; món đã ẩn hoặc danh mục đã tắt thì banner mở tất cả các món | `BannerService`, `BannerRepository.findShowing()` |
 | O22 | Bài viết hiện từ `published_on`; ngày ở tương lai là hẹn đăng. Món dưới bài tính lại mỗi lần mở (tối đa 8), bài khác lấy theo hashtag chung (tối đa 3) | `ArticleService`, `ArticleReader` |
+| O23 | Tắt nhận đơn thì `checkout` trả 409; bấm lại với `checkoutKey` của đơn đã tạo vẫn nhận lại đơn đó. Đơn cũ vẫn xem và xử lý bình thường | `OrderService.checkout()`, `ShopSettingsService.isOrderingOpen()` |
+| O24 | Khách thấy nơi chuyển tiền khi đơn là `BANK_TRANSFER`, thanh toán `PENDING`, chưa hủy và đã báo phí ship | `Order.isWaitingForTransfer()` |
 | O17 | SĐT chuẩn hóa về dạng `0xxxxxxxxx`; email và quận/huyện không bắt buộc | `PhoneNumbers`, `CheckoutRequest` |
 
 ### 6.2 Hoàn kho đúng một lần

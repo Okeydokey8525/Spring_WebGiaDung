@@ -11,8 +11,9 @@ import type {
   PublicProductDetail,
   PublicProductVariant,
 } from '@/features/catalog/model/public-product';
+import { useOrderingOpen } from '@/features/shop/context/ordering-context';
 import { WishlistButton } from '@/features/wishlist/components/wishlist-button';
-import type { ShopContact } from '@/lib/config/shop';
+import { hasContact, type ShopContact } from '@/lib/config/shop';
 import { formatVND } from '@/lib/format-currency';
 import { cn } from '@/lib/utils/cn';
 import { ProductMediaPanel } from './product-media-panel';
@@ -40,6 +41,7 @@ export function ProductDetailClient({
 }) {
   const router = useRouter();
   const { addToCart } = useCart();
+  const isOrderingOpen = useOrderingOpen();
   const variants = product.variants ?? [];
   const media = product.media ?? [];
 
@@ -55,7 +57,9 @@ export function ProductDetailClient({
 
   useEffect(() => () => window.clearTimeout(messageTimer.current), []);
 
-  const canBuy = Boolean(variant?.inStock && variant.price > 0);
+  const canBuy = Boolean(
+    isOrderingOpen && variant?.inStock && variant.price > 0
+  );
   // Hàng cho đặt trước vẫn mua được khi kho về 0, nên lúc đó không chặn theo số trong kho.
   const maxQuantity =
     variant && variant.availableQuantity > 0
@@ -265,79 +269,94 @@ export function ProductDetailClient({
           </div>
         )}
 
-        {(contact.callHref || contact.zaloHref) && (
-          <div className="mt-6 max-w-xl">
+        {hasContact(contact) && (
+          // Lúc shop không nhận đơn trên web, thanh dưới của điện thoại đã có sẵn hai nút này.
+          <div
+            className={cn('mt-6 max-w-xl', !isOrderingOpen && 'max-lg:hidden')}
+          >
             <p className="mb-2 font-bold">
-              {canBuy ? 'Hỏi thêm về món này' : 'Hỏi shop khi nào có hàng'}
+              {canBuy
+                ? 'Hỏi thêm về món này'
+                : variant?.inStock
+                  ? 'Gọi hoặc nhắn shop để mua món này'
+                  : 'Hỏi shop khi nào có hàng'}
             </p>
-            <ContactButtons
-              contact={contact}
-              callColor="green"
-            />
+            <ContactButtons contact={contact} callColor="green" />
           </div>
         )}
       </div>
 
-      <div className="thanh-mua fixed inset-x-0 bottom-0 z-30 bg-[var(--color-brand-hover)] pb-[env(safe-area-inset-bottom)] text-[#cfe3d9] lg:hidden">
-        <div
-          className="dan-lan-nho absolute inset-x-0 -top-3 h-3"
-          aria-hidden="true"
-        />
-        <div
-          role="status"
-          className={cn(
-            messageClass,
-            'mx-3 mt-2.5 text-[var(--color-primary)]'
-          )}
-        >
-          {message}
+      {!isOrderingOpen && hasContact(contact) && (
+        <div className="thanh-mua fixed inset-x-0 bottom-0 z-30 bg-[var(--color-brand-hover)] pb-[env(safe-area-inset-bottom)] lg:hidden">
+          <div
+            className="dan-lan-nho absolute inset-x-0 -top-3 h-3"
+            aria-hidden="true"
+          />
+          <ContactButtons contact={contact} className="px-3 py-2" />
         </div>
-        <div className="flex h-[72px] items-center gap-2 px-2">
-          <Link
-            href="/cart"
-            className="flex min-h-14 w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-[13px] font-semibold focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
+      )}
+      {isOrderingOpen && (
+        <div className="thanh-mua fixed inset-x-0 bottom-0 z-30 bg-[var(--color-brand-hover)] pb-[env(safe-area-inset-bottom)] text-[#cfe3d9] lg:hidden">
+          <div
+            className="dan-lan-nho absolute inset-x-0 -top-3 h-3"
+            aria-hidden="true"
+          />
+          <div
+            role="status"
+            className={cn(
+              messageClass,
+              'mx-3 mt-2.5 text-[var(--color-primary)]'
+            )}
           >
-            <span className="relative">
-              <BasketIcon width={25} height={25} />
-              <CartBadge />
-            </span>
-            Giỏ hàng
-          </Link>
-          {contact.callHref && (
-            <a
-              href={contact.callHref}
-              className="flex min-h-14 w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-[13px] font-semibold focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
+            {message}
+          </div>
+          <div className="flex h-[72px] items-center gap-2 px-2">
+            <Link
+              href="/cart"
+              className="flex min-h-14 w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-[13px] font-semibold focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
             >
-              <PhoneIcon width={25} height={25} />
-              Gọi
-            </a>
-          )}
-          {canBuy ? (
-            <>
-              <button
-                type="button"
-                aria-disabled={isAdding}
-                onClick={() => add(false)}
-                className={`min-h-[52px] flex-1 px-1 leading-tight ${addClass}`}
+              <span className="relative">
+                <BasketIcon width={25} height={25} />
+                <CartBadge />
+              </span>
+              Giỏ hàng
+            </Link>
+            {contact.callHref && (
+              <a
+                href={contact.callHref}
+                className="flex min-h-14 w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-[13px] font-semibold focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
               >
-                Thêm vào giỏ
-              </button>
-              <button
-                type="button"
-                aria-disabled={isAdding}
-                onClick={() => add(true)}
-                className={`min-h-[52px] flex-1 px-1 leading-tight ${buyClass}`}
-              >
-                Mua ngay
-              </button>
-            </>
-          ) : (
-            <p className="flex-1 text-center font-bold text-white">
-              {variant?.inStock ? 'Hỏi shop để biết giá' : 'Tạm hết hàng'}
-            </p>
-          )}
+                <PhoneIcon width={25} height={25} />
+                Gọi
+              </a>
+            )}
+            {canBuy ? (
+              <>
+                <button
+                  type="button"
+                  aria-disabled={isAdding}
+                  onClick={() => add(false)}
+                  className={`min-h-[52px] flex-1 px-1 leading-tight ${addClass}`}
+                >
+                  Thêm vào giỏ
+                </button>
+                <button
+                  type="button"
+                  aria-disabled={isAdding}
+                  onClick={() => add(true)}
+                  className={`min-h-[52px] flex-1 px-1 leading-tight ${buyClass}`}
+                >
+                  Mua ngay
+                </button>
+              </>
+            ) : (
+              <p className="flex-1 text-center font-bold text-white">
+                {variant?.inStock ? 'Hỏi shop để biết giá' : 'Tạm hết hàng'}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

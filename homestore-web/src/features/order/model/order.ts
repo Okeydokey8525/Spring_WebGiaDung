@@ -33,6 +33,14 @@ export interface OrderItem {
   attributesJson?: string | null;
 }
 
+/** Nơi khách chuyển tiền tới. Shop có thể chỉ đưa ảnh mã QR, hoặc chỉ đưa số tài khoản. */
+export interface TransferTarget {
+  bankName: string | null;
+  accountNumber: string | null;
+  accountName: string | null;
+  qrImageUrl: string | null;
+}
+
 export interface Order {
   id: number;
   orderNumber: string;
@@ -57,6 +65,8 @@ export interface Order {
   discountAmount: number;
   totalAmount: number;
   items: OrderItem[];
+  /** Null cho tới khi shop báo phí ship, vì trước đó chưa biết tổng tiền. */
+  transferTo: TransferTarget | null;
   createdAt: string;
   updatedAt: string;
 }

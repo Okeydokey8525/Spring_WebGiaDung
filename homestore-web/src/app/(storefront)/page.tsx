@@ -13,7 +13,8 @@ import {
   fetchPublicProducts,
 } from '@/features/catalog/data/catalog-api';
 import { ForReturningCustomer } from '@/features/product-detail/components/recently-viewed';
-import { SHOP_NAME, getShopContact } from '@/lib/config/shop';
+import { fetchShopContact } from '@/features/shop/data/public-shop';
+import { SHOP_NAME } from '@/lib/config/shop';
 import { cn } from '@/lib/utils/cn';
 
 export const metadata: Metadata = {
@@ -24,11 +25,12 @@ const NEW_ARRIVAL_COUNT = 5;
 const NEWS_COUNT = 3;
 
 export default async function Home() {
-  const [banners, categories, newest, news] = await Promise.all([
+  const [banners, categories, newest, news, contact] = await Promise.all([
     fetchPublicBanners(),
     fetchPublicCategories(),
     fetchPublicProducts({ page: 0, size: NEW_ARRIVAL_COUNT }),
     fetchArticles({ size: NEWS_COUNT }),
+    fetchShopContact(),
   ]);
   const hasProducts = newest.items.length > 0;
 
@@ -67,7 +69,7 @@ export default async function Home() {
         )}
       </Container>
 
-      <ContactBand contact={getShopContact()} />
+      <ContactBand contact={contact} />
     </>
   );
 }

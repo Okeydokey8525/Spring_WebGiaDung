@@ -23,6 +23,7 @@ import vn.homestore.api.order.api.CheckoutRequest;
 import vn.homestore.api.order.api.OrderResponse;
 import vn.homestore.api.order.application.OrderService;
 import vn.homestore.api.order.domain.PaymentMethod;
+import vn.homestore.api.shop.application.ShopSettingsService;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -52,8 +53,10 @@ class OrderConcurrencyTests {
     @Autowired private ProductRepository productRepository;
     @Autowired private ProductVariantRepository variantRepository;
     @Autowired private InventoryRepository inventoryRepository;
+    @Autowired private ShopSettingsService shopSettingsService;
     @Autowired private JdbcTemplate jdbc;
 
+    private boolean wasOrderingOpen;
     private String run;
     private Category category;
     private Product product;
@@ -61,6 +64,8 @@ class OrderConcurrencyTests {
 
     @BeforeEach
     void setUp() {
+        wasOrderingOpen = shopSettingsService.isOrderingOpen();
+        shopSettingsService.switchOrdering(true);
         run = "conc-" + UUID.randomUUID().toString().substring(0, 8);
         category = categoryRepository.save(new Category(run, run));
         product = productRepository.save(new Product(category.getId(), null, run, run,
@@ -71,6 +76,7 @@ class OrderConcurrencyTests {
 
     @AfterEach
     void tearDown() {
+        shopSettingsService.switchOrdering(wasOrderingOpen);
         jdbc.update("DELETE FROM dbo.orders WHERE id IN (SELECT order_id FROM dbo.order_items WHERE product_id = ?)", product.getId());
         jdbc.update("DELETE FROM dbo.carts WHERE session_token LIKE ?", run + "%");
         jdbc.update("DELETE FROM dbo.inventory_items WHERE variant_id = ?", variant.getId());

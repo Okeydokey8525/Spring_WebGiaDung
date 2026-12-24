@@ -139,7 +139,7 @@ Hệ thống được xây dựng theo kiến trúc hiện đại, phân tách r
 | `http://localhost:3000/admin/homepage` | Cấu hình trang chủ: Bật/Tắt (Toggle) hiển thị các khối giao diện trên storefront. |
 | `http://localhost:3000/admin/customers` | Quản lý khách hàng: Thống kê số đơn đã đặt, Tổng tiền chi tiêu, Khóa/Mở khóa tài khoản thành viên. |
 | `http://localhost:3000/admin/payments` | Cấu hình thanh toán: Cài đặt hạn mức COD, Tài khoản ngân hàng nhận tiền, Đối soát thanh toán đơn hàng. |
-| `http://localhost:3000/admin/settings` | Cài đặt cửa hàng: Tên thương hiệu, Slogan, MST, Hotline, Showroom, Phí vận chuyển và chính sách đổi trả. |
+| `http://localhost:3000/admin/shop` | Thông tin shop: Bật tắt nhận đơn trên web, số điện thoại, Zalo, địa chỉ, giờ bán, tài khoản và ảnh mã QR nhận tiền. |
 
 ---
 

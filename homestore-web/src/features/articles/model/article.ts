@@ -3,10 +3,23 @@ import type { PublicProductSummary } from '@/features/catalog/model/public-produ
 /** Ảnh đầu bài; trang viết bài cắt sẵn đúng tỉ lệ này. */
 export const COVER_RATIO = 16 / 9;
 
+/** Chuyên mục, xếp đúng thứ tự hiện trên trang tin. */
+export const TOPICS = {
+  TIPS: 'Mẹo dùng đồ',
+  NEW_GOODS: 'Hàng mới về',
+  OFFERS: 'Khuyến mãi',
+  SHOP_NEWS: 'Tin của shop',
+} as const;
+
+export type ArticleTopic = keyof typeof TOPICS;
+
+export const topicList = Object.keys(TOPICS) as ArticleTopic[];
+
 export interface ArticleSummary {
   title: string;
   slug: string;
   summary: string;
+  topic: ArticleTopic;
   coverImageUrl: string | null;
   tags: string[];
   publishedOn: string;
@@ -19,14 +32,48 @@ export interface ArticleDetail {
   others: ArticleSummary[];
 }
 
-export const newsHref = (tag?: string, page = 0) => {
+export const newsHref = ({
+  topic,
+  tag,
+  page = 0,
+}: { topic?: ArticleTopic; tag?: string; page?: number } = {}) => {
   const params = new URLSearchParams();
+  if (topic) params.set('topic', topic);
   if (tag) params.set('tag', tag);
   if (page > 0) params.set('page', String(page + 1));
   return params.size > 0 ? `/news?${params}` : '/news';
 };
 
-/** Các đoạn của bài. Dòng chỉ có hashtag thì bỏ, vì hashtag đã nằm cuối bài. */
+/** Một khúc của bài: chữ, hoặc một tấm ảnh kèm chú thích. */
+export type BodyPart = { text: string } | { url: string; caption: string };
+
+/** Ảnh nằm riêng một dòng, viết kiểu Markdown. Máy chủ đọc cùng cách này ở `ArticleBody.java`. */
+const PICTURE_LINE =
+  /^!\[([^\]\n]*)\]\((\/media\/[0-9a-f]{32}-1200\.jpg)\)[ \t\r]*$/m;
+
+export function readBody(body: string): BodyPart[] {
+  const pieces = body.split(PICTURE_LINE);
+  const parts: BodyPart[] = [];
+  for (let at = 0; at < pieces.length; at += 3) {
+    if (at > 0) parts.push({ caption: pieces[at - 2], url: pieces[at - 1] });
+    const text = pieces[at].trim();
+    if (text) parts.push({ text });
+  }
+  return parts;
+}
+
+export function writeBody(parts: BodyPart[]): string {
+  return parts
+    .map((part) =>
+      'text' in part
+        ? part.text.trim()
+        : `![${part.caption.replaceAll('[', '(').replaceAll(']', ')').trim()}](${part.url})`
+    )
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** Các đoạn của phần chữ. Dòng chỉ có hashtag thì bỏ, vì hashtag đã nằm cuối bài. */
 export function paragraphsOf(body: string): string[] {
   return body
     .replace(/^[ \t]*(#[\p{L}\p{N}_]+[ \t]*)+$/gmu, '')

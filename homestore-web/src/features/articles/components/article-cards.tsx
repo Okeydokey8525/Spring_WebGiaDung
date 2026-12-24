@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { shortDate } from '@/lib/format-date';
 import { pictureAt } from '@/lib/picture-size';
-import type { ArticleSummary } from '../model/article';
+import { type ArticleSummary, TOPICS } from '../model/article';
 
 /** Danh sách bài: có ảnh thì ảnh đứng trước, không ảnh thì chữ dùng hết chỗ. */
 export function ArticleCards({
@@ -36,7 +36,7 @@ export function ArticleCards({
             </Heading>
             <p className="mt-1.5 break-words">{article.summary}</p>
             <p className="mt-1.5 text-[15px] text-[var(--color-muted)]">
-              {shortDate(article.publishedOn)}
+              {TOPICS[article.topic]}, {shortDate(article.publishedOn)}
             </p>
           </Link>
         </li>

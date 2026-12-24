@@ -38,14 +38,15 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 2. ✅ Tải ảnh thật: kiểm tra nội dung tệp, đặt tên ngẫu nhiên, không nhận SVG, tự tạo các cỡ ảnh.
 3. ✅ Đơn hàng: việc cần làm ngay nằm trên cùng.
 4. ✅ Bảng số liệu: doanh thu không tính đơn hủy, đơn chờ, hàng sắp hết, bán chạy.
-5. ✅ Banner có ngày bắt đầu, ngày kết thúc và ảnh riêng cho điện thoại; có sẵn 8 ảnh minh họa để chọn (chờ duyệt).
-6. Thông tin shop và ảnh mã QR nhận tiền do shop tự làm rồi tải lên; lưu trong database thay cho trình duyệt.
+5. ✅ Banner có ngày bắt đầu, ngày kết thúc và ảnh riêng cho điện thoại; có sẵn 8 ảnh minh họa để chọn. Đã duyệt 2026-12-24.
+6. ✅ Thông tin shop và ảnh mã QR nhận tiền do shop tự làm rồi tải lên; lưu trong database thay cho trình duyệt (chờ duyệt).
    Không gợi ý phí ship: shop tự báo phí cho từng đơn (chủ dự án chốt 2026-12-24).
-7. Công tắc **"Cho đặt hàng"**: tắt thì web chỉ giới thiệu sản phẩm kèm nút gọi và Zalo (xem `PHAP_LY_VAN_HANH.md`).
+7. ✅ Công tắc **"Cho đặt hàng"**: tắt thì web chỉ giới thiệu sản phẩm kèm nút gọi và Zalo (xem `PHAP_LY_VAN_HANH.md`).
+   Chờ duyệt.
 
 ## Giai đoạn 4 — Tin tức và tìm trên Google
 
-1. ✅ Bài viết, hẹn ngày đăng, hashtag và món tự tìm theo bài (chờ duyệt). Chưa có: ảnh trong thân bài, chuyên mục.
+1. ✅ Bài viết, hẹn ngày đăng, hashtag và món tự tìm theo bài. Đã duyệt 2026-12-24. Ảnh giữa bài và chuyên mục: chờ duyệt.
 2. Đường dẫn chuẩn, dữ liệu có cấu trúc, sitemap, ảnh chia sẻ Facebook.
 
 ## Phần máy tự làm
@@ -61,8 +62,9 @@ Nguyên tắc: chủ shop chỉ đăng, máy lo phần còn lại; việc máy �
 | Hashtag cho bài | Loại hàng được nhắc tới và cụm từ lặp lại trong bài; người viết sửa được | 4 |
 | Bán chạy | Đếm số lượng trong đơn không hủy, 30 ngày gần nhất | 2 |
 | Vừa xem | Lưu trên máy khách, không cần tài khoản | 2 |
+| Chuyên mục của bài | Đếm chữ đặc trưng ("giảm giá", "hàng mới", "mẹo", "nghỉ Tết"), tên bài tính nặng hơn; người viết sửa được | 4 |
 | Gắn sản phẩm vào bài | So hashtag, tiêu đề, nội dung với danh mục và tên món; tính lại mỗi lần khách mở bài | 4 |
-| Bài liên quan | Có chung hashtag | 4 |
+| Bài liên quan | Có chung hashtag, rồi cùng chuyên mục, rồi mới nhất | 4 |
 | Cảnh báo sắp hết hàng | So tồn kho với ngưỡng của từng món | 3 |
 
 Tất cả chạy bằng SQL và Java, miễn phí, không cần dịch vụ AI. Khi shop chưa có đơn, "hay mua cùng" và "bán chạy" chưa có

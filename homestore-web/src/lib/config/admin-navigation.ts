@@ -12,7 +12,7 @@ export const adminDailyNavigation = [
 ] as const satisfies readonly AdminNavItem[];
 
 /**
- * Việc thỉnh thoảng mới làm. Trang chưa lưu được vào máy chủ (trang chủ, cài đặt, thanh toán, hình ảnh, giá)
+ * Việc thỉnh thoảng mới làm. Trang chưa lưu được vào máy chủ (trang chủ, thanh toán, hình ảnh, giá)
  * không đưa vào đây, để chủ shop khỏi nhập rồi tưởng khách đã thấy.
  */
 export const adminOtherNavigation: readonly AdminNavItem[] = [
@@ -22,6 +22,7 @@ export const adminOtherNavigation: readonly AdminNavItem[] = [
   { href: '/admin/categories', label: 'Danh mục' },
   { href: '/admin/brands', label: 'Hãng' },
   { href: '/admin/customers', label: 'Khách hàng' },
+  { href: '/admin/shop', label: 'Thông tin shop' },
 ];
 
 export function isCurrentAdminPath(pathname: string, href: string): boolean {

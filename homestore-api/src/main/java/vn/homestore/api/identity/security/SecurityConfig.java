@@ -120,7 +120,8 @@ public class SecurityConfig {
                                 "/api/v1/images/*",
                                 "/api/v1/banners",
                                 "/api/v1/articles",
-                                "/api/v1/articles/*"
+                                "/api/v1/articles/*",
+                                "/api/v1/shop"
                         ).permitAll()
                         .requestMatchers("/api/v1/cart", "/api/v1/cart/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/checkout").permitAll()

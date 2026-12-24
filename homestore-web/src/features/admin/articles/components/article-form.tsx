@@ -14,7 +14,11 @@ import { uploadPhoto } from '@/features/admin/goods/data/goods-api';
 import { preparePhoto } from '@/features/admin/goods/data/prepare-photo';
 import { ConfirmDialog } from '@/features/admin/orders/components/confirm-dialog';
 import { AdminError } from '@/features/admin/request';
-import { COVER_RATIO } from '@/features/articles/model/article';
+import {
+  type ArticleTopic,
+  COVER_RATIO,
+  writeBody,
+} from '@/features/articles/model/article';
 import { formatStartingPrice } from '@/lib/format-currency';
 import { dayName, todayDate } from '@/lib/format-date';
 import {
@@ -25,7 +29,10 @@ import {
   removeArticle,
   updateArticle,
 } from '../data/article-api';
+import { type DraftPart, textOf, toDraft } from '../model/body-draft';
+import { BODY_ID, BodyEditor } from './body-editor';
 import { TagPicker } from './tag-picker';
+import { TopicPicker } from './topic-picker';
 
 const LIST = '/admin/articles';
 const TYPING_PAUSE_MS = 600;
@@ -33,7 +40,11 @@ const TYPING_PAUSE_MS = 600;
 export function ArticleForm({ article }: { article?: Article }) {
   const router = useRouter();
   const [title, setTitle] = useState(article?.title ?? '');
-  const [body, setBody] = useState(article?.body ?? '');
+  const [draft, setDraft] = useState(() => toDraft(article?.body ?? ''));
+  // Null: chưa tự chọn, cứ theo máy.
+  const [ownTopic, setOwnTopic] = useState<ArticleTopic | null>(
+    article?.topic ?? null
+  );
   const [publishedOn, setPublishedOn] = useState(
     article?.publishedOn ?? todayDate()
   );
@@ -46,10 +57,7 @@ export function ArticleForm({ article }: { article?: Article }) {
   const [ownTags, setOwnTags] = useState<string[] | null>(
     article?.tags ?? null
   );
-  const [preview, setPreview] = useState<ArticlePreview>({
-    tags: [],
-    products: [],
-  });
+  const [preview, setPreview] = useState<ArticlePreview | null>(null);
   const [isReported, setIsReported] = useState(false);
   const [message, setMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -65,10 +73,12 @@ export function ArticleForm({ article }: { article?: Article }) {
     return () => previews.forEach((src) => URL.revokeObjectURL(src));
   }, []);
 
+  const text = textOf(draft);
+
   useEffect(() => {
     let isCurrent = true;
     const timer = setTimeout(() => {
-      previewArticle(title, body, ownTags)
+      previewArticle(title, text, ownTags)
         .then((found) => {
           if (isCurrent) setPreview(found);
         })
@@ -79,27 +89,47 @@ export function ArticleForm({ article }: { article?: Article }) {
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [title, body, ownTags]);
+  }, [title, text, ownTags]);
 
   const errors: Record<string, string> = {};
   if (!title.trim()) errors['bai-ten'] = 'Nhập tên bài.';
-  if (!body.trim()) errors['bai-noi-dung'] = 'Viết nội dung bài.';
+  if (!text) errors[BODY_ID] = 'Viết nội dung bài.';
   if (!publishedOn) errors['bai-ngay'] = 'Chọn ngày đăng.';
   const shown = isReported ? errors : {};
-  const tags = ownTags ?? preview.tags;
+  const found = preview?.tags ?? [];
+  const products = preview?.products ?? [];
   const isLater = publishedOn > todayDate();
 
-  const sendCover = async (picture: Picture): Promise<string> => {
+  const openPicture = (file: File): Picture => {
+    const src = URL.createObjectURL(file);
+    opened.current.push(src);
+    return { src, file, position: 50 };
+  };
+
+  /** Không có `ratio` thì giữ nguyên khung ảnh. */
+  const send = async (picture: Picture, ratio?: number): Promise<string> => {
     const url = picture.url ?? sent.current.get(picture);
     if (url) return url;
     const uploaded = await uploadPhoto(
-      await preparePhoto(picture.file as File, {
-        ratio: COVER_RATIO,
-        position: picture.position,
-      })
+      await preparePhoto(
+        picture.file as File,
+        ratio ? { ratio, position: picture.position } : undefined
+      )
     );
     sent.current.set(picture, uploaded);
     return uploaded;
+  };
+
+  const sendBody = async (parts: DraftPart[]): Promise<string> => {
+    const sentParts = [];
+    // Gửi lần lượt: mạng 4G yếu mà gửi cùng lúc nhiều ảnh thì dễ rớt cả loạt.
+    for (const part of parts)
+      sentParts.push(
+        'text' in part
+          ? { text: part.text }
+          : { url: await send(part.picture), caption: part.caption }
+      );
+    return writeBody(sentParts);
   };
 
   const run = async (work: () => Promise<unknown>) => {
@@ -133,10 +163,11 @@ export function ArticleForm({ article }: { article?: Article }) {
     run(async () => {
       const saved = {
         title: title.trim(),
-        body: body.trim(),
-        coverImageUrl: cover ? await sendCover(cover) : null,
+        body: await sendBody(draft),
+        topic: ownTopic,
+        coverImageUrl: cover ? await send(cover, COVER_RATIO) : null,
         // Vừa gõ xong bấm đăng ngay thì gợi ý còn cũ, nên hỏi lại một lần.
-        tags: ownTags ?? (await previewArticle(title, body, null)).tags,
+        tags: ownTags ?? (await previewArticle(title, text, null)).tags,
         publishedOn,
       };
       return article ? updateArticle(article.id, saved) : createArticle(saved);
@@ -165,31 +196,29 @@ export function ArticleForm({ article }: { article?: Article }) {
         />
       </Field>
 
-      <Field
-        id="bai-noi-dung"
-        label="Nội dung"
-        hint="Xuống dòng hai lần để sang đoạn mới."
-        error={shown['bai-noi-dung']}
-      >
-        <textarea
-          id="bai-noi-dung"
-          rows={10}
-          maxLength={20000}
-          value={body}
-          aria-invalid={'bai-noi-dung' in shown || undefined}
-          aria-describedby="bai-noi-dung-ghi-chu"
-          onChange={(event) => setBody(event.target.value)}
-          className={`${inputBox} py-3 leading-relaxed`}
-        />
-      </Field>
+      <BodyEditor
+        draft={draft}
+        error={shown[BODY_ID]}
+        onChange={setDraft}
+        openPicture={openPicture}
+      />
 
-      <TagPicker found={preview.tags} chosen={tags} onChange={setOwnTags} />
+      <TopicPicker
+        chosen={ownTopic ?? preview?.topic ?? null}
+        onChange={setOwnTopic}
+      />
+
+      <TagPicker
+        found={found}
+        chosen={ownTags ?? found}
+        onChange={setOwnTags}
+      />
 
       <section aria-labelledby="bai-mon">
         <h2 id="bai-mon" className="font-bold">
           Món hiện dưới bài
         </h2>
-        {preview.products.length === 0 ? (
+        {products.length === 0 ? (
           <p className="mt-1">Chưa thấy món nào khớp với bài.</p>
         ) : (
           <>
@@ -197,7 +226,7 @@ export function ArticleForm({ article }: { article?: Article }) {
               Máy tự chọn theo chữ trong bài và hashtag đang bật.
             </p>
             <ul className="mt-2">
-              {preview.products.map((product) => (
+              {products.map((product) => (
                 <li
                   key={product.id}
                   className="flex min-h-11 items-center justify-between gap-4 border-b-2 border-[var(--color-brand-soft)] py-2"
@@ -223,11 +252,7 @@ export function ArticleForm({ article }: { article?: Article }) {
           label="Ảnh đầu bài (không bắt buộc)"
           ratio={COVER_RATIO}
           picture={cover}
-          onPick={(file) => {
-            const src = URL.createObjectURL(file);
-            opened.current.push(src);
-            setCover({ src, file, position: 50 });
-          }}
+          onPick={(file) => setCover(openPicture(file))}
           onMove={(position) => cover && setCover({ ...cover, position })}
         />
         {cover && (

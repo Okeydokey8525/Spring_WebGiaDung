@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.content.article.application.ArticleService;
+import vn.homestore.api.content.article.domain.ArticleTopic;
 
 import java.time.LocalDate;
 
@@ -21,11 +22,12 @@ public class ArticleController {
 
     @GetMapping
     public ArticlePageResponse<PublicArticleSummaryResponse> list(
+            @RequestParam(required = false) ArticleTopic topic,
             @RequestParam(required = false) String tag,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size
     ) {
-        return articleService.published(tag, page, size, LocalDate.now());
+        return articleService.published(topic, tag, page, size, LocalDate.now());
     }
 
     @GetMapping("/{slug}")

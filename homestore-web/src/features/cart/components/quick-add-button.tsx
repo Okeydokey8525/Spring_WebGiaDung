@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import type { PublicProductDetail } from '@/features/catalog/model/public-product';
+import { useOrderingOpen } from '@/features/shop/context/ordering-context';
 import { cn } from '@/lib/utils/cn';
 import { useCart } from '../context/cart-context';
 
@@ -25,6 +27,7 @@ async function findOnlyVariantId(slug: string): Promise<number> {
   return variant.id;
 }
 
+/** Shop không nhận đơn trên web thì chỗ nút Thêm là nút Xem. */
 export function QuickAddButton({
   slug,
   productName,
@@ -35,6 +38,7 @@ export function QuickAddButton({
   className?: string;
 }) {
   const { addToCart } = useCart();
+  const isOrderingOpen = useOrderingOpen();
   const [state, setState] = useState<AddState>('idle');
   const [error, setError] = useState<string | null>(null);
   const resetTimer = useRef<number | undefined>(undefined);
@@ -59,6 +63,20 @@ export function QuickAddButton({
       );
     }
   };
+
+  if (!isOrderingOpen)
+    return (
+      <Link
+        href={`/products/${slug}`}
+        aria-label={`Xem ${productName}`}
+        className={cn(
+          'inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border-2 border-[var(--color-brand)] px-3.5 font-bold text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)] focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)]',
+          className
+        )}
+      >
+        Xem
+      </Link>
+    );
 
   return (
     <>

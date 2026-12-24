@@ -231,6 +231,12 @@ public class Order {
         return shippingFee;
     }
 
+    /** Before the shop quotes the shipping fee the total is not final, so the customer must not pay yet. */
+    public boolean isWaitingForTransfer() {
+        return paymentMethod == PaymentMethod.BANK_TRANSFER && paymentStatus == PaymentStatus.PENDING
+                && orderStatus != OrderStatus.CANCELLED && shippingFeeConfirmed;
+    }
+
     public boolean isShippingFeeConfirmed() {
         return shippingFeeConfirmed;
     }

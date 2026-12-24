@@ -4,6 +4,7 @@ import type { Order, OrderStatus, PaymentStatus } from '../model/order';
 import { formatShippingAddress, formatShippingFee } from '../model/order-format';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
+import { TransferCard } from './transfer-card';
 
 interface OrderDetailViewProps {
   order: Order;
@@ -104,7 +105,14 @@ export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewPr
           </div>
 
           {/* Bank Transfer Instructions Card */}
-          {isBankTransfer && !isPaid && order.orderStatus !== 'CANCELLED' && (
+          {order.transferTo && (
+            <TransferCard
+              target={order.transferTo}
+              amount={order.totalAmount}
+              orderNumber={order.orderNumber}
+            />
+          )}
+          {!order.transferTo && isBankTransfer && !isPaid && order.orderStatus !== 'CANCELLED' && (
             <div className="rounded-[var(--radius-surface-large)] border border-blue-200 bg-blue-50/60 p-6 text-sm leading-6 text-blue-900 shadow-sm">
               <h3 className="text-lg font-bold text-blue-950">Chuyển khoản ngân hàng</h3>
               <p className="mt-1">

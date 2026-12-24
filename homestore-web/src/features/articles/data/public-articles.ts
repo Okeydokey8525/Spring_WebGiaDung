@@ -1,6 +1,10 @@
 import 'server-only';
 
-import type { ArticleDetail, ArticleSummary } from '../model/article';
+import type {
+  ArticleDetail,
+  ArticleSummary,
+  ArticleTopic,
+} from '../model/article';
 
 const apiOrigin = (
   process.env.HOMESTORE_API_ORIGIN ?? 'http://localhost:18080'
@@ -14,10 +18,12 @@ export interface ArticlePage {
 
 /** Null khi API hỏng: trang tin báo lỗi, trang chủ chỉ thiếu khối tin. */
 export async function fetchArticles({
+  topic,
   tag,
   page = 0,
   size,
 }: {
+  topic?: ArticleTopic;
   tag?: string;
   page?: number;
   size: number;
@@ -26,6 +32,7 @@ export async function fetchArticles({
     page: String(page),
     size: String(size),
   });
+  if (topic) params.set('topic', topic);
   if (tag) params.set('tag', tag);
   try {
     const response = await fetch(`${apiOrigin}/api/v1/articles?${params}`, {

@@ -22,6 +22,8 @@ import vn.homestore.api.content.article.api.PublicArticleResponse;
 import vn.homestore.api.content.article.api.PublicArticleSummaryResponse;
 import vn.homestore.api.content.article.api.SaveArticleRequest;
 import vn.homestore.api.content.article.domain.Article;
+import vn.homestore.api.content.article.domain.ArticleBody;
+import vn.homestore.api.content.article.domain.ArticleTopic;
 import vn.homestore.api.content.article.infrastructure.ArticleRepository;
 
 import java.time.LocalDate;
@@ -37,6 +39,7 @@ public class ArticleService {
     private static final int MAX_PRODUCTS = 8;
     private static final int MAX_OTHERS = 3;
     private static final int SUMMARY_LENGTH = 160;
+    private static final int MAX_PICTURES = 20;
 
     private final ArticleRepository articleRepository;
     private final ArticleReader articleReader;
@@ -59,13 +62,13 @@ public class ArticleService {
     }
 
     public ArticlePageResponse<PublicArticleSummaryResponse> published(
-            String tag, int page, int size, LocalDate today) {
+            ArticleTopic topic, String tag, int page, int size, LocalDate today) {
         if (page < 0 || size <= 0 || size > MAX_PAGE_SIZE) {
             throw new InvalidRequestException("Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE);
         }
         String wanted = tag == null || tag.isBlank() ? null : SearchText.normalize(tag);
         return ArticlePageResponse.from(articleRepository
-                .findPublished(today, wanted, PageRequest.of(page, size))
+                .findPublished(today, topic, wanted, PageRequest.of(page, size))
                 .map(ArticleService::toSummary));
     }
 
@@ -76,9 +79,9 @@ public class ArticleService {
         List<String> tags = article.getTags().isEmpty() ? List.of("") : article.getTags();
         return new PublicArticleResponse(
                 toSummary(article), article.getBody(),
-                productsIn(article.getTitle(), article.getBody(), article.getTags()),
-                articleRepository.findOthers(article.getId(), tags, today, Limit.of(MAX_OTHERS)).stream()
-                        .map(ArticleService::toSummary).toList());
+                productsIn(article.getTitle(), ArticleBody.text(article.getBody()), article.getTags()),
+                articleRepository.findOthers(article.getId(), tags, article.getTopic(), today, Limit.of(MAX_OTHERS))
+                        .stream().map(ArticleService::toSummary).toList());
     }
 
     public ArticlePageResponse<ArticleResponse> list(int page, LocalDate today) {
@@ -92,9 +95,10 @@ public class ArticleService {
     }
 
     public ArticlePreviewResponse preview(PreviewArticleRequest request) {
-        List<String> found = articleReader.read(request.title(), request.body(), null, kindsOnSale()).tags();
-        return new ArticlePreviewResponse(found, productsIn(
-                request.title(), request.body(), request.tags() != null ? request.tags() : found));
+        String text = ArticleBody.text(request.body());
+        List<String> found = articleReader.read(request.title(), text, null, kindsOnSale()).tags();
+        return new ArticlePreviewResponse(articleReader.topicOf(request.title(), text), found,
+                productsIn(request.title(), text, request.tags() != null ? request.tags() : found));
     }
 
     @Transactional
@@ -121,13 +125,20 @@ public class ArticleService {
     }
 
     private ArticleResponse save(Article article, SaveArticleRequest request, LocalDate today) {
-        if (request.coverImageUrl() != null && !imageStorage.holds(request.coverImageUrl())) {
-            throw new InvalidRequestException("Ảnh chưa tải lên xong. Chọn lại ảnh đó.");
+        List<String> pictures = ArticleBody.pictures(request.body());
+        if (pictures.size() > MAX_PICTURES) {
+            throw new InvalidRequestException("Một bài đặt nhiều nhất " + MAX_PICTURES + " ảnh.");
         }
+        if (request.coverImageUrl() != null && !imageStorage.holds(request.coverImageUrl())
+                || !pictures.stream().allMatch(imageStorage::holds)) {
+            throw new InvalidRequestException("Có ảnh chưa tải lên xong. Chọn lại ảnh đó.");
+        }
+        String text = ArticleBody.text(request.body());
         List<String> tags = request.tags() != null
                 ? request.tags().stream().map(SearchText::normalize).distinct().toList()
-                : articleReader.read(request.title(), request.body(), null, kindsOnSale()).tags();
-        article.update(request.title().strip(), request.body().strip(), request.coverImageUrl(), tags,
+                : articleReader.read(request.title(), text, null, kindsOnSale()).tags();
+        ArticleTopic topic = request.topic() != null ? request.topic() : articleReader.topicOf(request.title(), text);
+        article.update(request.title().strip(), request.body().strip(), topic, request.coverImageUrl(), tags,
                 request.publishedOn());
         return toResponse(articleRepository.saveAndFlush(article), today);
     }
@@ -155,19 +166,19 @@ public class ArticleService {
 
     private static ArticleResponse toResponse(Article article, LocalDate today) {
         return new ArticleResponse(
-                article.getId(), article.getTitle(), article.getSlug(), article.getBody(),
+                article.getId(), article.getTitle(), article.getSlug(), article.getBody(), article.getTopic(),
                 article.getCoverImageUrl(), article.getTags(), article.getPublishedOn(),
                 article.getPublishedOn().isAfter(today));
     }
 
     private static PublicArticleSummaryResponse toSummary(Article article) {
         return new PublicArticleSummaryResponse(
-                article.getTitle(), article.getSlug(), summaryOf(article.getBody()),
+                article.getTitle(), article.getSlug(), summaryOf(article.getBody()), article.getTopic(),
                 article.getCoverImageUrl(), article.getTags(), article.getPublishedOn());
     }
 
     private static String summaryOf(String body) {
-        String text = body.replaceAll("#[\\p{L}\\p{N}_]+", " ").replaceAll("\\s+", " ").strip();
+        String text = ArticleBody.text(body).replaceAll("#[\\p{L}\\p{N}_]+", " ").replaceAll("\\s+", " ").strip();
         if (text.length() <= SUMMARY_LENGTH) {
             return text;
         }

@@ -25,7 +25,7 @@ import {
   type SearchParams,
 } from '@/features/catalog/model/product-filter';
 import { readingNote } from '@/features/catalog/model/search-reading';
-import { getShopContact } from '@/lib/config/shop';
+import { fetchShopContact } from '@/features/shop/data/public-shop';
 
 const ALL_GOODS = 'Tất cả các món';
 
@@ -49,12 +49,12 @@ export default async function ProductsPage({
   searchParams,
 }: ProductsPageProps) {
   const filter = parseProductFilter(await searchParams);
-  const [result, categories, brands] = await Promise.all([
+  const [result, categories, brands, contact] = await Promise.all([
     searchProducts(filter),
     fetchPublicCategories(),
     fetchPublicBrands(),
+    fetchShopContact(),
   ]);
-  const contact = getShopContact();
 
   const path = findCategoryPath(categories, filter.category);
   const category = path.at(-1);
