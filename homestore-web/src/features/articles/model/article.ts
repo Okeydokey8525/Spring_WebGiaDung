@@ -32,14 +32,23 @@ export interface ArticleDetail {
   others: ArticleSummary[];
 }
 
+export interface NewsFilter {
+  topic?: ArticleTopic;
+  tag?: string;
+  /** Chữ khách gõ để tìm bài. */
+  q?: string;
+}
+
 export const newsHref = ({
   topic,
   tag,
+  q,
   page = 0,
-}: { topic?: ArticleTopic; tag?: string; page?: number } = {}) => {
+}: NewsFilter & { page?: number } = {}) => {
   const params = new URLSearchParams();
   if (topic) params.set('topic', topic);
   if (tag) params.set('tag', tag);
+  if (q) params.set('q', q);
   if (page > 0) params.set('page', String(page + 1));
   return params.size > 0 ? `/news?${params}` : '/news';
 };
@@ -47,9 +56,9 @@ export const newsHref = ({
 /** Một khúc của bài: chữ, hoặc một tấm ảnh kèm chú thích. */
 export type BodyPart = { text: string } | { url: string; caption: string };
 
-/** Ảnh nằm riêng một dòng, viết kiểu Markdown. Máy chủ đọc cùng cách này ở `ArticleBody.java`. */
+/** Ảnh nằm riêng một dòng, viết kiểu Markdown. Máy chủ đọc cùng cách này ở `PictureText.java`. */
 const PICTURE_LINE =
-  /^!\[([^\]\n]*)\]\((\/media\/[0-9a-f]{32}-1200\.jpg)\)[ \t\r]*$/m;
+  /^!\[([^\]\n]*)\]\((\/media\/[0-9a-f]{32}-1200\.(?:webp|jpg))\)[ \t\r]*$/m;
 
 export function readBody(body: string): BodyPart[] {
   const pieces = body.split(PICTURE_LINE);

@@ -102,6 +102,49 @@ export function CloseIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+export function CheckIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="m5 12.5 4.5 4.500L19 7.500" />
+    </svg>
+  );
+}
+
+export function ArrowIcon({
+  isLeft = false,
+  ...props
+}: React.SVGProps<SVGSVGElement> & { isLeft?: boolean }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d={isLeft ? 'm15 5-7 7 7 7' : 'm9 5 7 7-7 7'} />
+    </svg>
+  );
+}
+
 function SolidIcon({ children, ...props }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -130,6 +173,33 @@ export function ChatIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <SolidIcon {...props}>
       <path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+    </SolidIcon>
+  );
+}
+
+export function MessengerIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path
+        fillRule="evenodd"
+        d="M12 3C6.500 3 2.500 6.900 2.500 11.700c0 2.700 1.200 5 3.200 6.500V22l3.300-1.900c1 .3 2 .4 3 .4 5.500 0 9.500-3.900 9.500-8.800S17.500 3 12 3Zm1 11.500-2.500-2.600-4.700 2.600L11 9l2.500 2.600L18 9Z"
+      />
+    </SolidIcon>
+  );
+}
+
+export function HeadsetIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <SolidIcon {...props}>
+      <path
+        d="M4 14v-2a8 8 0 0 1 16 0v2M20 18v1a2 2 0 0 1-2 2h-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.200"
+        strokeLinecap="round"
+      />
+      <rect x="2.500" y="12.500" width="5" height="7" rx="1.500" />
+      <rect x="16.500" y="12.500" width="5" height="7" rx="1.500" />
     </SolidIcon>
   );
 }

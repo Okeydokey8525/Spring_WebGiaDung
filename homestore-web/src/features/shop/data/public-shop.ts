@@ -14,10 +14,12 @@ const apiOrigin = (
 const UNKNOWN: ShopInfo = {
   phone: null,
   zalo: null,
+  messengerUrl: null,
   address: null,
   openingHours: null,
   ownerName: null,
   taxCode: null,
+  promises: [],
   isOrderingOpen: true,
 };
 

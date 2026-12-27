@@ -7,15 +7,19 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.homestore.api.catalog.category.api.CategoryResponse;
 import vn.homestore.api.catalog.category.api.CategoryTreeResponse;
 import vn.homestore.api.catalog.category.api.CreateCategoryRequest;
+import vn.homestore.api.catalog.category.api.SaveCategoryPicturesRequest;
 import vn.homestore.api.catalog.category.api.UpdateCategoryRequest;
 import vn.homestore.api.catalog.category.domain.Category;
 import vn.homestore.api.catalog.category.infrastructure.CategoryRepository;
+import vn.homestore.api.catalog.media.application.ImageStorage;
+import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceConflictException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
 import vn.homestore.api.common.persistence.ConstraintViolationDetector;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @Transactional
@@ -23,10 +27,13 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final CategorySlugService categorySlugService;
+    private final ImageStorage imageStorage;
 
-    public CategoryService(CategoryRepository categoryRepository, CategorySlugService categorySlugService) {
+    public CategoryService(CategoryRepository categoryRepository, CategorySlugService categorySlugService,
+                           ImageStorage imageStorage) {
         this.categoryRepository = categoryRepository;
         this.categorySlugService = categorySlugService;
+        this.imageStorage = imageStorage;
     }
 
     public CategoryResponse createCategory(CreateCategoryRequest request) {
@@ -38,7 +45,7 @@ public class CategoryService {
         String normalizedSlug = categorySlugService.generateSlug(rawSlug);
 
         if (categoryRepository.existsBySlug(normalizedSlug)) {
-            throw new ResourceConflictException("Duplicate category slug");
+            throw new ResourceConflictException("Đã có danh mục tên này. Đặt tên khác.");
         }
 
         Category category = new Category(request.name().trim(), normalizedSlug);
@@ -57,7 +64,7 @@ public class CategoryService {
             return mapToResponse(category);
         } catch (DataIntegrityViolationException e) {
             if (ConstraintViolationDetector.isConstraintViolated(e, "UX_categories_slug")) {
-                throw new ResourceConflictException("Duplicate category slug");
+                throw new ResourceConflictException("Đã có danh mục tên này. Đặt tên khác.");
             }
             throw e;
         }
@@ -81,7 +88,7 @@ public class CategoryService {
         String normalizedSlug = categorySlugService.generateSlug(rawSlug);
 
         if (categoryRepository.existsBySlugAndIdNot(normalizedSlug, category.getId())) {
-            throw new ResourceConflictException("Duplicate category slug");
+            throw new ResourceConflictException("Đã có danh mục tên này. Đặt tên khác.");
         }
 
         category.setName(request.name().trim());
@@ -101,10 +108,25 @@ public class CategoryService {
             return mapToResponse(category);
         } catch (DataIntegrityViolationException e) {
             if (ConstraintViolationDetector.isConstraintViolated(e, "UX_categories_slug")) {
-                throw new ResourceConflictException("Duplicate category slug");
+                throw new ResourceConflictException("Đã có danh mục tên này. Đặt tên khác.");
             }
             throw e;
         }
+    }
+
+    public CategoryResponse savePictures(Long id, SaveCategoryPicturesRequest request) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục này"));
+        if ((request.bannerUrl() == null) != (request.bannerPhoneUrl() == null)) {
+            throw new InvalidRequestException("Banner cần đủ ảnh máy tính và ảnh điện thoại.");
+        }
+        if (Stream.of(request.imageUrl(), request.bannerUrl(), request.bannerPhoneUrl())
+                .anyMatch(url -> url != null && !imageStorage.holds(url))) {
+            throw new InvalidRequestException("Có ảnh chưa tải lên xong. Chọn lại ảnh đó.");
+        }
+        category.setImageUrl(request.imageUrl());
+        category.setBanner(request.bannerUrl(), request.bannerPhoneUrl());
+        return mapToResponse(categoryRepository.saveAndFlush(category));
     }
 
     public void deleteCategory(Long id) {
@@ -112,14 +134,14 @@ public class CategoryService {
             throw new ResourceNotFoundException("Category not found");
         }
         if (categoryRepository.existsByParentId(id)) {
-            throw new ResourceConflictException("Category cannot be deleted while it has child categories");
+            throw new ResourceConflictException("Danh mục này còn nhóm con. Chuyển hoặc xóa các nhóm con trước.");
         }
         try {
             categoryRepository.deleteById(id);
             categoryRepository.flush();
         } catch (DataIntegrityViolationException e) {
             if (ConstraintViolationDetector.isConstraintViolated(e, "FK_products_category")) {
-                throw new ResourceConflictException("Category cannot be deleted while it is used by products.");
+                throw new ResourceConflictException("Danh mục này đang có món. Chuyển các món sang danh mục khác trước.");
             }
             throw e;
         }
@@ -169,12 +191,16 @@ public class CategoryService {
                 .collect(Collectors.toMap(
                         CategoryRepository.ProductCount::getCategoryId, CategoryRepository.ProductCount::getTotal));
 
+        Map<Long, String> goodsPictures = categoryRepository.findNewestGoodsPictures().stream()
+                .collect(Collectors.toMap(
+                        CategoryRepository.GoodsPicture::getCategoryId, CategoryRepository.GoodsPicture::getUrl));
+
         List<CategoryTreeResponse> tree = new ArrayList<>();
         Set<Long> visited = new HashSet<>();
         
         for (Category root : rootCategories) {
             if (root.isActive()) {
-                CategoryTreeResponse node = buildTree(root, childrenMap, productCounts, visited);
+                CategoryTreeResponse node = buildTree(root, childrenMap, productCounts, goodsPictures, visited);
                 if (node != null) {
                     tree.add(node);
                 }
@@ -183,7 +209,8 @@ public class CategoryService {
         return tree;
     }
 
-    private CategoryTreeResponse buildTree(Category category, Map<Long, List<Category>> childrenMap, Map<Long, Long> productCounts, Set<Long> visited) {
+    private CategoryTreeResponse buildTree(Category category, Map<Long, List<Category>> childrenMap, Map<Long, Long> productCounts,
+                                           Map<Long, String> goodsPictures, Set<Long> visited) {
         if (!visited.add(category.getId())) {
             return null; // Cycle detected, skip
         }
@@ -194,7 +221,7 @@ public class CategoryService {
 
         for (Category child : children) {
             if (child.isActive()) {
-                CategoryTreeResponse childNode = buildTree(child, childrenMap, productCounts, visited);
+                CategoryTreeResponse childNode = buildTree(child, childrenMap, productCounts, goodsPictures, visited);
                 if (childNode != null) {
                     childNodes.add(childNode);
                 }
@@ -204,9 +231,15 @@ public class CategoryService {
         visited.remove(category.getId());
         long productCount = productCounts.getOrDefault(category.getId(), 0L)
                 + childNodes.stream().mapToLong(CategoryTreeResponse::productCount).sum();
+        String picture = Stream.concat(
+                        Stream.of(Optional.ofNullable(category.getImageUrl()),
+                                Optional.ofNullable(goodsPictures.get(category.getId()))),
+                        childNodes.stream().map(child -> Optional.ofNullable(child.imageUrl())))
+                .flatMap(Optional::stream).findFirst().orElse(null);
         return new CategoryTreeResponse(
-                category.getId(), category.getName(), category.getSlug(),
-                category.getImageUrl(), category.getSortOrder(), productCount, childNodes
+                category.getId(), category.getName(), category.getSlug(), category.getDescription(),
+                picture, category.getBannerUrl(), category.getBannerPhoneUrl(),
+                category.getSortOrder(), productCount, childNodes
         );
     }
 
@@ -262,7 +295,7 @@ public class CategoryService {
         return new CategoryResponse(
                 category.getId(), category.getParentId(), category.getName(),
                 category.getSlug(), category.getDescription(), category.getImageUrl(),
-                category.getSortOrder(), category.isActive(), category.getSeoTitle(),
+                category.getBannerUrl(), category.getBannerPhoneUrl(), category.getSortOrder(), category.isActive(), category.getSeoTitle(),
                 category.getSeoDescription(), category.getCreatedAt(), category.getUpdatedAt()
         );
     }

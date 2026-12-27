@@ -33,18 +33,42 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 | 4 | GET | `/api/v1/categories/**` | `permitAll` | 114-120 |
 | 5 | GET | `/api/v1/brands/**` | `permitAll` | 114-120 |
 | 6 | GET | `/api/v1/products`, `/api/v1/products/**` | `permitAll` | 114-120 |
-| 6b | GET | `/api/v1/images/*` | `permitAll`; tên tệp phải khớp `[0-9a-f]{32}-(1200\|600\|200).jpg` | — |
+| 6b | GET | `/api/v1/images/*` | `permitAll`; tên tệp phải khớp `[0-9a-f]{32}-(1200\|600\|200).(webp\|jpg)` | — |
 | 6c | GET | `/api/v1/banners` | `permitAll`; chỉ trả banner đang tới ngày hiện | — |
 | 6d | GET | `/api/v1/articles`, `/api/v1/articles/*` | `permitAll`; bài hẹn ngày chưa tới thì 404 | — |
+| 6d2 | GET | `/api/v1/news` | `permitAll`; trang tin xếp sẵn, không có số lượt đọc | — |
+| 6d3 | POST | `/api/v1/articles/*/views` | `permitAll`, cần CSRF; chỉ cộng một lượt đọc, không lưu người đọc. Chưa giới hạn số lần gọi, giống 6g | — |
 | 6e | GET | `/api/v1/promotions` | `permitAll`; chỉ trả tên và ngày cuối của đợt đang chạy |
 | 6e | GET | `/api/v1/shop` | `permitAll`; không có tài khoản ngân hàng | — |
+| 6f | GET | `/api/v1/home` | `permitAll`; thứ tự các phần, nhóm có khối, món bán chạy (không có số bán) | — |
+| 6g | POST | `/api/v1/products/*/views` | `permitAll`, cần CSRF; chỉ cộng một lượt xem, không lưu người xem. Chưa giới hạn số lần gọi, nên lượt xem chỉ dùng để xếp khối, không hiện cho khách | — |
 | 7 | ANY | `/api/v1/cart`, `/api/v1/cart/**` | `permitAll` | 121 |
 | 8 | POST | `/api/v1/checkout` | `permitAll` | 122 |
+| 8b | GET | `/api/v1/checkout/item` | `permitAll`; chỉ trả giá và số còn của một loại đang bán | — |
 | 9 | POST | `/api/v1/orders/lookup` | `permitAll` (cần mã đơn + SĐT) | — |
 | 10 | GET | `/api/v1/orders/**` | `authenticated` (chỉ chủ đơn) | — |
-| 11 | ANY | `/api/v1/admin/**` | `hasRole("ADMIN")` | 125 |
+| 11a | GET | `/api/v1/admin/goods/**`, `categories/**`, `brands/**` | Mọi người của shop; các form của nhiều phần cùng đọc, không có giá nhập | — |
+| 11b | ANY | `/api/v1/admin/images` | Chủ shop hoặc `GOODS`, `CATEGORIES`, `NEWS`, `BANNERS` | — |
+| 11c | ANY | `/api/v1/admin/orders/**` | Chủ shop hoặc `ORDERS` | — |
+| 11d | ANY | `/api/v1/admin/customers/**` | Chủ shop hoặc `CUSTOMERS` | — |
+| 11e | ANY | `/api/v1/admin/goods/**`, `products/**`, `attributes/**`, `brands/**`, `inventory/**` | Chủ shop hoặc `GOODS` | — |
+| 11f | ANY | `/api/v1/admin/categories/**` | Chủ shop hoặc `CATEGORIES` | — |
+| 11g | ANY | `/api/v1/admin/articles/**` | Chủ shop hoặc `NEWS` | — |
+| 11h | ANY | `/api/v1/admin/banners/**`, `/api/v1/admin/home` | Chủ shop hoặc `BANNERS` | — |
+| 11i | ANY | `/api/v1/admin/promotions/**` | Chủ shop hoặc `PROMOTIONS` | — |
+| 11k | ANY | `/api/v1/admin/sales` | Chủ shop hoặc `SALES` | — |
+| 11 | ANY | `/api/v1/admin/**` còn lại: `shop`, `staff`, `changes` và mọi thứ mới | `hasRole("ADMIN")` | — |
 | 12 | GET / PUT | `/api/v1/auth/me`; `/api/v1/auth/profile`, `/api/v1/auth/password` | `authenticated` | — |
 | 13 | **ANY** | **mọi thứ khác** | **`denyAll`** | 127 |
+
+### 2.0 Phiên đăng nhập của người làm (2026-12-26)
+
+- `ActiveAccountFilter` đọc lại tài khoản ở mỗi request (trừ `/api/v1/images/`). Bị khóa hoặc `credentials_version` đổi ⇒ hủy phiên; quyền đổi ⇒ dùng quyền mới ngay.
+- Tự đổi mật khẩu thì phiên đang dùng còn, các phiên khác bị thoát. Chủ shop cấp mật khẩu tạm thì mọi phiên của người đó bị thoát.
+- `must_change_password = true` ⇒ `SignedInUser` không có quyền nào; chỉ gọi được `/auth/me` và `/auth/password`.
+- Mật khẩu tạm chỉ có trong câu trả lời lúc tạo, không lưu, không ghi log.
+- `LoginLimiter`: sai 5 lần với một email ⇒ 429 trong 15 phút. Ai biết email cũng có thể làm chủ shop phải đợi 15 phút; chấp nhận vì phiên đang mở không bị ảnh hưởng.
+- Bảng quyền được thử đủ 38 địa chỉ × 8 phần trong `StaffIntegrationTests`.
 
 ### 2.1 Hệ quả của `denyAll()` mặc định
 
@@ -155,7 +179,7 @@ Header name mặc định của Spring = **`X-CSRF-TOKEN`**. Xác nhận bằng 
 | Endpoint | Anonymous? | CSRF? | Rate limit? | Đánh giá |
 |---|---|---|---|---|
 | `POST /api/v1/auth/register` | **Có** (`permitAll`) | **Có** | **KHÔNG** | S4 — đăng ký hàng loạt |
-| `POST /api/v1/auth/login` | **Có** | **Có** | **KHÔNG** | S4 — brute force |
+| `POST /api/v1/auth/login` | **Có** | **Có** | 5 lần sai mỗi email, đợi 15 phút | Đã sửa 2026-12-26 |
 | `POST /api/v1/cart/items` | **Có** | **Có** | **KHÔNG** | Thấp rủi ro |
 | `POST /api/v1/checkout` | **Có** | **Có** | **KHÔNG** | S5 — tạo đơn hàng giả |
 | `PUT /api/v1/auth/profile` | Không (nhưng bị chặn 403) | Có | — | S2 |
@@ -172,7 +196,7 @@ Bảo vệ CSRF **đúng và đầy đủ** cho mọi endpoint. Điểm yếu kh
 | ~~S1~~ | — | Xem đơn chỉ bằng mã đơn | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | ~~S2~~ | — | `/auth/profile`, `/auth/password` bị chặn oan | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | ~~S3~~ | — | Mật khẩu admin trong source | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
-| **S4** | **TRUNG BÌNH** | Không rate limit login/register ⇒ brute force + account enumeration | Không có dependency rate-limit trong `pom.xml:32-88` | **CONFIRMED thiếu** |
+| **S4** | **TRUNG BÌNH** | Không rate limit register ⇒ đăng ký hàng loạt + account enumeration. Login đã có `LoginLimiter` (2026-12-26) | `SecurityConfig` | **Còn thiếu ở register** |
 | **S5** | **TRUNG BÌNH** | `POST /api/v1/checkout` permitAll, không rate limit ⇒ tạo đơn giả hàng loạt, trừ kho thật | `SecurityConfig.java:122`, `OrderService.java:68-70` | **CONFIRMED thiếu** |
 | **S6** | **TRUNG BÌNH** | Cookie session và cart token không có `Secure`/`SameSite` | `CartController.java:116-120`; `application.yaml` không có config | **CONFIRMED thiếu** |
 | ~~S7~~ | — | Email cá nhân tự lên `ADMIN` | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
@@ -181,7 +205,7 @@ Bảo vệ CSRF **đúng và đầy đủ** cho mọi endpoint. Điểm yếu kh
 | **S10** | **THẤP** | Không có security header từ Next (`next.config.ts` không khai `headers()`) | `next.config.ts:7-16` | **CONFIRMED thiếu** |
 | ~~S11~~ | — | Bán lố do không khóa tồn kho | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | **S12** | **THẤP** | `cost_price` không lộ ra public DTO | `PublicProductService.java:198-209` | **ĐÃ ĐÚNG** |
-| **S13** | **THẤP** | `AdminCustomerResponse` trả `totalSpent` cho admin — cần đảm bảo chỉ ADMIN thấy | `AdminCustomerController.java:19-22` + `SecurityConfig.java:125` | **ĐÃ ĐÚNG** |
+| **S13** | **THẤP** | `AdminCustomerResponse` trả `totalSpent` cho admin — chỉ chủ shop và người được giao phần `CUSTOMERS` thấy | `SecurityConfig` | **ĐÃ ĐÚNG** |
 
 ### 5.1 Tài khoản admin đầu tiên
 
@@ -286,7 +310,9 @@ Nên hành vi thực tế vẫn đúng; đây là **dead code**, không phải b
 | `X-Request-Id` lifecycle | **CÓ** | `FoundationTests.java:41-117` (5 test) |
 | **Order của user khác không đọc được** | **KHÔNG** | Không có test — và code đang cho đọc (S1) |
 | **`PUT /auth/profile` trả 200 khi đã login** | **KHÔNG** | Không có test (S2) |
-| **Rate limit login** | **KHÔNG** | Tính năng chưa tồn tại (S4) |
+| Giới hạn đăng nhập sai | **CÓ** | `LoginLimiterTests` (3), `StaffIntegrationTests` |
+| Quyền từng phần của nhân viên | **CÓ** | `StaffIntegrationTests` |
+| Khóa tài khoản thì phiên đang mở hết hiệu lực | **CÓ** | `StaffIntegrationTests` |
 | **Cart token của user khác không dùng được** | **GIÁN TIẾP** | `CartIntegrationTests` có scope test nhưng chưa đọc chi tiết |
 | `X-Request-Id` chặn XSS trong log | **CÓ** | `FoundationTests.java:117` |
 
@@ -297,7 +323,8 @@ ownership/IDOR. Đây là lý do S1 tồn tại mà không ai phát hiện.
 
 ```text
 □ 1. Thêm requestMatcher trong SecurityConfig.securityFilterChain
-□ 2. Chọn đúng permitAll / authenticated / hasRole — và XÁC NHẬN thứ tự matcher
+□ 2. Chọn đúng permitAll / authenticated / ownerOr(StaffPart) / hasRole — và XÁC NHẬN thứ tự matcher
+□ 2b. Endpoint quản trị: thêm một dòng vào bảng quyền trong StaffIntegrationTests
 □ 3. Endpoint cần auth? Có ownership check trong service không?
 □ 4. Method POST/PUT/DELETE? Đã test với .with(csrf()) chưa?
 □ 5. Anonymous-accessible? Đã cân nhắc rate limit chưa?

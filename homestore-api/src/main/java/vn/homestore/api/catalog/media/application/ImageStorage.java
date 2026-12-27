@@ -21,17 +21,22 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Keeps product photos as files on disk. The uploaded bytes are never stored: the picture is decoded and written again
- * as JPEG, which drops anything hidden in the file, including the place where the photo was taken.
+ * as WebP, which drops anything hidden in the file, including the place where the photo was taken.
+ *
+ * <p>The largest size is also kept as JPEG, for places that may not read WebP: Facebook previews and the bank app that
+ * opens a saved QR code. Pictures stored before WebP exist only as JPEG; their WebP files are made on the first visit.
  *
  * <p>EXIF rotation is not applied here. The admin page straightens the photo in the browser before sending it.
  */
@@ -42,9 +47,12 @@ public class ImageStorage {
     static final List<Integer> SIZES = List.of(1200, 600, 200);
 
     private static final String URL_PREFIX = "/media/";
-    private static final Pattern FILE_NAME = Pattern.compile("[0-9a-f]{32}-(1200|600|200)\\.jpg");
+    private static final Pattern FILE_NAME = Pattern.compile("([0-9a-f]{32}-(?:1200|600|200))\\.(webp|jpg)");
     private static final Set<String> READABLE_FORMATS = Set.of("jpeg", "png");
     private static final long MAX_PIXELS = 60_000_000;
+    private static final String WEBP = ".webp";
+    private static final String JPEG = ".jpg";
+    private static final float WEBP_QUALITY = 0.80f;
     private static final float JPEG_QUALITY = 0.82f;
 
     private final Path directory;
@@ -53,7 +61,7 @@ public class ImageStorage {
         this.directory = Path.of(directory).toAbsolutePath().normalize();
     }
 
-    /** @return the address of the largest size; swap the number before ".jpg" to get a smaller one */
+    /** @return the address of the largest size; swap the number before ".webp" to get a smaller one */
     public String save(byte[] upload) {
         BufferedImage picture = read(upload);
         String key = UUID.randomUUID().toString().replace("-", "");
@@ -61,19 +69,45 @@ public class ImageStorage {
             Files.createDirectories(directory);
             for (int size : SIZES) {
                 picture = shrink(picture, size);
-                write(picture, directory.resolve(key + "-" + size + ".jpg"));
+                if (size == SIZES.get(0)) {
+                    write(picture, directory.resolve(key + "-" + size + JPEG));
+                }
+                write(picture, directory.resolve(key + "-" + size + WEBP));
             }
         } catch (IOException ex) {
             throw new UncheckedIOException("Could not store the picture", ex);
         }
-        return URL_PREFIX + key + "-" + SIZES.get(0) + ".jpg";
+        return URL_PREFIX + key + "-" + SIZES.get(0) + WEBP;
     }
 
     public Optional<Path> find(String fileName) {
-        if (!FILE_NAME.matcher(fileName).matches()) {
+        Matcher name = FILE_NAME.matcher(fileName);
+        if (!name.matches()) {
             return Optional.empty();
         }
-        return Optional.of(directory.resolve(fileName)).filter(Files::isRegularFile);
+        Path file = directory.resolve(fileName);
+        if (!Files.isRegularFile(file) && fileName.endsWith(WEBP)) {
+            convert(directory.resolve(name.group(1) + JPEG), file);
+        }
+        return Optional.of(file).filter(Files::isRegularFile);
+    }
+
+    /** Two visitors may ask for the same picture at once, so each writes a file of its own and moves it into place. */
+    private void convert(Path jpeg, Path webp) {
+        if (!Files.isRegularFile(jpeg)) {
+            return;
+        }
+        try {
+            Path unfinished = Files.createTempFile(directory, "webp-", ".tmp");
+            try {
+                write(ImageIO.read(jpeg.toFile()), unfinished, "webp", WEBP_QUALITY);
+                Files.move(unfinished, webp, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(unfinished);
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Could not convert the picture", ex);
+        }
     }
 
     /** True for an address returned by {@link #save} whose file is still there. */
@@ -142,12 +176,24 @@ public class ImageStorage {
     }
 
     private static void write(BufferedImage picture, Path file) throws IOException {
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+        if (file.toString().endsWith(WEBP)) {
+            write(picture, file, "webp", WEBP_QUALITY);
+        } else {
+            write(picture, file, "jpeg", JPEG_QUALITY);
+        }
+    }
+
+    private static void write(BufferedImage picture, Path file, String format, float quality) throws IOException {
+        ImageWriter writer = ImageIO.getImageWritersByFormatName(format).next();
         try (ImageOutputStream output = ImageIO.createImageOutputStream(file.toFile())) {
             ImageWriteParam param = writer.getDefaultWriteParam();
             param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            param.setCompressionQuality(JPEG_QUALITY);
-            param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+            if (format.equals("webp")) {
+                param.setCompressionType("Lossy");
+            } else {
+                param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+            }
+            param.setCompressionQuality(quality);
             writer.setOutput(output);
             writer.write(null, new IIOImage(picture, null, null), param);
         } finally {

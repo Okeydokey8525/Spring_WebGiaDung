@@ -29,6 +29,7 @@ import vn.homestore.api.order.domain.PaymentStatus;
 import vn.homestore.api.order.infrastructure.OrderItemRepository;
 import vn.homestore.api.order.infrastructure.OrderRepository;
 import vn.homestore.api.shop.application.ShopSettingsService;
+import vn.homestore.api.shop.infrastructure.ShopChangeLog;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -51,6 +52,7 @@ public class OrderService {
     private final CartService cartService;
     private final InventoryService inventoryService;
     private final ShopSettingsService shopSettingsService;
+    private final ShopChangeLog changeLog;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     public OrderService(
@@ -58,13 +60,15 @@ public class OrderService {
             OrderItemRepository orderItemRepository,
             CartService cartService,
             InventoryService inventoryService,
-            ShopSettingsService shopSettingsService
+            ShopSettingsService shopSettingsService,
+            ShopChangeLog changeLog
     ) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.cartService = cartService;
         this.inventoryService = inventoryService;
         this.shopSettingsService = shopSettingsService;
+        this.changeLog = changeLog;
     }
 
     public OrderResponse checkout(String sessionToken, Long userId, CheckoutRequest request) {
@@ -73,8 +77,13 @@ public class OrderService {
             throw new InvalidRequestException("Số điện thoại không hợp lệ, vui lòng kiểm tra lại");
         }
 
-        // A second submit of the same cart waits here, then finds the order created by the first one.
-        cartService.lockForCheckout(sessionToken, userId);
+        // A second submit of the same purchase waits here, then finds the order created by the first one.
+        CheckoutRequest.BuyNow buyNow = request.buyNow();
+        if (buyNow == null) {
+            cartService.lockForCheckout(sessionToken, userId);
+        } else {
+            inventoryService.lockStock(buyNow.variantId());
+        }
         if (request.checkoutKey() != null) {
             Optional<Order> existing = orderRepository.findByCheckoutKey(request.checkoutKey());
             if (existing.isPresent()) {
@@ -88,7 +97,9 @@ public class OrderService {
             throw new ResourceConflictException("Shop đang không nhận đơn trên web. Liên hệ shop để mua nhé.");
         }
 
-        CartResponse cart = cartService.getCart(sessionToken, userId);
+        CartResponse cart = buyNow == null
+                ? cartService.getCart(sessionToken, userId)
+                : cartService.previewItem(buyNow.variantId(), buyNow.quantity());
 
         if (cart.items() == null || cart.items().isEmpty()) {
             throw new InvalidRequestException("Giỏ hàng đang trống");
@@ -172,8 +183,9 @@ public class OrderService {
             savedItems.add(orderItemRepository.save(orderItem));
         }
 
-        // Clear the cart
-        cartService.clearCart(sessionToken, userId);
+        if (buyNow == null) {
+            cartService.clearCart(sessionToken, userId);
+        }
 
         return mapToOrderResponse(order, savedItems);
     }
@@ -273,6 +285,7 @@ public class OrderService {
             for (OrderItem item : items) {
                 inventoryService.adjustStock(item.getVariantId(), new AdjustStockRequest(item.getQuantity()));
             }
+            changeLog.orderCancelled(order.getId(), order.getOrderNumber(), order.getCustomerName());
         }
 
         order.updateStatus(request.orderStatus(), request.paymentStatus());
@@ -360,7 +373,7 @@ public class OrderService {
 
     private static ResourceConflictException outOfStock(CartItemResponse item) {
         return new ResourceConflictException(
-                "\"" + item.productName() + "\" không còn đủ hàng, vui lòng giảm số lượng hoặc bỏ khỏi giỏ");
+                "\"" + item.productName() + "\" không còn đủ hàng, vui lòng giảm số lượng hoặc chọn món khác");
     }
 
     private static String trimToNull(String value) {

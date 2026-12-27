@@ -2,6 +2,8 @@ package vn.homestore.api.content.banner.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -39,6 +41,10 @@ public class Banner {
     @Column(name = "opens_discounts", nullable = false)
     private boolean opensDiscounts;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private BannerPlace place;
+
     @Column(name = "starts_on", nullable = false)
     private LocalDate startsOn;
 
@@ -63,6 +69,7 @@ public class Banner {
             Long categoryId,
             Long productId,
             boolean opensDiscounts,
+            BannerPlace place,
             LocalDate startsOn,
             LocalDate endsOn
     ) {
@@ -72,6 +79,7 @@ public class Banner {
         this.categoryId = categoryId;
         this.productId = productId;
         this.opensDiscounts = opensDiscounts;
+        this.place = place;
         this.startsOn = startsOn;
         this.endsOn = endsOn;
     }
@@ -102,6 +110,7 @@ public class Banner {
     public Long getCategoryId() { return categoryId; }
     public Long getProductId() { return productId; }
     public boolean isOpensDiscounts() { return opensDiscounts; }
+    public BannerPlace getPlace() { return place; }
     public LocalDate getStartsOn() { return startsOn; }
     public LocalDate getEndsOn() { return endsOn; }
 }

@@ -87,11 +87,18 @@ class BannerIntegrationTests {
     }
 
     @Test
-    void shouldShowOnlyTheThreeNewest() throws Exception {
-        for (int i = 1; i <= 4; i++) {
-            create(form("Banner " + i, DAY.plusDays(i), null)).andExpect(status().isCreated());
+    void shouldShowTheFiveNewestInTheMiddleAndTheTwoNewestBesideThem() throws Exception {
+        for (int i = 1; i <= 6; i++) {
+            create(form("Giữa " + i, DAY.plusDays(i), null)).andExpect(jsonPath("$.place").value("MAIN"));
         }
-        assertThat(titlesOn(DAY.plusDays(30))).containsExactly("Banner 4", "Banner 3", "Banner 2");
+        for (int i = 1; i <= 3; i++) {
+            Map<String, Object> side = form("Bên " + i, DAY.plusDays(i), null);
+            side.put("place", "SIDE");
+            create(side).andExpect(jsonPath("$.place").value("SIDE"));
+        }
+
+        assertThat(titlesOn(DAY.plusDays(30)))
+                .containsExactly("Giữa 6", "Giữa 5", "Giữa 4", "Giữa 3", "Giữa 2", "Bên 3", "Bên 2");
     }
 
     @Test

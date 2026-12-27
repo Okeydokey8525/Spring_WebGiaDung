@@ -1,59 +1,40 @@
-import { getCsrfToken } from '@/lib/auth/client';
+import { adminRequest } from '@/features/admin/request';
+import type { Page } from '@/features/admin/use-paged-list';
 
-const ADMIN_CUSTOMERS_ROOT = '/api/backend/v1/admin/customers';
+/** Một người mua là một số điện thoại, có tài khoản trên web hay không cũng được. */
+export interface Buyer {
+  phone: string;
+  name: string;
+  ward: string;
+  province: string;
+  orders: number;
+  cancelled: number;
+  spent: number;
+  lastOrderAt: string;
+  accountEmail: string | null;
+}
 
-export interface AdminCustomer {
+export interface CustomerAccount {
   id: number;
   fullName: string;
   email: string;
-  role: 'CUSTOMER' | 'ADMIN';
   active: boolean;
   totalOrders: number;
   totalSpent: number;
   createdAt: string;
 }
 
-export async function fetchAdminCustomers(): Promise<AdminCustomer[]> {
-  try {
-    const response = await fetch(ADMIN_CUSTOMERS_ROOT, {
-      method: 'GET',
-      credentials: 'include',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-      },
-    });
+const search = (q: string, page: number) =>
+  new URLSearchParams({ q, page: String(page) });
 
-    if (!response.ok) {
-      return [];
-    }
+export const fetchBuyers = (q: string, page: number) =>
+  adminRequest<Page<Buyer>>(`/customers/buyers?${search(q, page)}`);
 
-    return (await response.json()) as AdminCustomer[];
-  } catch {
-    return [];
-  }
-}
+export const fetchCustomerAccounts = (q: string, page: number) =>
+  adminRequest<Page<CustomerAccount>>(`/customers?${search(q, page)}`);
 
-export async function updateAdminCustomerStatus(
-  id: number,
-  active: boolean
-): Promise<void> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(`${ADMIN_CUSTOMERS_ROOT}/${id}/status`, {
+export const updateAdminCustomerStatus = (id: number, active: boolean) =>
+  adminRequest<unknown>(`/customers/${id}/status`, {
     method: 'PUT',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify({ active }),
+    body: { active },
   });
-
-  if (!response.ok && response.status !== 204) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể cập nhật trạng thái người dùng');
-  }
-}

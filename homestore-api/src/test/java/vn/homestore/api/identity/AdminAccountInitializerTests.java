@@ -32,7 +32,7 @@ class AdminAccountInitializerTests {
         UserAccount admin = repository.findByEmail(EMAIL).orElseThrow();
         assertThat(admin.getRole()).isEqualTo(UserRole.ADMIN);
 
-        admin.setPasswordHash(encoder.encode("changed-by-owner"));
+        admin.changePassword(encoder.encode("changed-by-owner"), false);
         repository.saveAndFlush(admin);
         run(EMAIL, "first-password-1");
 

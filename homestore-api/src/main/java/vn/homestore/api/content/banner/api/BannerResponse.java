@@ -1,5 +1,6 @@
 package vn.homestore.api.content.banner.api;
 
+import vn.homestore.api.content.banner.domain.BannerPlace;
 import vn.homestore.api.content.banner.domain.BannerStatus;
 
 import java.time.LocalDate;
@@ -13,6 +14,7 @@ public record BannerResponse(
         Long categoryId,
         Long productId,
         boolean opensDiscounts,
+        BannerPlace place,
         String linkName,
         LocalDate startsOn,
         LocalDate endsOn,

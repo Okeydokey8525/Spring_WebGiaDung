@@ -4,8 +4,10 @@ import { SiteHeader } from '@/components/layout/site-header';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { CategoryMenu } from '@/components/layout/category-menu';
 import { MobileBottomBar } from '@/components/layout/mobile-bottom-bar';
+import { SupportButton } from '@/components/layout/support-button';
 import { fetchPublicCategories } from '@/features/catalog/data/catalog-api';
 import { getServerAuthUser } from '@/lib/auth/server';
+import { worksForShop } from '@/lib/auth/types';
 import { OrderingProvider } from '@/features/shop/context/ordering-context';
 import { fetchReducedGoods } from '@/features/promotions/data/public-promotions';
 import { fetchShop } from '@/features/shop/data/public-shop';
@@ -24,7 +26,7 @@ export default async function StorefrontLayout({
   ]);
   const hasSale = reduced.total > 0;
   const contact = contactOf(shop);
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = user !== null && worksForShop(user);
 
   return (
     <OrderingProvider isOpen={shop.isOrderingOpen}>
@@ -50,6 +52,7 @@ export default async function StorefrontLayout({
         isAdmin={isAdmin}
         isSignedIn={Boolean(user)}
       />
+      <SupportButton contact={contact} />
       <MobileBottomBar contact={contact} isOrderingOpen={shop.isOrderingOpen} />
     </OrderingProvider>
   );

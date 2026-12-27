@@ -111,6 +111,19 @@ export async function searchProducts(filter: ProductFilter): Promise<{
   };
 }
 
+/** Món còn hàng của một nhóm, hàng mới trước. */
+export async function fetchGoodsOf(
+  categorySlug: string,
+  size: number
+): Promise<PublicProductSummary[]> {
+  const params = new URLSearchParams({
+    category: categorySlug,
+    inStock: 'true',
+    size: String(size),
+  });
+  return (await getJson<PublicProductPage>(`/products?${params}`))?.items ?? [];
+}
+
 export async function fetchRelatedProducts(
   slug: string,
   size: number

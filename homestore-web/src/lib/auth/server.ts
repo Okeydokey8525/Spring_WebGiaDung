@@ -18,7 +18,10 @@ function isAuthUser(value: unknown): value is AuthUser {
     typeof user.id === 'number' &&
     typeof user.fullName === 'string' &&
     typeof user.email === 'string' &&
-    (user.role === 'CUSTOMER' || user.role === 'ADMIN')
+    (user.role === 'CUSTOMER' ||
+      user.role === 'STAFF' ||
+      user.role === 'ADMIN') &&
+    Array.isArray(user.parts)
   );
 }
 

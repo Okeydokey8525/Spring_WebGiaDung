@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.common.error.AuthenticationFailedException;
 import vn.homestore.api.identity.application.AuthService;
+import vn.homestore.api.identity.security.AccountUserDetailsService;
+import vn.homestore.api.identity.security.LoginLimiter;
+import vn.homestore.api.identity.security.SignedInUser;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -31,17 +34,23 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final AccountUserDetailsService userDetailsService;
+    private final LoginLimiter loginLimiter;
 
     public AuthController(
             AuthService authService,
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository,
-            SessionAuthenticationStrategy sessionAuthenticationStrategy
+            SessionAuthenticationStrategy sessionAuthenticationStrategy,
+            AccountUserDetailsService userDetailsService,
+            LoginLimiter loginLimiter
     ) {
         this.authService = authService;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
+        this.userDetailsService = userDetailsService;
+        this.loginLimiter = loginLimiter;
     }
 
     @GetMapping("/csrf")
@@ -62,31 +71,20 @@ public class AuthController {
             HttpServletResponse httpResponse
     ) {
         String email = AuthService.normalizeEmail(request.email());
+        loginLimiter.startAttempt(email);
 
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, request.password())
             );
 
-            sessionAuthenticationStrategy.onAuthentication(
-                    authentication,
-                    httpRequest,
-                    httpResponse
-            );
-
-            SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
-            securityContext.setAuthentication(authentication);
-            SecurityContextHolder.setContext(securityContext);
-            securityContextRepository.saveContext(
-                    securityContext,
-                    httpRequest,
-                    httpResponse
-            );
+            loginLimiter.forget(email);
+            signIn(authentication, httpRequest, httpResponse);
 
             return authService.getCurrentUser(authentication.getName());
         } catch (AuthenticationException ex) {
             SecurityContextHolder.clearContext();
-            throw new AuthenticationFailedException("Invalid email or password");
+            throw new AuthenticationFailedException("Email hoặc mật khẩu không đúng.");
         }
     }
 
@@ -100,9 +98,26 @@ public class AuthController {
         return authService.updateProfile(authentication.getName(), request);
     }
 
+    /** Every other session of this account ends; the one that changed the password goes on. */
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication) {
+    public void changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
         authService.changePassword(authentication.getName(), request);
+        SignedInUser user = userDetailsService.loadUserByUsername(authentication.getName());
+        signIn(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()),
+                httpRequest, httpResponse);
+    }
+
+    private void signIn(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+        sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
+        SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
+        securityContext.setAuthentication(authentication);
+        SecurityContextHolder.setContext(securityContext);
+        securityContextRepository.saveContext(securityContext, request, response);
     }
 }

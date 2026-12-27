@@ -18,6 +18,7 @@ import java.util.List;
  *
  * @param images picture addresses in display order; the first one is shown on product cards
  * @param kinds  sizes or colours; goods without a choice have exactly one
+ * @param specs  lines of the spec table in display order; null leaves the stored lines alone
  */
 public record SaveGoodsRequest(
         @NotBlank(message = "Nhập tên món.")
@@ -59,13 +60,17 @@ public record SaveGoodsRequest(
 
         @NotEmpty(message = "Nhập giá bán.")
         @Size(max = 30, message = "Mỗi món tối đa 30 loại.")
-        List<@NotNull @Valid Kind> kinds
+        List<@NotNull @Valid Kind> kinds,
+
+        @Size(max = 20, message = "Mỗi món tối đa 20 thông số.")
+        List<@NotNull @Valid GoodsSpec> specs
 ) {
 
     /**
      * @param id           null for a kind that is being added
      * @param quantitySeen the stock shown when the owner opened the screen. Only the difference is applied, so an order
      *                     placed in the meantime is not overwritten.
+     * @param images       which of the goods pictures show only this kind; a picture belongs to one kind at most
      */
     public record Kind(
             Long id,
@@ -85,7 +90,9 @@ public record SaveGoodsRequest(
             @Max(value = 1_000_000, message = "Số lượng lớn quá, xem lại số 0.")
             Integer quantity,
 
-            Integer quantitySeen
+            Integer quantitySeen,
+
+            List<String> images
     ) {
     }
 }

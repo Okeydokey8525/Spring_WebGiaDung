@@ -4,11 +4,16 @@ import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/features/cart/context/cart-context';
-import { rememberRecentOrder, submitCheckout } from '@/features/order/data/order-api';
-import type { PaymentMethod } from '@/features/order/model/order';
+import {
+  rememberRecentOrder,
+  submitCheckout,
+} from '@/features/order/data/order-api';
+import type { BuyNow, PaymentMethod } from '@/features/order/model/order';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 import { ShoppingBagIcon } from '@/components/layout/site-icons';
+import { useDirectItem } from '../use-direct-item';
+import { DirectItem } from './direct-item';
 
 /** crypto.randomUUID() is missing on plain http, e.g. when a phone opens the dev server over Wi-Fi. */
 function createCheckoutKey(): string {
@@ -17,9 +22,16 @@ function createCheckoutKey(): string {
   ).join('');
 }
 
-export function CheckoutForm() {
+/** Có `buyNow` thì chỉ mua món đó, giỏ hàng để nguyên; không có thì mua cả giỏ. */
+export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
   const router = useRouter();
-  const { cart, itemCount, subtotal, isLoading, refreshCart } = useCart();
+  const { cart, isLoading, refreshCart } = useCart();
+  const [quantity, setQuantity] = useState(buyNow?.quantity ?? 1);
+  const direct = useDirectItem(buyNow && { ...buyNow, quantity });
+  const purchase = buyNow ? direct.purchase : cart;
+  const itemCount = purchase?.itemCount ?? 0;
+  const subtotal = purchase?.subtotal ?? 0;
+  const refresh = buyNow ? direct.refresh : refreshCart;
 
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -34,19 +46,30 @@ export function CheckoutForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const items = cart?.items || [];
+  const items = purchase?.items || [];
+  // Vừa đổi số lượng, tiền chưa kịp tính lại.
+  const isOutdated = Boolean(buyNow && purchase && itemCount !== quantity);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || isOutdated) return;
     setErrorMessage(null);
 
     if (!customerName.trim() || !customerPhone.trim()) {
-      setErrorMessage('Vui lòng nhập đầy đủ thông tin người nhận (họ tên, số điện thoại).');
+      setErrorMessage(
+        'Vui lòng nhập đầy đủ thông tin người nhận (họ tên, số điện thoại).'
+      );
       return;
     }
 
-    if (!shippingAddressLine1.trim() || !shippingWard.trim() || !shippingProvince.trim()) {
-      setErrorMessage('Vui lòng nhập đầy đủ địa chỉ giao hàng (tỉnh/thành, phường/xã, địa chỉ chi tiết).');
+    if (
+      !shippingAddressLine1.trim() ||
+      !shippingWard.trim() ||
+      !shippingProvince.trim()
+    ) {
+      setErrorMessage(
+        'Vui lòng nhập đầy đủ địa chỉ giao hàng (tỉnh/thành, phường/xã, địa chỉ chi tiết).'
+      );
       return;
     }
 
@@ -64,24 +87,29 @@ export function CheckoutForm() {
         paymentMethod,
         checkoutKey: checkoutKey.current,
         expectedSubtotal: subtotal,
+        buyNow: buyNow && { ...buyNow, quantity },
       });
 
       rememberRecentOrder(order.orderNumber, order.customerPhone);
       router.push(`/orders/${order.orderNumber}`);
-      void refreshCart();
+      if (!buyNow) void refreshCart();
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Đã có lỗi xảy ra khi đặt hàng.');
-      void refreshCart();
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Đã có lỗi xảy ra khi đặt hàng.'
+      );
+      void refresh();
       setIsSubmitting(false);
     }
   };
 
-  if (isLoading && !cart) {
+  if (buyNow ? !purchase && !direct.error : isLoading && !cart) {
     return (
       <div className="flex min-h-80 items-center justify-center">
         <div className="text-center">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[var(--color-brand)] border-r-transparent" />
-          <p className="mt-3 text-sm text-[var(--color-muted)]">Đang tải thông tin thanh toán...</p>
+          <p className="mt-3 text-sm text-[var(--color-muted)]">
+            Đang tải thông tin thanh toán...
+          </p>
         </div>
       </div>
     );
@@ -94,145 +122,174 @@ export function CheckoutForm() {
           <ShoppingBagIcon aria-hidden="true" width={28} height={28} />
         </div>
         <h2 className="text-2xl font-semibold text-[var(--color-primary)]">
-          Giỏ hàng của bạn đang trống
+          {direct.error ?? 'Giỏ hàng của bạn đang trống'}
         </h2>
-        <p className="mt-2 max-w-md text-sm leading-6 text-[var(--color-muted)]">
-          Vui lòng thêm sản phẩm vào giỏ hàng trước khi thực hiện thanh toán.
-        </p>
+        {!buyNow && (
+          <p className="mt-2 max-w-md text-sm leading-6 text-[var(--color-muted)]">
+            Vui lòng thêm sản phẩm vào giỏ hàng trước khi thực hiện thanh toán.
+          </p>
+        )}
         <Link
           href="/products"
           className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-6 py-2.5 font-semibold text-white transition-colors hover:bg-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
         >
-          Xem danh mục sản phẩm →
+          Xem hàng trong shop
         </Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-12 lg:items-start">
+    <form
+      onSubmit={handleSubmit}
+      className="grid gap-8 lg:grid-cols-12 lg:items-start"
+    >
       {/* Left Column: Form Fields */}
       <div className="space-y-6 lg:col-span-7">
+        {buyNow && items[0] && (
+          <DirectItem
+            item={items[0]}
+            quantity={quantity}
+            onQuantityChange={setQuantity}
+          />
+        )}
         {/* Customer Information */}
-        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)]">
-          <h2 className="font-editorial text-xl font-semibold text-[var(--color-brand-hover)]">
-            1. Thông tin người nhận
+        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
+          <h2 className="font-editorial text-2xl font-bold text-[var(--color-brand-hover)]">
+            Người nhận
           </h2>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Họ và tên <span className="text-rose-500">*</span>
+              <label htmlFor="dat-ten" className="block font-semibold">
+                Họ và tên <span className="text-[var(--color-price)]">*</span>
               </label>
               <input
+                id="dat-ten"
+                autoComplete="name"
                 type="text"
                 required
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Ví dụ: Nguyễn Văn A"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Email (không bắt buộc)
+              <label
+                htmlFor="dat-so-dien-thoai"
+                className="block font-semibold"
+              >
+                Số điện thoại{' '}
+                <span className="text-[var(--color-price)]">*</span>
               </label>
               <input
-                type="email"
-                autoComplete="email"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                placeholder="email@example.com"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Số điện thoại <span className="text-rose-500">*</span>
-              </label>
-              <input
+                id="dat-so-dien-thoai"
                 type="tel"
                 autoComplete="tel"
                 required
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="Shop sẽ gọi số này để xác nhận"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="dat-email" className="block font-semibold">
+                Email (không bắt buộc)
+              </label>
+              <input
+                id="dat-email"
+                type="email"
+                autoComplete="email"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                placeholder="email@example.com"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
           </div>
         </div>
 
         {/* Shipping Address */}
-        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)]">
-          <h2 className="font-editorial text-xl font-semibold text-[var(--color-brand-hover)]">
-            2. Địa chỉ giao hàng
+        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
+          <h2 className="font-editorial text-2xl font-bold text-[var(--color-brand-hover)]">
+            Giao tới
           </h2>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Tỉnh / Thành phố <span className="text-rose-500">*</span>
+              <label htmlFor="dat-tinh" className="block font-semibold">
+                Tỉnh, thành phố{' '}
+                <span className="text-[var(--color-price)]">*</span>
               </label>
               <input
+                id="dat-tinh"
+                autoComplete="address-level1"
                 type="text"
                 required
                 value={shippingProvince}
                 onChange={(e) => setShippingProvince(e.target.value)}
                 placeholder="Ví dụ: Thanh Hóa"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Phường / Xã <span className="text-rose-500">*</span>
+              <label htmlFor="dat-xa" className="block font-semibold">
+                Xã, phường <span className="text-[var(--color-price)]">*</span>
               </label>
               <input
+                id="dat-xa"
+                autoComplete="address-level2"
                 type="text"
                 required
                 value={shippingWard}
                 onChange={(e) => setShippingWard(e.target.value)}
                 placeholder="Ví dụ: Xã Quảng Lợi"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Địa chỉ chi tiết (thôn/xóm, số nhà, đường) <span className="text-rose-500">*</span>
+              <label htmlFor="dat-dia-chi" className="block font-semibold">
+                Địa chỉ: thôn, xóm, số nhà, đường{' '}
+                <span className="text-[var(--color-price)]">*</span>
               </label>
               <input
+                id="dat-dia-chi"
+                autoComplete="street-address"
                 type="text"
                 required
                 value={shippingAddressLine1}
                 onChange={(e) => setShippingAddressLine1(e.target.value)}
                 placeholder="Ví dụ: Thôn 3, gần nhà văn hóa"
-                className="mt-1.5 h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                Ghi chú giao hàng (Tùy chọn)
+              <label htmlFor="dat-ghi-chu" className="block font-semibold">
+                Ghi chú (không bắt buộc)
               </label>
               <textarea
+                id="dat-ghi-chu"
                 rows={2}
                 value={orderNotes}
                 onChange={(e) => setOrderNotes(e.target.value)}
                 placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi đến..."
-                className="mt-1.5 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] p-3 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] p-3 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
             </div>
           </div>
         </div>
 
         {/* Payment Method */}
-        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)]">
-          <h2 className="font-editorial text-xl font-semibold text-[var(--color-brand-hover)]">
-            3. Phương thức thanh toán
+        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
+          <h2 className="font-editorial text-2xl font-bold text-[var(--color-brand-hover)]">
+            Trả tiền
           </h2>
 
           <div className="mt-4 space-y-3">
@@ -250,18 +307,17 @@ export function CheckoutForm() {
                   value="COD"
                   checked={paymentMethod === 'COD'}
                   onChange={() => setPaymentMethod('COD')}
-                  className="h-4 w-4 text-[var(--color-brand)] focus:ring-[var(--color-brand)]"
+                  className="h-5 w-5 shrink-0 accent-[var(--color-brand)] focus:ring-[var(--color-brand)]"
                 />
                 <div>
-                  <div className="text-sm font-semibold text-[var(--color-primary)]">
-                    Thanh toán khi nhận hàng (COD)
+                  <div className="font-semibold text-[var(--color-primary)]">
+                    Trả tiền khi nhận hàng
                   </div>
-                  <div className="text-xs text-[var(--color-muted)]">
-                    Thanh toán tiền mặt cho nhân viên giao hàng khi nhận sản phẩm
+                  <div className="text-[15px] text-[var(--color-muted)]">
+                    Nhận hàng rồi đưa tiền mặt cho người giao
                   </div>
                 </div>
               </div>
-              <span className="text-lg font-bold text-[var(--color-brand)]">💵</span>
             </label>
 
             <label
@@ -278,18 +334,18 @@ export function CheckoutForm() {
                   value="BANK_TRANSFER"
                   checked={paymentMethod === 'BANK_TRANSFER'}
                   onChange={() => setPaymentMethod('BANK_TRANSFER')}
-                  className="h-4 w-4 text-[var(--color-brand)] focus:ring-[var(--color-brand)]"
+                  className="h-5 w-5 shrink-0 accent-[var(--color-brand)] focus:ring-[var(--color-brand)]"
                 />
                 <div>
-                  <div className="text-sm font-semibold text-[var(--color-primary)]">
-                    Chuyển khoản ngân hàng
+                  <div className="font-semibold text-[var(--color-primary)]">
+                    Chuyển khoản
                   </div>
-                  <div className="text-xs text-[var(--color-muted)]">
-                    Shop gửi số tài khoản khi gọi xác nhận đơn
+                  <div className="text-[15px] text-[var(--color-muted)]">
+                    Shop gọi chốt đơn xong thì số tài khoản hiện ở trang đơn
+                    hàng
                   </div>
                 </div>
               </div>
-              <span className="text-lg font-bold text-[var(--color-brand)]">🏦</span>
             </label>
           </div>
         </div>
@@ -297,77 +353,98 @@ export function CheckoutForm() {
 
       {/* Right Column: Order Summary */}
       <div className="lg:col-span-5">
-        <div className="sticky top-24 rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)]">
-          <h2 className="font-editorial text-xl font-semibold text-[var(--color-brand-hover)]">
-            Đơn hàng ({itemCount} sản phẩm)
+        <div className="sticky top-24 rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
+          <h2 className="font-editorial text-2xl font-bold text-[var(--color-brand-hover)]">
+            Đơn hàng ({itemCount} món)
           </h2>
 
           {/* Items Preview */}
-          <div className="mt-4 max-h-72 space-y-3 overflow-y-auto pr-1">
-            {items.map((item) => (
-              <div key={item.id} className="flex items-center gap-3 border-b border-[var(--color-border)] pb-3">
-                <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-                  {item.thumbnailUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={pictureAt(item.thumbnailUrl, 200)} alt={item.productName} className="h-full w-full object-cover" />
-                  ) : null}
-                  <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-xs font-bold text-white">
-                    x{item.quantity}
-                  </span>
-                </div>
+          <div className="mt-4 max-h-72 space-y-3 overflow-y-auto pr-1 empty:hidden">
+            {!buyNow &&
+              items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-3 border-b border-[var(--color-border)] pb-3"
+                >
+                  <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
+                    {item.thumbnailUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={pictureAt(item.thumbnailUrl, 200)}
+                        alt={item.productName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                    <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-[13px] font-bold text-white">
+                      x{item.quantity}
+                    </span>
+                  </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="line-clamp-1 text-xs font-semibold text-[var(--color-primary)]">
-                    {item.productName}
-                  </div>
-                  <div className="text-xs text-[var(--color-muted)]">
-                    {item.variantTitle}
-                  </div>
-                  <div className="mt-0.5 text-xs font-bold text-[var(--color-brand-hover)]">
-                    {formatVND(item.lineTotal)}
+                  <div className="min-w-0 flex-1">
+                    <div className="line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--color-primary)]">
+                      {item.productName}
+                    </div>
+                    <div className="text-[15px] text-[var(--color-muted)]">
+                      {item.variantTitle}
+                    </div>
+                    <div className="mt-0.5 text-[15px] font-bold text-[var(--color-brand-hover)]">
+                      {formatVND(item.lineTotal)}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
 
           {/* Pricing Totals */}
-          <div className="mt-5 space-y-2.5 divide-y divide-[var(--color-border)] text-sm">
-            <div className="flex justify-between pt-1 text-[var(--color-muted)]">
-              <span>Tạm tính</span>
-              <span className="font-semibold text-[var(--color-primary)]">{formatVND(subtotal)}</span>
+          <div className="mt-5 space-y-2.5 divide-y divide-[var(--color-border)]">
+            <div className="flex justify-between gap-3 pb-2.5">
+              <span>Phí ship</span>
+              <span className="text-right font-semibold">
+                Shop gọi báo khi chốt đơn
+              </span>
             </div>
 
-            <div className="flex justify-between pt-2.5 text-[var(--color-muted)]">
-              <span>Phí vận chuyển</span>
-              <span className="font-semibold text-[var(--color-primary)]">Shop báo khi xác nhận</span>
-            </div>
-
-            <div className="flex justify-between pt-2.5 text-base font-bold text-[var(--color-primary)]">
-              <span>Tiền hàng (chưa gồm ship)</span>
-              <span className="text-xl text-[var(--color-brand-hover)]">{formatVND(subtotal)}</span>
+            <div className="flex items-baseline justify-between gap-3 pt-2.5 text-base font-bold text-[var(--color-primary)]">
+              <span>Tiền hàng, chưa gồm ship</span>
+              <span className="font-editorial text-[29px] leading-none text-[var(--color-price)]">
+                {formatVND(subtotal)}
+              </span>
             </div>
           </div>
 
           {errorMessage && (
-            <div role="alert" className="mt-4 rounded-[var(--radius-control)] border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+            <div
+              role="alert"
+              className="mt-4 rounded-[var(--radius-control)] bg-[var(--color-accent-warm)] p-3 font-medium"
+            >
               {errorMessage}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="mt-6 flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand-hover)] px-6 font-bold text-white shadow-sm transition-all hover:bg-[var(--color-brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isSubmitting || isOutdated}
+            className="mt-6 flex h-14 w-full items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-price)] px-6 text-lg font-bold text-white hover:bg-[#9d1a35] focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isSubmitting ? 'Đang xử lý đơn hàng...' : 'Xác nhận đặt hàng'}
+            {isSubmitting ? 'Đang đặt hàng…' : 'Đặt hàng'}
           </button>
 
-          <div className="mt-4 text-center">
-            <Link href="/cart" className="text-xs font-semibold text-[var(--color-brand)] hover:underline">
-              ← Quay lại chỉnh sửa giỏ hàng
-            </Link>
-          </div>
+          {!buyNow && (
+            <div className="mt-4 text-center">
+              <Link
+                href="/cart"
+                className="inline-flex min-h-11 items-center font-semibold text-[var(--color-brand)] hover:underline"
+              >
+                Quay lại sửa giỏ hàng
+              </Link>
+            </div>
+          )}
+          {buyNow && cart && cart.itemCount > 0 && (
+            <p className="mt-4 text-[15px]">
+              Đơn này chỉ có món ở trên. {cart.itemCount} món trong giỏ vẫn để
+              nguyên.
+            </p>
+          )}
         </div>
       </div>
     </form>

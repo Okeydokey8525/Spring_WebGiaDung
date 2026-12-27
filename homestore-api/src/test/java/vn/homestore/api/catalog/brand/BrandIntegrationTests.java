@@ -111,7 +111,7 @@ class BrandIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Duplicate brand name"));
+                .andExpect(jsonPath("$.detail").value("Đã có hãng tên này."));
     }
 
     @Test
@@ -124,7 +124,7 @@ class BrandIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Duplicate brand slug"));
+                .andExpect(jsonPath("$.detail").value("Đã có hãng tên gần giống vậy. Đặt tên khác."));
     }
 
     @Test
@@ -210,7 +210,7 @@ class BrandIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Duplicate brand name"));
+                .andExpect(jsonPath("$.detail").value("Đã có hãng tên này."));
     }
 
     @Test
@@ -224,7 +224,7 @@ class BrandIntegrationTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Duplicate brand slug"));
+                .andExpect(jsonPath("$.detail").value("Đã có hãng tên gần giống vậy. Đặt tên khác."));
     }
 
     @Test

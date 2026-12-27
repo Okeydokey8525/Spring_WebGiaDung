@@ -44,13 +44,23 @@ Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Requ
 
 **Danh sách và tìm kiếm chạy ở server.** `ProductSearchRepository` (JDBC, SQL thuần) lo lọc, đếm, sắp xếp, tìm không dấu, từ đồng nghĩa và món gần nhất (`findNearest`). `ProductFinder` đứng trước nó: đọc giá trong câu tìm (`ShoppingQuery`), sửa chữ gõ sai, rồi mới nới dần khi không có món đúng; danh sách từ đồng nghĩa nằm ở `SearchTerm.SAME_GOODS`. Trang `/products` giữ mọi lựa chọn trên địa chỉ (`features/catalog/model/product-filter.ts`). `searchProducts()` trả `null` khi API hỏng (trang báo lỗi), `fetchPublicProductBySlug()` ném lỗi, còn các hàm đọc khác trong `catalog-api.ts` vẫn nuốt lỗi và trả rỗng nên menu, trang chủ chỉ ẩn khối.
 
-**Đăng nhập.** `formLogin` bị tắt; `AuthController.login()` tự xác thực, đổi session và lưu `SecurityContext`. `/admin` chỉ được chặn ở client (`admin-shell.tsx`); lớp bảo vệ thật là `hasRole("ADMIN")` trên `/api/v1/admin/**`.
+**Đăng nhập.** `formLogin` bị tắt; `AuthController.login()` tự xác thực, đổi session và lưu `SecurityContext`. `/admin` chỉ được chặn ở client (`admin-shell.tsx`); lớp bảo vệ thật là các dòng `/api/v1/admin/**` trong `SecurityConfig`.
 
-**Giỏ hàng → đơn hàng.** Khách vãng lai được nhận diện bằng header `X-Cart-Token`, lưu ở `localStorage`. Khi đăng nhập, `CartService.getOrCreateCartEntity()` ưu tiên giỏ sẵn có của user; chỉ gắn giỏ khách vào tài khoản nếu user chưa có giỏ, **không** gộp sản phẩm của hai giỏ. `OrderService.checkout()` chạy trong một transaction: khóa giỏ → tìm đơn cùng `checkoutKey` → đọc giỏ → khóa và trừ kho theo thứ tự `variantId` → lưu order và snapshot từng item → xóa giỏ. Hủy đơn thì hoàn kho.
+**Quyền của người làm.** `ADMIN` (trên màn hình ghi "Quản trị viên") làm được mọi việc. `STAFF` ("Bán hàng") chỉ mở được các phần quản trị viên giao (`StaffPart`, bảng `staff_parts`, quyền `PART_x`). Endpoint quản trị mới mặc định chỉ chủ shop gọi được; muốn giao cho nhân viên thì thêm dòng `ownerOr(...)` trong `SecurityConfig`, thêm dòng vào bảng quyền của `StaffIntegrationTests`, và đặt `part` cho mục menu trong `admin-navigation.ts`. `ActiveAccountFilter` đọc lại tài khoản ở mỗi request, nên khóa hay đổi quyền có tác dụng ngay. Còn mật khẩu tạm thì tài khoản không có quyền nào cho tới khi đổi.
+
+**Nhật ký.** Chỗ nào cho người của shop sửa giá, số lượng, hủy đơn hoặc đổi đợt giảm giá thì phải ghi qua `ShopChangeLog`. Khách mua làm kho giảm thì không ghi.
+
+**Giỏ hàng → đơn hàng.** Khách vãng lai được nhận diện bằng header `X-Cart-Token`, lưu ở `localStorage`. Khi đăng nhập, `CartService.getOrCreateCartEntity()` ưu tiên giỏ sẵn có của user; chỉ gắn giỏ khách vào tài khoản nếu user chưa có giỏ, **không** gộp sản phẩm của hai giỏ. `OrderService.checkout()` chạy trong một transaction: khóa giỏ → tìm đơn cùng `checkoutKey` → đọc giỏ → khóa và trừ kho theo thứ tự `variantId` → lưu order và snapshot từng item → xóa giỏ. Hủy đơn thì hoàn kho. "Mua ngay" không đi qua giỏ: nút mở `/checkout?mua=<variantId>&sl=<số lượng>`, trang hỏi giá ở `GET /api/v1/checkout/item`, lúc đặt gửi `buyNow` và máy chủ giữ nguyên giỏ của khách.
 
 **Khóa tồn kho.** Mọi thay đổi kho phải đi qua `InventoryService.lockInventoryItem()` (`flush` rồi `refresh` với `PESSIMISTIC_WRITE`). Chỉ dùng truy vấn có khóa là chưa đủ: giỏ hàng đã nạp entity trước đó nên Hibernate giữ số lượng cũ.
 
 **Giá bán và giảm giá.** Đợt giảm giá (`catalog/promotion`) giữ giá riêng theo từng loại hàng, không đụng `product_variants.price`; hết ngày thì giá tự về. Code Java lấy giá khách trả qua `PriceService.offersToday()`; danh sách và tìm kiếm tính bằng hằng `OFFER` trong `ProductSearchRepository`. Hai nơi phải cùng quy tắc: giá thấp nhất trong các đợt đang chạy, bỏ qua giá không thấp hơn giá thường.
+
+**Trang chủ do máy chủ xếp.** `HomeService` (`content/home`) trả `GET /api/v1/home`: các phần đang bật theo thứ tự, tối đa 6 nhóm có khối riêng, hàng bán chạy tuần và tháng. Khối xếp theo lượt mua (nặng hơn) và lượt xem 30 ngày, ngày gần nặng hơn; nhóm ghim luôn trước, nhóm tự xếp cần từ 3 món. Bán chạy chỉ hiện khi đủ `best_seller_minimum` món khác nhau được đặt. `page.tsx` chỉ vẽ theo thứ tự nhận được; thêm một phần mới phải sửa enum `HomeSection`, seed migration, `features/home/data/home-api.ts` và `sectionWords` ở `/admin/homepage`. Nhóm không có khối nằm ở "Hôm nay nhà mình cần gì". Danh mục chưa có ảnh thì `CategoryService` mượn ảnh món mới nhất của nó, rồi tới nhóm con.
+
+**Ảnh.** Trình duyệt cắt ảnh rồi gửi JPEG; `ImageStorage` lưu 3 cỡ WebP và một bản JPEG 1200. Hiển thị qua `pictureAt()`, chia sẻ ra ngoài (Facebook, Google, mã QR) qua `pictureToShare()`. Ảnh cũ có địa chỉ `.jpg` vẫn đúng: máy chủ tự làm bản WebP ở lần xem đầu.
+
+**Trang tin do máy chủ xếp.** `NewsService` trả `GET /api/v1/news` cho trang đầu; khi khách tìm, lọc hoặc sang trang thì dùng `GET /api/v1/articles`.
 
 **Phí ship.** `shippingFee = 0` chỉ là miễn phí khi `shippingFeeConfirmed = true`; nếu không thì shop chưa báo phí. Hiển thị qua `formatShippingFee()`.
 
@@ -70,6 +80,6 @@ Mỗi feature đặt lời gọi API trong `features/<tên>/data/*-api.ts`. Requ
 
 - Việc tiếp theo và các quyết định của chủ dự án nằm ở `docs/KE_HOACH_PHAT_TRIEN.md`; đọc trước khi đề xuất tính năng.
 - Không tự đặt chính sách, số khuyến mãi, số tài khoản hay số điện thoại trên giao diện; thiếu thì để trống.
-- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (homepage, payments, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
+- Nhiều màn hình chỉ là giao diện hoặc lưu `localStorage` (payments, wishlist, địa chỉ, media, pricing, quên mật khẩu). Xem mục 4 của `docs/AI_CURRENT_STATE.md` trước khi giả định đã có API.
 - Lỗi đã biết có mã `KI-xx` ở mục 5 cùng file. Đối chiếu lại với code vì danh sách có thể cũ.
 - Trước khi viết code Next.js, đọc `homestore-web/AGENTS.md`: bản này khác các bản cũ, tài liệu đúng nằm trong `node_modules/next/dist/docs/`.

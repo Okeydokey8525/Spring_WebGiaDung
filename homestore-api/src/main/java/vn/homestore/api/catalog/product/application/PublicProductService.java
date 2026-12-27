@@ -20,6 +20,7 @@ import vn.homestore.api.catalog.product.domain.Product;
 import vn.homestore.api.catalog.product.domain.ProductStatus;
 import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
 import vn.homestore.api.catalog.product.infrastructure.ProductSearchRepository;
+import vn.homestore.api.catalog.product.infrastructure.ProductViewRepository;
 import vn.homestore.api.catalog.product.infrastructure.PublicProductAttributeQueryService;
 import vn.homestore.api.catalog.promotion.application.PriceService;
 import vn.homestore.api.catalog.promotion.domain.Offer;
@@ -34,6 +35,7 @@ import vn.homestore.api.inventory.domain.InventoryStatus;
 import vn.homestore.api.inventory.infrastructure.InventoryRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,7 @@ public class PublicProductService {
     private final ProductRepository productRepository;
     private final ProductSearchRepository productSearchRepository;
     private final ProductFinder productFinder;
+    private final ProductViewRepository productViewRepository;
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final ProductMediaRepository productMediaRepository;
@@ -62,6 +65,7 @@ public class PublicProductService {
             ProductRepository productRepository,
             ProductSearchRepository productSearchRepository,
             ProductFinder productFinder,
+            ProductViewRepository productViewRepository,
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
             ProductMediaRepository productMediaRepository,
@@ -73,6 +77,7 @@ public class PublicProductService {
         this.productRepository = productRepository;
         this.productSearchRepository = productSearchRepository;
         this.productFinder = productFinder;
+        this.productViewRepository = productViewRepository;
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.productMediaRepository = productMediaRepository;
@@ -120,6 +125,16 @@ public class PublicProductService {
                 .map(Product::getId)
                 .toList();
         return viewed.isEmpty() ? List.of() : summarize(productSearchRepository.findNearest(viewed, size));
+    }
+
+    /** Cards for these products, in the same order. */
+    public List<PublicProductSummaryResponse> listProducts(List<Long> productIds) {
+        return summarize(productIds);
+    }
+
+    @Transactional
+    public void countView(String slug, LocalDate day) {
+        productViewRepository.count(slug, day);
     }
 
     /** @param kinds categories the text talks about, with how strongly */

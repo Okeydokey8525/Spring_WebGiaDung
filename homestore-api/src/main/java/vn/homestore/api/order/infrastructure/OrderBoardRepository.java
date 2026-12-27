@@ -52,13 +52,7 @@ public class OrderBoardRepository {
 
     public OrderBoardResponse find(String query, OrderTab tab, int page, int size) {
         MapSqlParameterSource params = new MapSqlParameterSource();
-        StringBuilder found = new StringBuilder(FOUND);
-        for (String word : words(query)) {
-            String parameter = "word" + params.getValues().size();
-            params.addValue(parameter, "%" + word + "%");
-            found.append(HAS_WORD.formatted(parameter));
-        }
-        found.append(")\n");
+        String found = FOUND + matching(query, params) + ")\n";
 
         OrderBoardResponse.Counts counts = jdbc.queryForObject(found + """
                 SELECT COUNT(CASE WHEN stage = 'CALL' THEN 1 END) AS call_back,
@@ -138,6 +132,17 @@ public class OrderBoardRepository {
                 GROUP BY i.product_name ORDER BY MIN(i.id)
                 """, params, String.class);
         return new PackageWeightResponse(grams == null ? 0 : grams, notWeighed);
+    }
+
+    /** Conditions on orders "o", one for each word of the query; empty when there is nothing to look for. */
+    static String matching(String query, MapSqlParameterSource params) {
+        StringBuilder conditions = new StringBuilder();
+        for (String word : words(query)) {
+            String parameter = "word" + params.getValues().size();
+            params.addValue(parameter, "%" + word + "%");
+            conditions.append(HAS_WORD.formatted(parameter));
+        }
+        return conditions.toString();
     }
 
     /** Only letters and digits are left, so there is no LIKE wildcard to escape. */

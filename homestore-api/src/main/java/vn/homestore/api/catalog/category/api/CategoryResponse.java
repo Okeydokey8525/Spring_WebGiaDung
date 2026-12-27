@@ -9,6 +9,8 @@ public record CategoryResponse(
     String slug,
     String description,
     String imageUrl,
+    String bannerUrl,
+    String bannerPhoneUrl,
     Integer sortOrder,
     boolean active,
     String seoTitle,

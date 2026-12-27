@@ -25,6 +25,10 @@ public class ShopSettings {
     @Column(length = 15)
     private String zalo;
 
+    /** Always https://m.me/... so one tap opens the chat. */
+    @Column(name = "messenger_url", length = 200)
+    private String messengerUrl;
+
     @Column(length = 200)
     private String address;
 
@@ -49,6 +53,10 @@ public class ShopSettings {
     @Column(name = "transfer_qr_url", length = 500)
     private String transferQrUrl;
 
+    /** One promise per line. */
+    @Column(length = 1000)
+    private String promises;
+
     @Column(name = "is_ordering_open", nullable = false)
     private boolean orderingOpen;
 
@@ -59,9 +67,11 @@ public class ShopSettings {
     }
 
     public void updateContact(
-            String phone, String zalo, String address, String openingHours, String ownerName, String taxCode) {
+            String phone, String zalo, String messengerUrl,
+            String address, String openingHours, String ownerName, String taxCode) {
         this.phone = phone;
         this.zalo = zalo;
+        this.messengerUrl = messengerUrl;
         this.address = address;
         this.openingHours = openingHours;
         this.ownerName = ownerName;
@@ -75,6 +85,10 @@ public class ShopSettings {
         this.transferQrUrl = transferQrUrl;
     }
 
+    public void setPromises(String promises) {
+        this.promises = promises;
+    }
+
     public void setOrderingOpen(boolean orderingOpen) {
         this.orderingOpen = orderingOpen;
     }
@@ -86,6 +100,7 @@ public class ShopSettings {
 
     public String getPhone() { return phone; }
     public String getZalo() { return zalo; }
+    public String getMessengerUrl() { return messengerUrl; }
     public String getAddress() { return address; }
     public String getOpeningHours() { return openingHours; }
     public String getOwnerName() { return ownerName; }
@@ -94,5 +109,6 @@ public class ShopSettings {
     public String getBankAccountNumber() { return bankAccountNumber; }
     public String getBankAccountName() { return bankAccountName; }
     public String getTransferQrUrl() { return transferQrUrl; }
+    public String getPromises() { return promises; }
     public boolean isOrderingOpen() { return orderingOpen; }
 }

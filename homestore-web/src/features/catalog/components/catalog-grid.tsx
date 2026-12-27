@@ -10,7 +10,7 @@ export function CatalogGrid({
   headingLevel?: 'h2' | 'h3';
 }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-2.5 gap-y-7 md:grid-cols-4 lg:gap-x-4 lg:gap-y-9">
+    <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 lg:gap-4">
       {items.map((item, index) => (
         <li key={item.id}>
           <GoodsCard

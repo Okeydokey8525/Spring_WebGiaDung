@@ -32,7 +32,7 @@ public class AdminInventoryController {
             @PathVariable Long variantId,
             @Valid @RequestBody UpdateInventoryRequest request
     ) {
-        return inventoryService.updateInventory(variantId, request);
+        return inventoryService.updateByHand(variantId, request);
     }
 
     @PostMapping("/variants/{variantId}/adjust")
@@ -40,7 +40,7 @@ public class AdminInventoryController {
             @PathVariable Long variantId,
             @Valid @RequestBody AdjustStockRequest request
     ) {
-        return inventoryService.adjustStock(variantId, request);
+        return inventoryService.adjustByHand(variantId, request);
     }
 
     @GetMapping("/low-stock")

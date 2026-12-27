@@ -17,7 +17,8 @@ public record GoodsResponse(
         Integer widthCm,
         Integer heightCm,
         List<String> images,
-        List<Kind> kinds
+        List<Kind> kinds,
+        List<GoodsSpec> specs
 ) {
 
     public record Kind(
@@ -26,7 +27,8 @@ public record GoodsResponse(
             String sku,
             BigDecimal price,
             BigDecimal compareAtPrice,
-            int quantity
+            int quantity,
+            List<String> images
     ) {
     }
 }

@@ -11,7 +11,7 @@ const apiOrigin = (
   process.env.HOMESTORE_API_ORIGIN ?? 'http://localhost:18080'
 ).replace(/\/+$/, '');
 
-const GOODS_ON_HOME = 8;
+const GOODS_ON_HOME = 10;
 
 async function getJson<T>(path: string): Promise<T | null> {
   try {

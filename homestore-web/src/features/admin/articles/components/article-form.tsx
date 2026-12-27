@@ -10,14 +10,11 @@ import {
   inputBox,
   mainButton,
 } from '@/features/admin/goods/components/styles';
-import { uploadPhoto } from '@/features/admin/goods/data/goods-api';
-import { preparePhoto } from '@/features/admin/goods/data/prepare-photo';
 import { ConfirmDialog } from '@/features/admin/orders/components/confirm-dialog';
 import { AdminError } from '@/features/admin/request';
 import {
   type ArticleTopic,
   COVER_RATIO,
-  writeBody,
 } from '@/features/articles/model/article';
 import { formatStartingPrice } from '@/lib/format-currency';
 import { dayName, todayDate } from '@/lib/format-date';
@@ -29,12 +26,14 @@ import {
   removeArticle,
   updateArticle,
 } from '../data/article-api';
-import { type DraftPart, textOf, toDraft } from '../model/body-draft';
-import { BODY_ID, BodyEditor } from './body-editor';
+import { textOf, toDraft } from '../model/body-draft';
+import { useBodyPictures } from '../use-body-pictures';
+import { BodyEditor } from './body-editor';
 import { TagPicker } from './tag-picker';
 import { TopicPicker } from './topic-picker';
 
 const LIST = '/admin/articles';
+const BODY_ID = 'bai-noi-dung';
 const TYPING_PAUSE_MS = 600;
 
 export function ArticleForm({ article }: { article?: Article }) {
@@ -64,14 +63,7 @@ export function ArticleForm({ article }: { article?: Article }) {
   const [isRemoving, setIsRemoving] = useState(false);
   // State chỉ đổi ở lần vẽ sau; ref chặn ngay cả khi bấm liền mấy cái.
   const isRunning = useRef(false);
-  const opened = useRef<string[]>([]);
-  // Mạng rớt giữa chừng rồi bấm lại: ảnh đã lên thì không gửi lần nữa.
-  const sent = useRef(new WeakMap<Picture, string>());
-
-  useEffect(() => {
-    const previews = opened.current;
-    return () => previews.forEach((src) => URL.revokeObjectURL(src));
-  }, []);
+  const { openPicture, send, sendBody } = useBodyPictures();
 
   const text = textOf(draft);
 
@@ -99,38 +91,6 @@ export function ArticleForm({ article }: { article?: Article }) {
   const found = preview?.tags ?? [];
   const products = preview?.products ?? [];
   const isLater = publishedOn > todayDate();
-
-  const openPicture = (file: File): Picture => {
-    const src = URL.createObjectURL(file);
-    opened.current.push(src);
-    return { src, file, position: 50 };
-  };
-
-  /** Không có `ratio` thì giữ nguyên khung ảnh. */
-  const send = async (picture: Picture, ratio?: number): Promise<string> => {
-    const url = picture.url ?? sent.current.get(picture);
-    if (url) return url;
-    const uploaded = await uploadPhoto(
-      await preparePhoto(
-        picture.file as File,
-        ratio ? { ratio, position: picture.position } : undefined
-      )
-    );
-    sent.current.set(picture, uploaded);
-    return uploaded;
-  };
-
-  const sendBody = async (parts: DraftPart[]): Promise<string> => {
-    const sentParts = [];
-    // Gửi lần lượt: mạng 4G yếu mà gửi cùng lúc nhiều ảnh thì dễ rớt cả loạt.
-    for (const part of parts)
-      sentParts.push(
-        'text' in part
-          ? { text: part.text }
-          : { url: await send(part.picture), caption: part.caption }
-      );
-    return writeBody(sentParts);
-  };
 
   const run = async (work: () => Promise<unknown>) => {
     if (isRunning.current) return;
@@ -197,6 +157,8 @@ export function ArticleForm({ article }: { article?: Article }) {
       </Field>
 
       <BodyEditor
+        id={BODY_ID}
+        label="Nội dung"
         draft={draft}
         error={shown[BODY_ID]}
         onChange={setDraft}

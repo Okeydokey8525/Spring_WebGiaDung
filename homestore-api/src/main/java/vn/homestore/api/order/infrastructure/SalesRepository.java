@@ -13,7 +13,7 @@ import java.util.List;
 public class SalesRepository {
 
     /** Agreed with the customer and not cancelled. PENDING orders have not been called about, so they are not sales. */
-    private static final String SOLD = " o.order_status IN ('CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED')";
+    public static final String SOLD = " o.order_status IN ('CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED')";
     private static final String IN_RANGE = " AND o.created_at >= :from AND o.created_at < :to";
 
     private final NamedParameterJdbcTemplate jdbc;

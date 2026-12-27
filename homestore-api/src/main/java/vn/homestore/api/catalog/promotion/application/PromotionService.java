@@ -16,6 +16,7 @@ import vn.homestore.api.catalog.variant.domain.VariantStatus;
 import vn.homestore.api.catalog.variant.infrastructure.ProductVariantRepository;
 import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
+import vn.homestore.api.shop.infrastructure.ShopChangeLog;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,17 +37,20 @@ public class PromotionService {
     private final PromotionGoodsRepository goodsRepository;
     private final ProductVariantRepository variantRepository;
     private final ProductRepository productRepository;
+    private final ShopChangeLog changeLog;
 
     public PromotionService(
             PromotionRepository promotionRepository,
             PromotionGoodsRepository goodsRepository,
             ProductVariantRepository variantRepository,
-            ProductRepository productRepository
+            ProductRepository productRepository,
+            ShopChangeLog changeLog
     ) {
         this.promotionRepository = promotionRepository;
         this.goodsRepository = goodsRepository;
         this.variantRepository = variantRepository;
         this.productRepository = productRepository;
+        this.changeLog = changeLog;
     }
 
     public List<PublicPromotionResponse> running(LocalDate today) {
@@ -77,18 +81,24 @@ public class PromotionService {
 
     @Transactional
     public PromotionResponse create(SavePromotionRequest request, LocalDate today) {
-        return save(new Promotion(), request, today);
+        PromotionResponse created = save(new Promotion(), request, today);
+        changeLog.promotionChanged(created.id(), "Thêm đợt giảm giá “" + created.name() + "”");
+        return created;
     }
 
     @Transactional
     public PromotionResponse update(Long id, SavePromotionRequest request, LocalDate today) {
-        return save(find(id), request, today);
+        PromotionResponse updated = save(find(id), request, today);
+        changeLog.promotionChanged(id, "Sửa đợt giảm giá “" + updated.name() + "”");
+        return updated;
     }
 
     /** Orders keep the price they were placed at, so nothing else has to change. */
     @Transactional
     public void delete(Long id) {
-        promotionRepository.delete(find(id));
+        Promotion promotion = find(id);
+        promotionRepository.delete(promotion);
+        changeLog.promotionChanged(id, "Xóa đợt giảm giá “" + promotion.getName() + "”");
     }
 
     private PromotionResponse save(Promotion promotion, SavePromotionRequest request, LocalDate today) {

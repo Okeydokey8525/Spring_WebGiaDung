@@ -4,6 +4,8 @@ import { adminRequest } from '@/features/admin/request';
 export interface SaveShop {
   phone: string | null;
   zalo: string | null;
+  /** Dán link trang Facebook, máy chủ đổi thành link mở khung nhắn tin. */
+  messengerUrl: string | null;
   address: string | null;
   openingHours: string | null;
   ownerName: string | null;
@@ -12,6 +14,8 @@ export interface SaveShop {
   bankAccountNumber: string | null;
   bankAccountName: string | null;
   transferQrUrl: string | null;
+  /** Mỗi phần tử một dòng, hiện ở mọi trang món. */
+  promises: string[];
 }
 
 export interface ShopSettings extends SaveShop {

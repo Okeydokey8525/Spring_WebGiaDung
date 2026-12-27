@@ -1,8 +1,11 @@
 import { dayName, todayDate } from '@/lib/format-date';
-import type { Banner } from '../data/banner-api';
+import type { Banner, BannerPlace } from '../data/banner-api';
 
-/** Ảnh máy tính 5:2, ảnh điện thoại 4:3. Trang chủ dùng đúng hai tỉ lệ này. */
-export const WIDE_RATIO = 5 / 2;
+/** Ảnh trên máy tính: banner lớn 5:2, banner đứng 3:4. Trên điện thoại cả hai loại đều 4:3. */
+export const COMPUTER_RATIO: Record<BannerPlace, number> = {
+  MAIN: 5 / 2,
+  SIDE: 3 / 4,
+};
 export const PHONE_RATIO = 4 / 3;
 
 /** Hoặc đã nằm trên máy chủ (`url`), hoặc vừa chọn và chờ gửi (`file`). */
@@ -16,6 +19,7 @@ export interface Picture {
 
 export interface BannerDraft {
   title: string;
+  place: BannerPlace;
   wide: Picture | null;
   phone: Picture | null;
   opens: 'all' | 'discounts' | 'category' | 'product';
@@ -31,6 +35,7 @@ export function toDraft(banner?: Banner): BannerDraft {
   if (!banner)
     return {
       title: '',
+      place: 'MAIN',
       wide: null,
       phone: null,
       opens: 'all',
@@ -41,6 +46,7 @@ export function toDraft(banner?: Banner): BannerDraft {
     };
   return {
     title: banner.title,
+    place: banner.place,
     wide: stored(banner.wideImageUrl),
     phone: stored(banner.phoneImageUrl),
     opens: banner.productId

@@ -5,16 +5,21 @@ export interface ShopContact {
   callHref: string | null;
   /** Link mở Zalo của nút Nhắn Zalo; null khi shop chưa cho số. */
   zaloHref: string | null;
+  /** Link mở khung nhắn tin với trang Facebook của shop. */
+  messengerHref: string | null;
 }
 
 /** Thông tin chủ shop đã điền ở trang quản trị. Chỗ nào null thì web bỏ trống, không thay bằng số tạm. */
 export interface ShopInfo {
   phone: string | null;
   zalo: string | null;
+  messengerUrl: string | null;
   address: string | null;
   openingHours: string | null;
   ownerName: string | null;
   taxCode: string | null;
+  /** Những điều shop cam kết, mỗi phần tử một dòng; rỗng thì trang món ẩn khối này. */
+  promises: string[];
   /** false: web chỉ giới thiệu hàng, khách gọi hoặc nhắn Zalo để mua. */
   isOrderingOpen: boolean;
 }
@@ -22,9 +27,11 @@ export interface ShopInfo {
 export const contactOf = ({
   phone,
   zalo,
-}: Pick<ShopInfo, 'phone' | 'zalo'>): ShopContact => ({
+  messengerUrl,
+}: Pick<ShopInfo, 'phone' | 'zalo' | 'messengerUrl'>): ShopContact => ({
   callHref: phone ? `tel:${phone}` : null,
   zaloHref: zalo ? `https://zalo.me/${zalo}` : null,
+  messengerHref: messengerUrl,
 });
 
 export const hasContact = ({ callHref, zaloHref }: ShopContact) =>

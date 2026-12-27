@@ -6,12 +6,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.cart.api.CartController;
+import vn.homestore.api.cart.api.CartResponse;
+import vn.homestore.api.cart.application.CartService;
 import vn.homestore.api.identity.domain.UserAccount;
 import vn.homestore.api.identity.infrastructure.UserAccountRepository;
 import vn.homestore.api.order.application.OrderService;
@@ -21,10 +24,13 @@ import vn.homestore.api.order.application.OrderService;
 public class CheckoutController {
 
     private final OrderService orderService;
+    private final CartService cartService;
     private final UserAccountRepository userAccountRepository;
 
-    public CheckoutController(OrderService orderService, UserAccountRepository userAccountRepository) {
+    public CheckoutController(
+            OrderService orderService, CartService cartService, UserAccountRepository userAccountRepository) {
         this.orderService = orderService;
+        this.cartService = cartService;
         this.userAccountRepository = userAccountRepository;
     }
 
@@ -39,6 +45,12 @@ public class CheckoutController {
         String sessionToken = resolveSessionToken(httpRequest);
         Long userId = resolveUserId(authentication);
         return orderService.checkout(sessionToken, userId, request);
+    }
+
+    /** The item of "Mua ngay" at today's price, in the same shape as a cart. */
+    @GetMapping("/item")
+    public CartResponse previewItem(@Valid CheckoutRequest.BuyNow item) {
+        return cartService.previewItem(item.variantId(), item.quantity());
     }
 
     private String resolveSessionToken(HttpServletRequest request) {

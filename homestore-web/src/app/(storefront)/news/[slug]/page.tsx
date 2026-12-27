@@ -7,12 +7,13 @@ import { JsonLd } from '@/components/seo/json-ld';
 import { Container } from '@/components/ui';
 import { ArticleCards } from '@/features/articles/components/article-cards';
 import { ArticleText } from '@/features/articles/components/article-text';
+import { CountReading } from '@/features/articles/components/count-reading';
 import { fetchArticle } from '@/features/articles/data/public-articles';
 import { newsHref, TOPICS } from '@/features/articles/model/article';
 import { ProductRow } from '@/features/product-detail/components/product-row';
 import { SHOP_NAME } from '@/lib/config/shop';
 import { dayName } from '@/lib/format-date';
-import { pictureAt } from '@/lib/picture-size';
+import { pictureAt, pictureToShare } from '@/lib/picture-size';
 import { absoluteUrl, pageInfo } from '@/lib/seo';
 
 interface ArticlePageProps {
@@ -31,7 +32,7 @@ export async function generateMetadata({
     title,
     description: summary,
     path: `/news/${slug}`,
-    picture: coverImageUrl && pictureAt(coverImageUrl, 1200),
+    picture: coverImageUrl && pictureToShare(coverImageUrl),
     type: 'article',
   });
 }
@@ -62,10 +63,11 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           url: absoluteUrl(`/news/${article.slug}`),
           author: { '@type': 'Organization', name: SHOP_NAME },
           ...(article.coverImageUrl && {
-            image: absoluteUrl(pictureAt(article.coverImageUrl, 1200)),
+            image: absoluteUrl(pictureToShare(article.coverImageUrl)),
           }),
         }}
       />
+      <CountReading slug={article.slug} />
       <article className="max-w-[68ch]">
         <h1 className="text-balance break-words font-editorial text-[34px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-[50px]">
           {article.title}

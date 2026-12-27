@@ -2,6 +2,8 @@ package vn.homestore.api.shop.api;
 
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 /** Everything is optional; a blank field takes that piece of information off the web. */
 public record SaveShopSettingsRequest(
         @Size(max = 30, message = "Số điện thoại dài quá.")
@@ -9,6 +11,9 @@ public record SaveShopSettingsRequest(
 
         @Size(max = 30, message = "Số Zalo dài quá.")
         String zalo,
+
+        @Size(max = 300, message = "Link Facebook dài quá.")
+        String messengerUrl,
 
         @Size(max = 200, message = "Địa chỉ dài quá 200 chữ cái.")
         String address,
@@ -31,6 +36,9 @@ public record SaveShopSettingsRequest(
         @Size(max = 100, message = "Tên chủ tài khoản dài quá 100 chữ cái.")
         String bankAccountName,
 
-        String transferQrUrl
+        String transferQrUrl,
+
+        @Size(max = 6, message = "Ghi nhiều nhất 6 dòng cam kết.")
+        List<@Size(max = 120, message = "Mỗi dòng cam kết dài nhất 120 chữ cái.") String> promises
 ) {
 }

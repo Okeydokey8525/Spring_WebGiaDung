@@ -267,13 +267,13 @@ export function OrderBoard({ tab, query }: { tab: OrderTab; query: string }) {
                 <h2 className="font-editorial text-2xl font-extrabold text-[var(--color-brand)]">
                   {title} ({count(board.counts)})
                 </h2>
-                <Rows rows={rows} />
+                <OrderRows rows={rows} />
               </section>
             );
           })
         ) : (
           <div className="mt-2">
-            <Rows rows={board.items} showStage={tab === 'all'} />
+            <OrderRows rows={board.items} showStage={tab === 'all'} />
           </div>
         ))}
 
@@ -310,7 +310,7 @@ function GroupLinks({ counts }: { counts: Board['counts'] }) {
   );
 }
 
-function Rows({
+export function OrderRows({
   rows,
   showStage = false,
 }: {

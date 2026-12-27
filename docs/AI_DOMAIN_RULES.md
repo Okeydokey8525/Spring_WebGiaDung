@@ -450,7 +450,13 @@ Attribute (định nghĩa: "Màu sắc")
 | I-7 | Mật khẩu lưu qua `PasswordEncoder`, không lưu plaintext | `:50`, `SecurityConfig.java:42` |
 | I-8 | Login sai ⇒ message **chung** cho mọi lỗi xác thực | `AuthController.java:89` |
 | I-9 | `is_active = false` ⇒ Spring Security từ chối login | `SecurityConfig.java:55` `.disabled(!account.isActive())` |
-| I-10 | Admin khóa/mở khách hàng qua `PUT /admin/customers/{id}/status` | `AdminCustomerService.java:57-63` |
+| I-10 | Khóa/mở khách hàng qua `PUT /admin/customers/{id}/status`; chỉ tác động tài khoản `CUSTOMER` | `AdminCustomerService` |
+| I-11 | `ADMIN` là chủ shop; `STAFF` chỉ có các `StaffPart` được giao, ít nhất một phần | `StaffService` |
+| I-12 | Không tự khóa, không tự hạ quyền; luôn còn ít nhất một chủ shop đang hoạt động | `StaffService` |
+| I-13 | Mật khẩu tạm phải đổi ở lần đăng nhập đầu; trước đó tài khoản không có quyền nào | `SignedInUser` |
+| I-14 | Khóa, đổi quyền, đổi mật khẩu có tác dụng ngay với phiên đang mở | `ActiveAccountFilter` |
+| I-15 | Sai mật khẩu 5 lần với một email ⇒ đợi 15 phút, kể cả khi sau đó gõ đúng | `LoginLimiter` |
+| I-16 | Sửa giá, số lượng bằng tay, hủy đơn, đổi đợt giảm giá đều ghi nhật ký kèm người làm | `ShopChangeLog` |
 
 ### 10.1 Vì sao I-2/I-8 quan trọng
 

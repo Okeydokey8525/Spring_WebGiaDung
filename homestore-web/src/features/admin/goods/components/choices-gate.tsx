@@ -1,11 +1,15 @@
 'use client';
 
 import React from 'react';
-import { fetchChoices, type GoodsChoice } from '../data/goods-api';
+import {
+  type CategoryChoice,
+  fetchChoices,
+  type GoodsChoice,
+} from '../data/goods-api';
 import { LoadGate } from './load-gate';
 
 interface Choices {
-  categories: GoodsChoice[];
+  categories: CategoryChoice[];
   brands: GoodsChoice[];
 }
 

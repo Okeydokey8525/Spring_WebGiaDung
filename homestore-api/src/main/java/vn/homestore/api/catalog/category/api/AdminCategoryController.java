@@ -44,6 +44,11 @@ public class AdminCategoryController {
         return ResponseEntity.ok(categoryService.updateCategory(id, request));
     }
 
+    @PutMapping("/{id}/pictures")
+    public CategoryResponse savePictures(@PathVariable Long id, @RequestBody SaveCategoryPicturesRequest request) {
+        return categoryService.savePictures(id, request);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
         categoryService.deleteCategory(id);

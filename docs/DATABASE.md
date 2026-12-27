@@ -14,7 +14,7 @@
 | **Số bảng** | **22** |
 | Khoá ngoại | **27** |
 | Index | **32** |
-| Công cụ migration | **Flyway** — **21** file `V1`…`V21`, đã áp dụng hết |
+| Công cụ migration | **Flyway** — **26** file `V1`…`V26`, đã áp dụng hết |
 | Dữ liệu mẫu | **KHÔNG có** — phải nhập tay |
 
 **Không có** cột nào cho "chi nhánh" hay "nhiều chủ cửa hàng". Đây là mô hình một cửa hàng.
@@ -152,7 +152,9 @@ Một lần gán chỉ chọn MỘT giá trị mỗi thuộc tính → variant_a
 
 | Bảng | Ý nghĩa |
 |---|---|
-| `user_accounts` | Cả khách hàng và quản trị viên dùng chung một bảng |
+| `user_accounts` | Khách hàng, nhân viên và chủ shop dùng chung một bảng |
+| `staff_parts` | Nhân viên nào được mở phần nào, mỗi phần một dòng |
+| `shop_changes` | Nhật ký: ai sửa giá, số lượng, hủy đơn, đổi đợt giảm giá, giá trị cũ và mới |
 
 ```text
 user_accounts
@@ -160,12 +162,14 @@ user_accounts
 ├── full_name
 ├── email          (duy nhất toàn cục)
 ├── password_hash  ← băm, KHÔNG lưu mật khẩu gốc
-├── role           ← 'CUSTOMER' hoặc 'ADMIN'
+├── role           ← 'CUSTOMER', 'STAFF' hoặc 'ADMIN' (chủ shop)
+├── must_change_password  ← đang dùng mật khẩu tạm
+├── credentials_version   ← tăng khi đổi mật khẩu, phiên cũ hết hiệu lực
 ├── is_active      ← khoá tài khoản
 └── created_at, updated_at
 ```
 
-Chỉ có **2 vai trò**. Không có bảng riêng cho "nhân viên" hay "quản trị viên".
+Có **3 vai trò**, dùng chung bảng này.
 
 Bảng này cũng là **bảng cha** cho `carts` và `orders` — nên xoá tài khoản sẽ ảnh hưởng tới
 chúng (xem mục "Quy tắc xoá").
@@ -292,7 +296,7 @@ Nếu chỉ lưu khoá ngoại, lịch sử đơn hàng sẽ thay đổi theo d�
 | `products.status` | 4 giá trị | ✅ Có |
 | `product_variants.status` | 4 giá trị | ✅ Có |
 | `product_media.media_type` | 2 giá trị | ✅ Có |
-| `user_accounts.role` | 2 giá trị | ✅ Có |
+| `user_accounts.role` | 3 giá trị | ✅ Có |
 | **`orders.order_status`** | 6 giá trị | ❌ **KHÔNG** |
 | **`orders.payment_status`** | 4 giá trị | ❌ **KHÔNG** |
 | **`orders.payment_method`** | 4 giá trị | ❌ **KHÔNG** |
@@ -378,7 +382,7 @@ trước. Hiện chưa có công cụ hỗ trợ việc này trong giao diện q
 ### 5.1 Trước khi viết
 
 ```text
-□ Migration kế tiếp là V22 (V1…V21 đã áp dụng hết)
+□ Migration kế tiếp là V27 (V1…V26 đã áp dụng hết)
 □ Đọc lại schema hiện tại trong database để chắc chắn
 □ Nếu thêm cột enum mới → kèm ràng buộc CHECK
 □ Nếu đổi tên constraint → kiểm tra code có dò tên cũ không

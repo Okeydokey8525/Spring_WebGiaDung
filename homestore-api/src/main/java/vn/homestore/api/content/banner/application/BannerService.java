@@ -15,9 +15,11 @@ import vn.homestore.api.content.banner.api.BannerResponse;
 import vn.homestore.api.content.banner.api.PublicBannerResponse;
 import vn.homestore.api.content.banner.api.SaveBannerRequest;
 import vn.homestore.api.content.banner.domain.Banner;
+import vn.homestore.api.content.banner.domain.BannerPlace;
 import vn.homestore.api.content.banner.infrastructure.BannerRepository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,8 +31,10 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class BannerService {
 
-    /** The home page has room for three; the ones that started last win. */
-    static final int MAX_SHOWING = 3;
+    /** More large banners than this and customers never see the last ones. The ones that started last win. */
+    static final int MAX_MAIN = 5;
+    /** One on the left, one on the right. */
+    static final int MAX_SIDE = 2;
 
     private final BannerRepository bannerRepository;
     private final CategoryRepository categoryRepository;
@@ -50,7 +54,9 @@ public class BannerService {
     }
 
     public List<PublicBannerResponse> showing(LocalDate today) {
-        List<Banner> banners = bannerRepository.findShowing(today, Limit.of(MAX_SHOWING));
+        List<Banner> banners = new ArrayList<>(
+                bannerRepository.findShowing(BannerPlace.MAIN, today, Limit.of(MAX_MAIN)));
+        banners.addAll(bannerRepository.findShowing(BannerPlace.SIDE, today, Limit.of(MAX_SIDE)));
         Map<Long, Category> categories = categoriesOf(banners);
         Map<Long, Product> products = productsOf(banners);
         return banners.stream().map(banner -> {
@@ -60,7 +66,7 @@ public class BannerService {
                     banner.getId(), banner.getTitle(), banner.getWideImageUrl(), banner.getPhoneImageUrl(),
                     category != null && category.isActive() ? category.getSlug() : null,
                     product != null && product.getStatus() == ProductStatus.ACTIVE ? product.getSlug() : null,
-                    banner.isOpensDiscounts(), banner.getEndsOn());
+                    banner.isOpensDiscounts(), banner.getPlace(), banner.getEndsOn());
         }).toList();
     }
 
@@ -108,7 +114,8 @@ public class BannerService {
         }
         banner.update(
                 request.title().strip(), request.wideImageUrl(), request.phoneImageUrl(),
-                request.categoryId(), request.productId(), opensDiscounts, request.startsOn(), request.endsOn());
+                request.categoryId(), request.productId(), opensDiscounts,
+                request.place() == null ? BannerPlace.MAIN : request.place(), request.startsOn(), request.endsOn());
         return toResponses(List.of(bannerRepository.saveAndFlush(banner)), today).get(0);
     }
 
@@ -126,7 +133,7 @@ public class BannerService {
             String linkName = category != null ? category.getName() : product != null ? product.getName() : null;
             return new BannerResponse(
                     banner.getId(), banner.getTitle(), banner.getWideImageUrl(), banner.getPhoneImageUrl(),
-                    banner.getCategoryId(), banner.getProductId(), banner.isOpensDiscounts(), linkName,
+                    banner.getCategoryId(), banner.getProductId(), banner.isOpensDiscounts(), banner.getPlace(), linkName,
                     banner.getStartsOn(), banner.getEndsOn(), banner.statusOn(today));
         }).toList();
     }

@@ -7,19 +7,25 @@ import { focusRing } from '@/features/admin/goods/components/styles';
 import { pictureAt } from '@/lib/picture-size';
 import {
   type Banner,
+  type BannerPlace,
   type BannerStatus,
   fetchBanners,
 } from '../data/banner-api';
 import { showingTime } from '../model/banner-draft';
 
-/** Khớp với BannerService.MAX_SHOWING ở máy chủ. */
-const MAX_SHOWING = 3;
+/** Khớp với MAX_MAIN và MAX_SIDE của BannerService ở máy chủ. */
+const MAX_SHOWING: Record<BannerPlace, number> = { MAIN: 5, SIDE: 2 };
 
 const groups: { status: BannerStatus; title: string }[] = [
   { status: 'SHOWING', title: 'Đang hiện' },
   { status: 'COMING', title: 'Sắp hiện' },
   { status: 'ENDED', title: 'Đã hết ngày' },
 ];
+
+/** Danh sách mới nhất trước, nên cùng chỗ mà đã đủ banner phía trên là hết chỗ. */
+const isWaiting = (rows: Banner[], index: number) =>
+  rows.slice(0, index).filter(({ place }) => place === rows[index].place)
+    .length >= MAX_SHOWING[rows[index].place];
 
 export function BannerList() {
   return (
@@ -38,17 +44,19 @@ export function BannerList() {
                 <h2 className="font-editorial text-2xl font-extrabold text-[var(--color-brand)]">
                   {title}
                 </h2>
-                {status === 'SHOWING' && rows.length > MAX_SHOWING && (
-                  <p className="mt-1">
-                    Trang chủ chỉ đủ chỗ cho {MAX_SHOWING} banner mới nhất.
-                  </p>
-                )}
+                {status === 'SHOWING' &&
+                  rows.some((_, i) => isWaiting(rows, i)) && (
+                    <p className="mt-1">
+                      Trang chủ chỉ đủ chỗ cho {MAX_SHOWING.MAIN} banner lớn và{' '}
+                      {MAX_SHOWING.SIDE} banner đứng mới nhất.
+                    </p>
+                  )}
                 <ul>
                   {rows.map((banner, index) => (
                     <Row
                       key={banner.id}
                       banner={banner}
-                      isWaiting={status === 'SHOWING' && index >= MAX_SHOWING}
+                      isWaiting={status === 'SHOWING' && isWaiting(rows, index)}
                     />
                   ))}
                 </ul>
@@ -85,7 +93,7 @@ function Row({ banner, isWaiting }: { banner: Banner; isWaiting: boolean }) {
             {showingTime(banner.startsOn, banner.endsOn)}
           </span>
           <span className="block text-[15px] text-[var(--color-muted)]">
-            Mở:{' '}
+            {banner.place === 'MAIN' ? 'Banner lớn' : 'Banner đứng'}. Mở:{' '}
             {banner.linkName ??
               (banner.opensDiscounts ? 'Hàng đang giảm giá' : 'Tất cả các món')}
           </span>

@@ -120,6 +120,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(problemDetail, HttpStatus.UNAUTHORIZED);
     }
 
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<Object> handleTooManyAttemptsException(TooManyAttemptsException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.TOO_MANY_REQUESTS,
+                ex.getMessage()
+        );
+        problemDetail.setTitle("Too Many Attempts");
+        addRequestId(problemDetail);
+        return new ResponseEntity<>(problemDetail, HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<Object> handleLockingFailureException(
             PessimisticLockingFailureException ex,

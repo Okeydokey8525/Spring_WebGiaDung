@@ -3,12 +3,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CloseIcon } from '@/components/layout/site-icons';
+import { BodyEditor } from '@/features/admin/articles/components/body-editor';
+import {
+  type DraftPart,
+  toDraft,
+} from '@/features/admin/articles/model/body-draft';
+import { useBodyPictures } from '@/features/admin/articles/use-body-pictures';
 import { AdminError } from '@/features/admin/request';
+import { type BodyPart, writeBody } from '@/features/articles/model/article';
 import {
   type Goods,
+  type CategoryChoice,
   type GoodsChoice,
   type SaveGoods,
+  type SpecSuggestion,
   suggestCategory,
+  suggestSpecs,
 } from '../data/goods-api';
 import {
   checkDraft,
@@ -17,16 +27,31 @@ import {
   type KindDraft,
   newKind,
   toSaveGoods,
+  withSuggestions,
 } from '../model/goods-draft';
 import { Field, NumberInput, PriceField, Switch } from './fields';
+import { CategoryChips } from './category-chips';
+import { KindPhotos } from './kind-photos';
 import { type Photo, PhotoPicker } from './photo-picker';
+import { SpecFields } from './spec-fields';
 import {
-  choiceChip,
   focusRing,
   inputBox,
   mainButton,
   outlineButton,
 } from './styles';
+
+/** Phần kể thêm để giữ lại khi đang gõ dở. Ảnh chưa gửi lên thì không giữ được. */
+const storyOf = (story: DraftPart[]) =>
+  writeBody(
+    story.flatMap((part): BodyPart[] =>
+      'text' in part
+        ? [{ text: part.text }]
+        : part.picture.url
+          ? [{ url: part.picture.url, caption: part.caption }]
+          : []
+    )
+  );
 
 export function GoodsForm({
   initial,
@@ -38,7 +63,7 @@ export function GoodsForm({
   onSaved,
 }: {
   initial: GoodsDraft;
-  categories: GoodsChoice[];
+  categories: CategoryChoice[];
   brands: GoodsChoice[];
   isNew: boolean;
   onDraftChange?: (draft: GoodsDraft) => void;
@@ -49,9 +74,14 @@ export function GoodsForm({
   const [photos, setPhotos] = useState<Photo[]>(() =>
     initial.images.map((url) => ({ key: url, url }))
   );
+  const [story, setStory] = useState(() => toDraft(initial.description));
+  const { openPicture, sendBody } = useBodyPictures();
+  const [specSuggestions, setSpecSuggestions] = useState<SpecSuggestion[]>([]);
   const [reported, setReported] = useState<DraftErrors>({});
   const [message, setMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  // Khóa ngay trong lần bấm đầu, không đợi màn hình vẽ lại.
+  const saving = useRef(false);
   const [suggestion, setSuggestion] = useState<number | null>(null);
   const hasChosenCategory = useRef(initial.categoryId !== null);
 
@@ -76,9 +106,30 @@ export function GoodsForm({
   useEffect(() => {
     onDraftChange?.({
       ...draft,
+      description: storyOf(story),
       images: photos.flatMap((photo) => photo.url ?? []),
     });
-  }, [draft, photos, onDraftChange]);
+  }, [draft, story, photos, onDraftChange]);
+
+  // Danh mục nào hỏi thông số nấy. Gợi ý hỏng thì vẫn tự thêm dòng được.
+  const { categoryId } = draft;
+  useEffect(() => {
+    if (categoryId === null) return;
+    let isCurrent = true;
+    suggestSpecs(categoryId)
+      .then((found) => {
+        if (!isCurrent) return;
+        setSpecSuggestions(found);
+        setDraft((current) => ({
+          ...current,
+          specs: withSuggestions(current.specs, found),
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, [categoryId]);
 
   // Đoán danh mục theo tên. Người đăng đã tự chọn thì không đổi nữa.
   useEffect(() => {
@@ -98,13 +149,14 @@ export function GoodsForm({
   }, [draft.name]);
 
   const save = async (onSale: boolean) => {
-    if (isSaving) return;
+    if (saving.current) return;
     const found = checkDraft(draft);
     setReported(found);
     const first = Object.keys(found)[0];
     if (first) {
       setMessage('');
       const field = document.getElementById(first);
+      field?.closest('details')?.setAttribute('open', '');
       field?.focus({ preventScroll: true });
       field?.scrollIntoView({ block: 'center' });
       return;
@@ -118,13 +170,18 @@ export function GoodsForm({
       return;
     }
 
+    saving.current = true;
     setIsSaving(true);
     setMessage('');
     try {
       onSaved(
         await onSave(
           toSaveGoods(
-            { ...draft, images: photos.flatMap((photo) => photo.url ?? []) },
+            {
+              ...draft,
+              description: await sendBody(story),
+              images: photos.flatMap((photo) => photo.url ?? []),
+            },
             onSale
           )
         )
@@ -135,6 +192,7 @@ export function GoodsForm({
           ? cause.message
           : 'Chưa lưu được. Bấm lại giúp shop.'
       );
+      saving.current = false;
       setIsSaving(false);
     }
   };
@@ -221,6 +279,12 @@ export function GoodsForm({
                 errors={errors}
                 onChange={(part) => setKind(index, part)}
               />
+              <KindPhotos
+                photos={photos}
+                kinds={draft.kinds}
+                index={index}
+                onChange={(kinds) => set({ kinds })}
+              />
               {draft.kinds.length > 1 && (
                 <button
                   type="button"
@@ -281,24 +345,15 @@ export function GoodsForm({
         aria-describedby="mon-danh-muc-ghi-chu"
       >
         <legend className="mb-1.5 font-bold">Danh mục</legend>
-        <div className="flex flex-wrap gap-2.5">
-          {categories.map((category) => (
-            <label key={category.id} className={choiceChip}>
-              <input
-                type="radio"
-                name="danh-muc"
-                className="sr-only"
-                checked={draft.categoryId === category.id}
-                onChange={() => {
-                  hasChosenCategory.current = true;
-                  setSuggestion(null);
-                  set({ categoryId: category.id });
-                }}
-              />
-              {category.name}
-            </label>
-          ))}
-        </div>
+        <CategoryChips
+          categories={categories}
+          chosenId={draft.categoryId}
+          onChoose={(categoryId) => {
+            hasChosenCategory.current = true;
+            setSuggestion(null);
+            set({ categoryId });
+          }}
+        />
         <div id="mon-danh-muc-ghi-chu" role="status" className="text-[15px]">
           {categories.length === 0 && (
             <p className="mt-1.5">
@@ -323,12 +378,13 @@ export function GoodsForm({
 
       <details
         className="group rounded-[var(--radius-surface)] border-2 border-[var(--color-border)]"
-        open={!isNew || Boolean(errors['loai-0-gia-cu']) || undefined}
+        open={!isNew || undefined}
       >
         <summary
           className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-control)] px-4 font-bold text-[var(--color-brand)] [&::-webkit-details-marker]:hidden ${focusRing}`}
         >
-          Ghi thêm: mô tả, {draft.hasKinds ? '' : 'giá cũ, '}cân nặng
+          Ghi thêm: thông số, mô tả, {draft.hasKinds ? '' : 'giá cũ, '}
+          cân nặng
           <CloseIcon
             aria-hidden="true"
             strokeWidth={3}
@@ -336,6 +392,12 @@ export function GoodsForm({
           />
         </summary>
         <div className="grid gap-5 px-4 pb-5 pt-2">
+          <SpecFields
+            specs={draft.specs}
+            suggestions={specSuggestions}
+            errors={errors}
+            onChange={(specs) => set({ specs })}
+          />
           <Field id="mon-gioi-thieu" label="Một câu giới thiệu">
             <textarea
               id="mon-gioi-thieu"
@@ -348,20 +410,14 @@ export function GoodsForm({
               className={`${inputBox} py-3`}
             />
           </Field>
-          <Field
+          <BodyEditor
             id="mon-mo-ta"
             label="Kể thêm về món"
-            hint="Chất liệu, cách dùng, bảo hành nếu có."
-          >
-            <textarea
-              id="mon-mo-ta"
-              rows={5}
-              maxLength={20000}
-              value={draft.description}
-              onChange={(event) => set({ description: event.target.value })}
-              className={`${inputBox} py-3`}
-            />
-          </Field>
+            isShort
+            draft={story}
+            onChange={setStory}
+            openPicture={openPicture}
+          />
           {!draft.hasKinds && (
             <OldPrice
               kind={draft.kinds[0]}

@@ -1,5 +1,8 @@
 import { localKey } from '@/lib/utils/local-key';
-import type { Goods, SaveGoods } from '../data/goods-api';
+import type { Goods, SaveGoods, SpecSuggestion } from '../data/goods-api';
+
+/** Bằng số máy chủ cho phép ở `SaveGoodsRequest.java`. */
+export const MAX_SPECS = 20;
 
 export interface KindDraft {
   key: string;
@@ -9,6 +12,15 @@ export interface KindDraft {
   oldPrice: string;
   quantity: string;
   quantitySeen: number | null;
+  images: string[];
+}
+
+export interface SpecDraft {
+  key: string;
+  name: string;
+  value: string;
+  /** Dòng tự thêm thì gõ được cả tên; dòng gợi ý chỉ điền nội dung. */
+  isOwn: boolean;
 }
 
 /** Nội dung các ô đang gõ. Số giữ dạng chuỗi chữ số để ô trống vẫn là ô trống. */
@@ -26,6 +38,7 @@ export interface GoodsDraft {
   images: string[];
   hasKinds: boolean;
   kinds: KindDraft[];
+  specs: SpecDraft[];
 }
 
 export type DraftErrors = Record<string, string>;
@@ -42,8 +55,33 @@ export function newKind(): KindDraft {
     oldPrice: '',
     quantity: '',
     quantitySeen: null,
+    images: [],
   };
 }
+
+export const newSpec = (
+  name: string,
+  value: string,
+  isOwn = false
+): SpecDraft => ({ key: localKey(), name, value, isOwn });
+
+/** Đổi danh mục: giữ dòng đã có chữ, bỏ gợi ý cũ còn trống, thêm gợi ý mới. */
+export function withSuggestions(
+  specs: SpecDraft[],
+  suggestions: SpecSuggestion[]
+): SpecDraft[] {
+  const kept = specs.filter((spec) => spec.isOwn || spec.value.trim());
+  const names = new Set(kept.map(({ name }) => nameKey(name)));
+  return [
+    ...kept,
+    ...suggestions
+      .filter(({ name }) => !names.has(nameKey(name)))
+      .map(({ name }) => newSpec(name, '')),
+  ].slice(0, Math.max(kept.length, MAX_SPECS));
+}
+
+const nameKey = (name: string) =>
+  name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi-VN');
 
 export function emptyDraft(): GoodsDraft {
   return {
@@ -60,6 +98,7 @@ export function emptyDraft(): GoodsDraft {
     images: [],
     hasKinds: false,
     kinds: [newKind()],
+    specs: [],
   };
 }
 
@@ -87,8 +126,10 @@ export function draftFrom(goods: Goods): GoodsDraft {
             oldPrice: text(kind.compareAtPrice),
             quantity: text(kind.quantity),
             quantitySeen: kind.quantity,
+            images: kind.images,
           }))
         : [newKind()],
+    specs: goods.specs.map(({ name, value }) => newSpec(name, value)),
   };
 }
 
@@ -109,6 +150,15 @@ export function checkDraft(draft: GoodsDraft): DraftErrors {
 
   if (draft.categoryId === null)
     errors['mon-danh-muc'] = 'Chọn danh mục cho món này.';
+
+  const names = new Set<string>();
+  draft.specs.forEach(({ name, value }, index) => {
+    if (!value.trim()) return;
+    if (!name.trim()) errors[`thong-so-${index}-ten`] = 'Nhập tên, ví dụ: Màu.';
+    else if (names.has(nameKey(name)))
+      errors[`thong-so-${index}-ten`] = 'Đã có dòng này ở trên.';
+    names.add(nameKey(name));
+  });
   return errors;
 }
 
@@ -132,7 +182,13 @@ export function toSaveGoods(draft: GoodsDraft, onSale: boolean): SaveGoods {
       compareAtPrice: number(kind.oldPrice),
       quantity: Number(kind.quantity),
       quantitySeen: kind.quantitySeen,
+      images: draft.hasKinds
+        ? kind.images.filter((url) => draft.images.includes(url))
+        : [],
     })),
+    specs: draft.specs
+      .filter(({ value }) => value.trim())
+      .map(({ name, value }) => ({ name: name.trim(), value: value.trim() })),
   };
 }
 
@@ -142,7 +198,13 @@ const STORAGE_KEY = 'tram-anh-mon-dang-do';
 export function readStoredDraft(): GoodsDraft | null {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? { ...emptyDraft(), ...JSON.parse(stored) } : null;
+    if (!stored) return null;
+    const draft: GoodsDraft = { ...emptyDraft(), ...JSON.parse(stored) };
+    // Bản dở lưu từ trước khi loại có ảnh riêng thì thiếu ô đó.
+    return {
+      ...draft,
+      kinds: draft.kinds.map((kind) => ({ ...newKind(), ...kind })),
+    };
   } catch {
     return null;
   }

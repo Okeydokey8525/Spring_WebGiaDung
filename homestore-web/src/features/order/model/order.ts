@@ -71,7 +71,14 @@ export interface Order {
   updatedAt: string;
 }
 
+/** Mua thẳng một món từ nút Mua ngay, không đụng tới giỏ. */
+export interface BuyNow {
+  variantId: number;
+  quantity: number;
+}
+
 export interface CheckoutPayload {
+  buyNow?: BuyNow;
   customerName: string;
   customerEmail?: string;
   customerPhone: string;

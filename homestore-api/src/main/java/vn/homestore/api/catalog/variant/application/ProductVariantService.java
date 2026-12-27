@@ -20,6 +20,7 @@ import vn.homestore.api.catalog.variant.infrastructure.VariantAttributeValueRepo
 import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceConflictException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
+import vn.homestore.api.shop.infrastructure.ShopChangeLog;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -38,19 +39,22 @@ public class ProductVariantService {
     private final ProductRepository productRepository;
     private final ProductAttributeRepository productAttributeRepository;
     private final ProductAttributeValueRepository productAttributeValueRepository;
+    private final ShopChangeLog changeLog;
 
     public ProductVariantService(
             ProductVariantRepository variantRepository,
             VariantAttributeValueRepository variantAttributeValueRepository,
             ProductRepository productRepository,
             ProductAttributeRepository productAttributeRepository,
-            ProductAttributeValueRepository productAttributeValueRepository
+            ProductAttributeValueRepository productAttributeValueRepository,
+            ShopChangeLog changeLog
     ) {
         this.variantRepository = variantRepository;
         this.variantAttributeValueRepository = variantAttributeValueRepository;
         this.productRepository = productRepository;
         this.productAttributeRepository = productAttributeRepository;
         this.productAttributeValueRepository = productAttributeValueRepository;
+        this.changeLog = changeLog;
     }
 
     public VariantResponse createVariant(Long productId, CreateVariantRequest request) {
@@ -100,6 +104,7 @@ public class ProductVariantService {
         validatePricing(request.price(), request.compareAtPrice(), request.costPrice());
         validateAttributeAssignments(productId, request.attributes());
 
+        changeLog.priceChanged(variantId, variant.getPrice(), request.price());
         variant.update(
                 request.sku().trim(),
                 request.barcode() != null ? request.barcode().trim() : null,

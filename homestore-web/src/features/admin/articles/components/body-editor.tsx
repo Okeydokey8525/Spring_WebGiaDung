@@ -15,15 +15,21 @@ import {
   removePicture,
 } from '../model/body-draft';
 
-export const BODY_ID = 'bai-noi-dung';
-
 /** Viết chữ rồi thêm ảnh ngay chỗ đang viết, không phải nhớ ký hiệu nào. */
 export function BodyEditor({
+  id,
+  label,
+  isShort = false,
   draft,
   error,
   onChange,
   openPicture,
 }: {
+  /** Id của ô chữ đầu tiên. */
+  id: string;
+  label: string;
+  /** Ô đầu thấp hơn, cho phần viết không bắt buộc. */
+  isShort?: boolean;
   draft: DraftPart[];
   error?: string;
   onChange: (draft: DraftPart[]) => void;
@@ -38,21 +44,21 @@ export function BodyEditor({
     );
 
   return (
-    <div role="group" aria-labelledby={`${BODY_ID}-ten`}>
-      <p id={`${BODY_ID}-ten`} className="mb-1.5 font-bold">
-        Nội dung
+    <div role="group" aria-labelledby={`${id}-ten`}>
+      <p id={`${id}-ten`} className="mb-1.5 font-bold">
+        {label}
       </p>
       <div className="grid gap-3">
         {draft.map((part, index) =>
           'text' in part ? (
             <div key={part.key}>
               <textarea
-                id={index === 0 ? BODY_ID : undefined}
-                aria-label={index === 0 ? 'Nội dung bài' : 'Viết tiếp dưới ảnh'}
-                aria-describedby={`${BODY_ID}-ghi-chu`}
+                id={index === 0 ? id : undefined}
+                aria-label={index === 0 ? label : 'Viết tiếp dưới ảnh'}
+                aria-describedby={`${id}-ghi-chu`}
                 aria-invalid={(index === 0 && Boolean(error)) || undefined}
                 placeholder={index === 0 ? undefined : 'Viết tiếp…'}
-                rows={draft.length === 1 ? 10 : 3}
+                rows={draft.length === 1 && !isShort ? 10 : 3}
                 maxLength={20000}
                 value={part.text}
                 onSelect={({ currentTarget }) =>
@@ -61,7 +67,7 @@ export function BodyEditor({
                 onChange={(event) =>
                   change(part.key, { text: event.target.value })
                 }
-                className={`${inputBox} block py-3 leading-relaxed [field-sizing:content] ${draft.length === 1 ? 'min-h-72' : 'min-h-24'}`}
+                className={`${inputBox} block py-3 leading-relaxed [field-sizing:content] ${draft.length === 1 && !isShort ? 'min-h-72' : 'min-h-24'}`}
               />
               {pictureCount < MAX_PICTURES && (
                 <label
@@ -124,7 +130,7 @@ export function BodyEditor({
           )
         )}
       </div>
-      <div id={`${BODY_ID}-ghi-chu`} className="mt-1.5 text-[15px]">
+      <div id={`${id}-ghi-chu`} className="mt-1.5 text-[15px]">
         {error && (
           <p className="font-medium text-[var(--color-price)]">{error}</p>
         )}

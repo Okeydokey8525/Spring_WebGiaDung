@@ -30,6 +30,19 @@ export interface GoodsKind {
   price: number;
   compareAtPrice: number | null;
   quantity: number;
+  /** Ảnh chụp riêng loại này; phải nằm trong `images` của món. */
+  images: string[];
+}
+
+export interface GoodsSpec {
+  name: string;
+  value: string;
+}
+
+/** Thông số nên hỏi cho một danh mục, kèm những gì shop từng ghi. */
+export interface SpecSuggestion {
+  name: string;
+  values: string[];
 }
 
 interface GoodsBase {
@@ -44,6 +57,7 @@ interface GoodsBase {
   widthCm: number | null;
   heightCm: number | null;
   images: string[];
+  specs: GoodsSpec[];
 }
 
 export interface Goods extends GoodsBase {
@@ -61,6 +75,7 @@ export interface SaveGoods extends GoodsBase {
     quantity: number;
     /** Số lượng lúc mở trang; máy chủ chỉ cộng trừ phần chênh để không đè lên đơn vừa đặt. */
     quantitySeen: number | null;
+    images: string[];
   }[];
 }
 
@@ -102,6 +117,9 @@ export async function suggestCategory(name: string): Promise<number | null> {
   return categoryId;
 }
 
+export const suggestSpecs = (categoryId: number) =>
+  request<SpecSuggestion[]>(`/categories/${categoryId}/spec-suggestions`);
+
 export async function uploadPhoto(photo: Blob): Promise<string> {
   const form = new FormData();
   form.set('file', photo, 'anh.jpg');
@@ -112,9 +130,14 @@ export async function uploadPhoto(photo: Blob): Promise<string> {
   return url;
 }
 
+/** `rootId` là nhóm lớn chứa danh mục này; nhóm lớn thì là chính nó. */
+export interface CategoryChoice extends GoodsChoice {
+  rootId: number;
+}
+
 /** Danh mục đang bật, danh mục con đứng ngay sau danh mục cha; và các hãng đang bật. */
 export async function fetchChoices(): Promise<{
-  categories: GoodsChoice[];
+  categories: CategoryChoice[];
   brands: GoodsChoice[];
 }> {
   type Row = GoodsChoice & { active: boolean; parentId?: number | null };
@@ -123,10 +146,16 @@ export async function fetchChoices(): Promise<{
     request<Row[]>('/brands'),
   ]);
   const active = categories.filter((category) => category.active);
-  const childrenOf = (parentId: number | null): Row[] =>
+  const childrenOf = (
+    parentId: number | null,
+    rootId?: number
+  ): CategoryChoice[] =>
     active
       .filter((category) => (category.parentId ?? null) === parentId)
-      .flatMap((category) => [category, ...childrenOf(category.id)]);
+      .flatMap(({ id, name }) => [
+        { id, name, rootId: rootId ?? id },
+        ...childrenOf(id, rootId ?? id),
+      ]);
 
   return {
     categories: childrenOf(null),

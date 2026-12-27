@@ -52,6 +52,130 @@ body:has(.thanh-mua) .thanh-duoi {
   display: none;
 }
 
+/*
+ * Banner của khối nhóm hàng ở trang chủ. Máy tính: ảnh dạt sang trái, chữ nằm trên nền xanh bên phải.
+ * Điện thoại: ảnh ở trên, chữ ở dưới. Chưa có ảnh thì chỉ còn nền xanh và chữ.
+ */
+.khoi-banner {
+  background: rgb(12 38 28);
+}
+
+.khoi-banner:not(.khoi-co-anh) {
+  background: var(--color-brand);
+}
+
+.khoi-chu {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: 22px 18px;
+}
+
+.khoi-co-anh {
+  display: flex;
+  min-height: 400px;
+}
+
+.khoi-co-anh .khoi-chu {
+  align-self: end;
+  width: 100%;
+  padding-top: 232px;
+}
+
+.khoi-co-anh img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 300px;
+  object-fit: cover;
+  transition: transform 0.5s;
+}
+
+.khoi-co-anh:hover img {
+  transform: scale(1.03);
+}
+
+.khoi-co-anh::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(12 38 28 / 0) 150px,
+    rgb(12 38 28) 290px
+  );
+}
+
+@media (min-width: 640px) {
+  .khoi-banner:not(.khoi-co-anh) .khoi-chu {
+    padding: 34px 40px;
+  }
+
+  .khoi-co-anh {
+    min-height: 360px;
+  }
+
+  .khoi-co-anh .khoi-chu {
+    align-self: center;
+    width: 46%;
+    margin-left: auto;
+    padding: 28px 40px 28px 0;
+  }
+
+  .khoi-co-anh img {
+    left: -11%;
+    height: 100%;
+  }
+
+  .khoi-co-anh::after {
+    background: linear-gradient(
+      90deg,
+      rgb(12 38 28 / 0) 36%,
+      rgb(12 38 28 / 0.78) 56%,
+      rgb(12 38 28) 80%
+    );
+  }
+}
+
+/* Mỗi lần thấy 2, 3 hoặc 5 món trọn vẹn. */
+.hang-mon > li {
+  flex-grow: 1;
+  max-width: 290px;
+  width: calc((100% - 10px) / 2);
+}
+
+@media (min-width: 640px) {
+  .hang-mon > li {
+    width: calc((100% - 20px) / 3);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hang-mon > li {
+    width: calc((100% - 64px) / 5);
+  }
+}
+
+/* Ảnh món bay vào giỏ (features/cart/fly-to-cart.ts). */
+.anh-bay {
+  position: fixed;
+  z-index: 60;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border: 3px solid var(--color-sun);
+  background: var(--color-brand-soft);
+  pointer-events: none;
+}
+
+.anh-bay > *,
+.anh-bay svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* Khi mở bảng danh mục thì trang phía sau đứng yên. */
 html:has(dialog[open]) {
   overflow: hidden;

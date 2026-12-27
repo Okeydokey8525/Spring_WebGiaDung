@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -69,6 +70,34 @@ class ShopSettingsIntegrationTests {
             mockMvc.perform(get(PUBLIC)).andExpect(jsonPath("$.isOrderingOpen").value(isOpen));
         }
         switchOrdering("{}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldShowOnlyThePromisesTheOwnerWrote() throws Exception {
+        save("{\"promises\": [\" Đổi hàng  vỡ khi nhận \", \" \", \"Kiểm hàng trước khi trả tiền\"]}").andExpect(status().isOk());
+        mockMvc.perform(get(PUBLIC)).andExpect(jsonPath("$.promises",
+                contains("Đổi hàng vỡ khi nhận", "Kiểm hàng trước khi trả tiền")));
+
+        save("{\"promises\": [\"1\", \"2\", \"3\", \"4\", \"5\", \"6\", \"7\"]}").andExpect(status().isBadRequest());
+        save("{\"promises\": [\" \"]}").andExpect(jsonPath("$.promises").isEmpty());
+    }
+
+    @Test
+    void shouldTurnAFacebookLinkIntoAChatLink() throws Exception {
+        String[][] links = {
+                {"https://www.facebook.com/giadungthu", "https://m.me/giadungthu"},
+                {"facebook.com/giadung.thu/?locale=vi_VN", "https://m.me/giadung.thu"},
+                {"https://www.facebook.com/profile.php?id=61550000000001&mibextid=abc", "https://m.me/61550000000001"},
+                {"m.me/giadungthu", "https://m.me/giadungthu"},
+                {"https://www.facebook.com/messages/t/61550000000001", "https://m.me/61550000000001"}};
+        for (String[] link : links) {
+            save("{\"messengerUrl\": \"" + link[0] + "\"}").andExpect(status().isOk());
+            mockMvc.perform(get(PUBLIC)).andExpect(jsonPath("$.messengerUrl").value(link[1]));
+        }
+        for (String wrong : new String[] {"javascript:alert(1)", "https://example.com/giadungthu",
+                "https://facebook.com.example.com/thu", "https://www.facebook.com/share/abc123", "facebook.com"}) {
+            save("{\"messengerUrl\": \"" + wrong + "\"}").andExpect(status().isBadRequest());
+        }
     }
 
     @Test

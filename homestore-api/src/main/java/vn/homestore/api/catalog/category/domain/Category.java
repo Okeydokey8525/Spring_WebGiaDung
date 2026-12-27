@@ -27,6 +27,12 @@ public class Category {
     @Column(name = "image_url", length = 500)
     private String imageUrl;
 
+    @Column(name = "banner_url", length = 500)
+    private String bannerUrl;
+
+    @Column(name = "banner_phone_url", length = 500)
+    private String bannerPhoneUrl;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
 
@@ -72,6 +78,8 @@ public class Category {
     public String getSlug() { return slug; }
     public String getDescription() { return description; }
     public String getImageUrl() { return imageUrl; }
+    public String getBannerUrl() { return bannerUrl; }
+    public String getBannerPhoneUrl() { return bannerPhoneUrl; }
     public Integer getSortOrder() { return sortOrder; }
     public boolean isActive() { return active; }
     public String getSeoTitle() { return seoTitle; }
@@ -85,6 +93,10 @@ public class Category {
     public void setSlug(String slug) { this.slug = slug; }
     public void setDescription(String description) { this.description = description; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public void setBanner(String wideUrl, String phoneUrl) {
+        this.bannerUrl = wideUrl;
+        this.bannerPhoneUrl = phoneUrl;
+    }
     public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }
     public void setActive(boolean active) { this.active = active; }
     public void setSeoTitle(String seoTitle) { this.seoTitle = seoTitle; }

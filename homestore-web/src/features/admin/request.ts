@@ -32,9 +32,14 @@ export async function adminRequest<T>(
 
   if (response.status === 204) return undefined as T;
   if (response.ok) return (await response.json()) as T;
-  if (response.status === 401 || response.status === 403)
+  if (response.status === 401)
     throw new AdminError(
       'Đã hết phiên đăng nhập. Tải lại trang để đăng nhập lại.'
+    );
+  // Bị từ chối vì quyền vừa đổi, hoặc vì phiên hết hạn giữa lúc lấy mã CSRF và lúc gửi.
+  if (response.status === 403)
+    throw new AdminError(
+      'Tài khoản này không được làm việc này. Tải lại trang, vẫn vậy thì hỏi quản trị viên.'
     );
 
   const problem = (await response.json().catch(() => null)) as {

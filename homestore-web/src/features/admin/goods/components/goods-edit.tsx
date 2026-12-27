@@ -6,6 +6,7 @@ import {
   fetchChoices,
   fetchGoodsById,
   type Goods,
+  type CategoryChoice,
   type GoodsChoice,
   updateGoods,
 } from '../data/goods-api';
@@ -42,7 +43,7 @@ function Editor({
   brands,
 }: {
   goods: Goods;
-  categories: GoodsChoice[];
+  categories: CategoryChoice[];
   brands: GoodsChoice[];
 }) {
   const [goods, setGoods] = useState(loaded);

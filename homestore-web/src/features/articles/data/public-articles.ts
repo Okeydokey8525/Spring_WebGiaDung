@@ -1,14 +1,19 @@
 import 'server-only';
 
+import type { PublicProductSummary } from '@/features/catalog/model/public-product';
 import type {
   ArticleDetail,
   ArticleSummary,
   ArticleTopic,
+  NewsFilter,
 } from '../model/article';
 
 const apiOrigin = (
   process.env.HOMESTORE_API_ORIGIN ?? 'http://localhost:18080'
 ).replace(/\/+$/, '');
+
+/** Bằng `NewsResponse.LATEST_SIZE` ở máy chủ, để trang 2 nối tiếp đúng trang đầu. */
+const PAGE_SIZE = 10;
 
 export interface ArticlePage {
   items: ArticleSummary[];
@@ -16,17 +21,42 @@ export interface ArticlePage {
   totalPages: number;
 }
 
+/** Trang tin đã xếp sẵn. Phần nào chưa đủ bài thì là danh sách trống. */
+export interface News {
+  hotTopics: { tag: string; articles: number; imageUrl: string | null }[];
+  featured: ArticleSummary[];
+  mostViewed: ArticleSummary[];
+  latest: ArticleSummary[];
+  totalPages: number;
+  popular: ArticleSummary[];
+  products: PublicProductSummary[];
+  blocks: { topic: ArticleTopic; articles: ArticleSummary[] }[];
+}
+
 /** Null khi API hỏng: trang tin báo lỗi, trang chủ chỉ thiếu khối tin. */
-export async function fetchArticles({
+async function read<Answer>(path: string): Promise<Answer | null> {
+  try {
+    const response = await fetch(`${apiOrigin}/api/v1/${path}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    return response.ok ? ((await response.json()) as Answer) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const fetchNews = () => read<News>('news');
+
+export function fetchArticles({
   topic,
   tag,
+  q,
   page = 0,
-  size,
-}: {
-  topic?: ArticleTopic;
-  tag?: string;
+  size = PAGE_SIZE,
+}: NewsFilter & {
   page?: number;
-  size: number;
+  size?: number;
 }): Promise<ArticlePage | null> {
   const params = new URLSearchParams({
     page: String(page),
@@ -34,15 +64,8 @@ export async function fetchArticles({
   });
   if (topic) params.set('topic', topic);
   if (tag) params.set('tag', tag);
-  try {
-    const response = await fetch(`${apiOrigin}/api/v1/articles?${params}`, {
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    return response.ok ? ((await response.json()) as ArticlePage) : null;
-  } catch {
-    return null;
-  }
+  if (q) params.set('q', q);
+  return read<ArticlePage>(`articles?${params}`);
 }
 
 /** Null chỉ khi không có bài đó. API hỏng thì ném lỗi, để trang không báo nhầm là bài đã xóa. */

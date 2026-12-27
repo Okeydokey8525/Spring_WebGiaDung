@@ -75,6 +75,8 @@ Nguồn duy nhất: `identity/security/SecurityConfig.java:110-127`
 | `GET /api/v1/categories/**` | **Ai cũng được** | Xem cây danh mục |
 | `GET /api/v1/brands/**` | **Ai cũng được** | Xem danh sách thương hiệu |
 | `GET /api/v1/banners` | **Ai cũng được** | Banner đang hiện trên trang chủ |
+| `GET /api/v1/home` | **Ai cũng được** | Thứ tự các phần ở trang chủ, món bán chạy |
+| `POST /api/v1/products/*/views` | **Ai cũng được** (cần CSRF) | Cộng một lượt xem cho món, không lưu người xem |
 | `GET /api/v1/articles`, `/api/v1/articles/*` | **Ai cũng được** | Tin tức đã tới ngày đăng |
 | `GET /api/v1/promotions` | **Ai cũng được** | Tên và ngày cuối của đợt giảm giá đang chạy |
 | `GET /api/v1/shop` | **Ai cũng được** | Số điện thoại, địa chỉ shop; không có tài khoản ngân hàng |
@@ -83,9 +85,30 @@ Nguồn duy nhất: `identity/security/SecurityConfig.java:110-127`
 | `POST /api/v1/checkout` | **Ai cũng được** | Đặt hàng không cần đăng nhập |
 | `POST /api/v1/orders/lookup` | **Ai cũng được** | Tra cứu đơn, phải đúng cả mã đơn và số điện thoại |
 | `GET /api/v1/orders/**` | **Cần đăng nhập** | Chỉ xem được đơn của chính mình |
-| **`/api/v1/admin/**`** | **Chỉ quản trị** | Toàn bộ chức năng quản trị |
+| **`/api/v1/admin/**`** | **Chủ shop**, và nhân viên trong phần được giao | Xem mục 2.1b |
 | `GET /api/v1/auth/me`, `PUT /api/v1/auth/profile`, `PUT /api/v1/auth/password` | **Cần đăng nhập** | Tài khoản của mình |
 | **Mọi thứ khác** | **Bị chặn** | Mặc định — xem mục 2.3 |
+
+### 2.1b Chủ shop và nhân viên
+
+Trên màn hình chỉ có hai chức vụ: **Quản trị viên** (chủ shop trong tài liệu này) và **Bán hàng** (nhân viên). Quản trị viên làm được mọi việc. Người bán hàng chỉ mở được phần được tích ở trang **Tài khoản**, lúc thêm mới thì tích sẵn đủ 8 phần:
+
+| Phần | Làm được |
+|---|---|
+| Đơn hàng | Gọi khách, chốt phí ship, gửi hàng, hủy đơn |
+| Khách hàng | Xem ai đã mua, khóa tài khoản khách |
+| Hàng hóa | Đăng món, sửa giá, số lượng, thêm hãng |
+| Danh mục | Thêm nhóm hàng, ảnh và thông số |
+| Tin tức | Viết và sửa bài |
+| Banner, trang chủ | Đổi banner, xếp thứ tự trang chủ |
+| Giảm giá | Mở và sửa đợt giảm giá |
+| Số liệu | Xem tiền bán được |
+
+Thông tin shop, Tài khoản và Nhật ký luôn chỉ chủ shop mở được. Ẩn mục trong menu chỉ để dễ dùng; người chặn thật là máy chủ.
+
+- Tài khoản mới nhận mật khẩu tạm, chỉ hiện một lần. Lần đầu đăng nhập phải đặt mật khẩu riêng rồi mới làm được việc.
+- Khóa hay bớt quyền có tác dụng ngay, kể cả khi người đó đang mở trang.
+- Không ai tự khóa được mình, và shop luôn còn ít nhất một chủ shop.
 
 ### 2.2 Nguyên tắc "chặn mặc định"
 
@@ -232,22 +255,20 @@ trên cùng mạng có thể chặn và chiếm phiên.
 trình duyệt là `SameSite=Lax`, tạm an toàn. Nhưng nếu cấu hình lại thành hai miền khác nhau
 thì **phải** đặt `SameSite=None; Secure`.
 
-## 5. ⚠️ Không giới hạn số lần gọi
+## 5. ⚠️ Giới hạn số lần gọi
 
-Hệ thống **không có** cơ chế giới hạn tần suất gọi (rate limit).
+Đăng nhập đã có giới hạn: gõ sai 5 lần với một email thì phải đợi 15 phút (từ 2026-12-26). Các đường dẫn khác **chưa có**.
 
 | Đường dẫn | Ai cũng gọi được | Rủi ro |
 |---|---|---|
-| `POST /api/v1/auth/login` | ✅ | **Thử mật khẩu liên tục** (brute force) |
 | `POST /api/v1/auth/register` | ✅ | Tạo hàng loạt tài khoản rác |
 | `POST /api/v1/checkout` | ✅ | Tạo hàng loạt đơn hàng giả, làm cạn kho |
 | `POST /api/v1/orders/lookup` | ✅ | Dò mã đơn kèm số điện thoại |
 | `GET /api/v1/products` | ✅ | Gây tải máy chủ |
 
-**Chưa có** tính năng khóa tài khoản sau N lần thất bại. Bảng tài khoản không có cột
-đếm số lần đăng nhập sai.
+Số lần sai giữ trong bộ nhớ máy chủ, khởi động lại API thì đếm lại từ đầu.
 
-**Đề xuất (chưa thực hiện):** thêm giới hạn theo địa chỉ IP cho đăng nhập và tra cứu đơn hàng.
+**Đề xuất (chưa thực hiện):** thêm giới hạn cho tra cứu đơn, đặt hàng và đăng ký.
 
 ## 6. Tài khoản quản trị đầu tiên
 
@@ -345,7 +366,7 @@ cảm giác an toàn giả.
 □ Người dùng B đăng nhập → gọi GET /orders/{mã đơn của A} → phải bị từ chối
 □ Người dùng A đăng nhập → sửa hồ sơ → phải thành công (200)
 □ Gửi yêu cầu thay đổi dữ liệu mà không kèm mã CSRF → phải bị từ chối (403)
-□ Thử đăng nhập sai 10 lần liên tiếp → hệ thống phải có phản ứng
+☑ Thử đăng nhập sai nhiều lần → phải đợi 15 phút (đã có test)
 □ Đường dẫn lạ trong /api/v1/admin/ → phải bị từ chối
 ```
 
@@ -355,7 +376,7 @@ Làm theo đúng thứ tự:
 
 ```text
 □ 1. KHAI BÁO QUYỀN trong SecurityConfig
-□      Chọn: permitAll / authenticated / hasRole("ADMIN")
+□      Chọn: permitAll / authenticated / ownerOr(phần được giao) / hasRole("ADMIN")
 □      Đặt ĐÚNG THỨ TỰ — quy tắc khớp đầu tiên thắng
 □      Mặc định chặn tất cả ⇒ quên khai báo = 403
 □
@@ -423,7 +444,7 @@ Tóm tắt theo mức độ:
 
 | # | Vấn đề |
 |---|---|
-| 4 | Không giới hạn tần suất đăng nhập / đặt hàng / tra cứu đơn |
+| 4 | Không giới hạn tần suất đăng ký / đặt hàng / tra cứu đơn (đăng nhập đã có) |
 | 5 | Cookie phiên thiếu nhãn `Secure` và `SameSite` |
 | 6 | Địa chỉ email cá nhân tự động được nâng quyền quản trị |
 | 7 | Trang quản trị không có kiểm tra đăng nhập phía máy chủ |

@@ -107,6 +107,19 @@ public class CartService {
         return mapToCartResponse(cartOpt.get());
     }
 
+    /** One item bought directly, priced like a cart line. The customer's own cart is neither read nor changed. */
+    @Transactional(readOnly = true)
+    public CartResponse previewItem(Long variantId, int quantity) {
+        ProductVariant variant = variantRepository.findById(variantId)
+                .filter(found -> found.getStatus() == VariantStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Món này không còn bán."));
+        productRepository.findById(variant.getProductId())
+                .filter(found -> found.getStatus() == ProductStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Món này không còn bán."));
+        return describe(CartResponse.empty(null, null),
+                List.of(new CartItem(null, variantId, quantity, variant.getPrice())));
+    }
+
     /** Serialises checkouts of one cart; must run inside the checkout transaction. */
     public void lockForCheckout(String sessionToken, Long userId) {
         findCart(sessionToken, userId).ifPresent(cart -> cartRepository.findByIdForUpdate(cart.getId()));
@@ -116,17 +129,17 @@ public class CartService {
         Cart cart = getOrCreateCartEntity(sessionToken, userId);
 
         ProductVariant variant = variantRepository.findById(request.variantId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product variant not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Món này không còn bán."));
 
         if (variant.getStatus() != VariantStatus.ACTIVE) {
-            throw new InvalidRequestException("Product variant is not active or available for purchase");
+            throw new InvalidRequestException("Loại này shop đang ngừng bán.");
         }
 
         Product product = productRepository.findById(variant.getProductId())
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Món này không còn bán."));
 
         if (product.getStatus() != ProductStatus.ACTIVE) {
-            throw new InvalidRequestException("Product is not active or available for purchase");
+            throw new InvalidRequestException("Món này shop đang ngừng bán.");
         }
 
         Optional<CartItem> existingItemOpt = cartItemRepository.findByCartIdAndVariantId(cart.getId(), variant.getId());
@@ -204,19 +217,22 @@ public class CartService {
         if (invOpt.isPresent()) {
             InventoryItem inv = invOpt.get();
             if (!inv.isAllowBackorder() && inv.getAvailableQuantity() < requestedQuantity) {
-                throw new InvalidRequestException(
-                        "Cannot add " + requestedQuantity + " items. Maximum available stock is " + inv.getAvailableQuantity()
-                );
+                int left = inv.getAvailableQuantity();
+                throw new InvalidRequestException(left > 0
+                        ? "Shop chỉ còn " + left + " món này, tính cả số đã có trong giỏ."
+                        : "Món này vừa hết hàng.");
             }
         }
     }
 
     private CartResponse mapToCartResponse(Cart cart) {
+        CartResponse empty = new CartResponse(cart.getId(), cart.getSessionToken(), cart.getUserId(),
+                cart.getCurrency(), 0, BigDecimal.ZERO, List.of());
         List<CartItem> items = cartItemRepository.findAllByCartIdOrderByCreatedAtAsc(cart.getId());
-        if (items.isEmpty()) {
-            return new CartResponse(cart.getId(), cart.getSessionToken(), cart.getUserId(), cart.getCurrency(), 0, BigDecimal.ZERO, List.of());
-        }
+        return items.isEmpty() ? empty : describe(empty, items);
+    }
 
+    private CartResponse describe(CartResponse cart, List<CartItem> items) {
         List<Long> variantIds = items.stream().map(CartItem::getVariantId).toList();
         Map<Long, ProductVariant> variantMap = variantRepository.findAllById(variantIds).stream()
                 .collect(Collectors.toMap(ProductVariant::getId, v -> v));
@@ -293,10 +309,10 @@ public class CartService {
         }
 
         return new CartResponse(
-                cart.getId(),
-                cart.getSessionToken(),
-                cart.getUserId(),
-                cart.getCurrency(),
+                cart.id(),
+                cart.sessionToken(),
+                cart.userId(),
+                cart.currency(),
                 totalItemCount,
                 subtotal,
                 itemResponses

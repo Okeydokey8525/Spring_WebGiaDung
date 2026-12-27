@@ -34,14 +34,14 @@ public class AuthService {
     @Transactional
     public AuthUserResponse register(RegisterRequest request) {
         if (!request.password().equals(request.confirmPassword())) {
-            throw new InvalidRequestException("Password confirmation does not match");
+            throw new InvalidRequestException("Hai lần nhập mật khẩu chưa giống nhau.");
         }
 
         String fullName = normalizeFullName(request.fullName());
         String email = normalizeEmail(request.email());
 
         if (userAccountRepository.existsByEmail(email)) {
-            throw new ResourceConflictException("Email is already registered");
+            throw new ResourceConflictException("Email này đã có tài khoản.");
         }
 
         UserAccount account = new UserAccount(
@@ -54,7 +54,7 @@ public class AuthService {
         try {
             return AuthUserResponse.from(userAccountRepository.saveAndFlush(account));
         } catch (DataIntegrityViolationException ex) {
-            throw new ResourceConflictException("Email is already registered");
+            throw new ResourceConflictException("Email này đã có tài khoản.");
         }
     }
 
@@ -88,7 +88,11 @@ public class AuthService {
             throw new InvalidRequestException("Xác nhận mật khẩu mới không khớp");
         }
 
-        account.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new InvalidRequestException("Mật khẩu mới phải khác mật khẩu đang dùng");
+        }
+
+        account.changePassword(passwordEncoder.encode(request.newPassword()), false);
         userAccountRepository.saveAndFlush(account);
     }
 
@@ -96,7 +100,7 @@ public class AuthService {
         return value.trim().toLowerCase(Locale.ROOT);
     }
 
-    private String normalizeFullName(String value) {
+    static String normalizeFullName(String value) {
         return value.trim().replaceAll("\\s+", " ");
     }
 }

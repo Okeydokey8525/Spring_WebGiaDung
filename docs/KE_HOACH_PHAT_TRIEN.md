@@ -14,6 +14,10 @@
 | Phí ship | Không cố định. Shop báo từng đơn, có thể miễn phí |
 | Điện thoại, Zalo, tài khoản ngân hàng | Để trống tới khi chủ shop đồng ý và đưa số thật. Không điền số giả |
 | Học từ web khác | Chỉ mượn cách bố cục và ý tưởng; không chép mã, ảnh, chữ, logo |
+| Bố cục Huy Hoàng Mobile | Trang chi tiết, danh sách tin và trang bài được theo sát bố cục (chủ dự án tự làm trang đó); màu, chữ, mã vẫn là của HomeStore |
+| Nhóm hàng | 12 nhóm lớn, khoảng 60 nhóm con |
+| Lượng đăng | 10–20 món mỗi ngày, có cả đồ tươi ⇒ đăng món phải nhanh |
+| Ảnh và món mẫu | Chỉ để xem thử trên máy; giá, tồn kho, thông số của món mẫu phần lớn là số đặt ra, phải bỏ trước khi mở bán |
 
 ## Giai đoạn 1 — Sửa nền ✅
 
@@ -74,9 +78,33 @@ Nguyên tắc: chủ shop chỉ đăng, máy lo phần còn lại; việc máy �
 Tất cả chạy bằng SQL và Java, miễn phí, không cần dịch vụ AI. Khi shop chưa có đơn, "hay mua cùng" và "bán chạy" chưa có
 dữ liệu nên khối đó tự ẩn hoặc dùng tiêu chí còn lại.
 
+## Các đợt nâng cấp giao diện và đăng hàng
+
+Làm lần lượt, xong đợt nào chờ chủ dự án duyệt đợt đó.
+
+| Đợt | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | 12 nhóm hàng, 20 món mẫu có ảnh, trang chi tiết mới, thông số theo nhóm, lời cam kết | Xong 2026-12-24 |
+| 2A | Thẻ món hai nút, Mua ngay mở thẳng trang đặt hàng, 8 ô danh mục, 6 khối nhóm hàng, nút hỗ trợ, thêm 35 món mẫu | Xong 2026-12-24, chờ duyệt |
+| 2B | Đếm lượt xem; 6 khối tự xếp theo mua và xem 30 ngày, ghim được; Bán chạy tuần này, tháng này; trang quản trị "Trang chủ" lưu trong database; menu danh mục mới; banner lớn và 2 banner đứng; danh mục nhanh 2 dòng | Xong 2026-12-25, chờ duyệt |
+| 3A | Trang tin bố cục mới, ảnh danh mục ngay trong form, mọi ảnh thành WebP, trang Danh mục, Hãng, Khách hàng cho điện thoại | Xong 2026-12-25, đã duyệt. Chưa thử ảnh HEIC trên iPhone thật |
+| 3B | Tài khoản quản trị và phân quyền (Quản trị viên, Bán hàng), nhật ký ai sửa giá, kho, hủy đơn, gộp khách theo số điện thoại, vá 4 lỗ hổng đăng nhập; trang "Hôm nay" đủ tình trạng đơn | Xong 2026-12-26, sửa theo góp ý 2026-12-27, chờ duyệt |
+| 3C | "Vừa bán 1 cái", thông số theo nhóm con, đăng nhanh từ bài Facebook, đoán nhóm hàng theo tên, danh sách món mới, form shop chia phần, 2 banner trên trang hàng | Chưa làm. Bản giao việc cho Codex: `BAN_GIAO_CODEX.md` |
+| 3D | Thử tải với 20.000 món, sao lưu tự động, chuyển sang SQL Server Express | Chưa làm |
+| 4 | Tìm kiếm mạnh hơn (gợi ý nhóm, tìm nhiều, câu tìm không ra món), phần Google | Chưa làm |
+| 5 | Chân trang 4 cột, trang chính sách; chưa có nội dung thì không hiện liên kết | Chưa làm |
+| 6 | Giao diện Tết, bật từ khoảng 10/1 (mùng 1 là 6/2/2027) | Chưa làm |
+
+Chủ dự án đã chốt:
+
+- Nhiều chi nhánh: chưa làm. Khi mở chi nhánh thứ hai mới thêm bảng chi nhánh, kho theo chi nhánh, chi nhánh trên đơn và nhân viên.
+- Ô "Đang có" gõ số nào là số đó. Trong lúc sửa mà khách vừa mua thì báo "vừa bán 1 cái", không tự cộng trừ, không có nút "Nhập thêm".
+- Chỉ 6 khối nhóm hàng, mỗi khối một banner lớn. Bán chạy chỉ hiện khi có đơn thật.
+- Chủ shop sửa được càng nhiều phần của trang khách càng tốt mà không phải đụng code.
+
 ## Giai đoạn 5 — Chạy thử trước khi mở
 
-Sao lưu và thử khôi phục, giới hạn số lần đăng nhập và tra cứu, cookie an toàn, chạy thử trọn một đơn, hướng dẫn chủ shop.
+Sao lưu và thử khôi phục, giới hạn số lần tra cứu đơn, đặt hàng và đăng ký (đăng nhập đã xong ở đợt 3B), cookie an toàn, chạy thử trọn một đơn, hướng dẫn chủ shop.
 
 ## Để sau
 

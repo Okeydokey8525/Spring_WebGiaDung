@@ -11,4 +11,5 @@ public interface AttributeRepository extends JpaRepository<Attribute, Long> {
     boolean existsBySlug(String slug);
     boolean existsBySlugAndIdNot(String slug, Long id);
     Optional<Attribute> findBySlug(String slug);
+    Optional<Attribute> findByName(String name);
 }

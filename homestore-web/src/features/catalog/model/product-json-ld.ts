@@ -1,4 +1,4 @@
-import { pictureAt } from '@/lib/picture-size';
+import { pictureToShare } from '@/lib/picture-size';
 import type { PublicProductDetail } from './public-product';
 
 /** Chỉ ghi điều shop đã nhập; không có đánh giá, chính sách đổi trả thì không ghi. */
@@ -8,7 +8,7 @@ export function productJsonLd(
 ): Record<string, unknown> {
   const url = absoluteUrl(`/products/${product.slug}`);
   const pictures = (product.media ?? []).map(({ url: picture }) =>
-    absoluteUrl(pictureAt(picture, 1200))
+    absoluteUrl(pictureToShare(picture))
   );
   const offers = (product.variants ?? [])
     .filter(({ price }) => price > 0)

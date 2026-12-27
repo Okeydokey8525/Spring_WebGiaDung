@@ -40,11 +40,11 @@ public class BrandService {
         validateWebsiteUrl(request.websiteUrl());
 
         if (brandRepository.existsByName(normalizedName)) {
-            throw new ResourceConflictException("Duplicate brand name");
+            throw new ResourceConflictException("Đã có hãng tên này.");
         }
 
         if (brandRepository.existsBySlug(normalizedSlug)) {
-            throw new ResourceConflictException("Duplicate brand slug");
+            throw new ResourceConflictException("Đã có hãng tên gần giống vậy. Đặt tên khác.");
         }
 
         Brand brand = new Brand(normalizedName, normalizedSlug);
@@ -79,11 +79,11 @@ public class BrandService {
         validateWebsiteUrl(request.websiteUrl());
 
         if (brandRepository.existsByNameAndIdNot(normalizedName, brand.getId())) {
-            throw new ResourceConflictException("Duplicate brand name");
+            throw new ResourceConflictException("Đã có hãng tên này.");
         }
 
         if (brandRepository.existsBySlugAndIdNot(normalizedSlug, brand.getId())) {
-            throw new ResourceConflictException("Duplicate brand slug");
+            throw new ResourceConflictException("Đã có hãng tên gần giống vậy. Đặt tên khác.");
         }
 
         brand.setName(normalizedName);
@@ -116,7 +116,7 @@ public class BrandService {
             brandRepository.flush();
         } catch (DataIntegrityViolationException e) {
             if (ConstraintViolationDetector.isConstraintViolated(e, "FK_products_brand")) {
-                throw new ResourceConflictException("Brand cannot be deleted while it is used by products.");
+                throw new ResourceConflictException("Hãng này đang có món. Bỏ hãng khỏi các món đó trước.");
             }
             throw e;
         }
@@ -192,10 +192,10 @@ public class BrandService {
 
     private void handleBrandDataIntegrityViolation(DataIntegrityViolationException e) {
         if (ConstraintViolationDetector.isConstraintViolated(e, "UX_brands_name")) {
-            throw new ResourceConflictException("Duplicate brand name");
+            throw new ResourceConflictException("Đã có hãng tên này.");
         }
         if (ConstraintViolationDetector.isConstraintViolated(e, "UX_brands_slug")) {
-            throw new ResourceConflictException("Duplicate brand slug");
+            throw new ResourceConflictException("Đã có hãng tên gần giống vậy. Đặt tên khác.");
         }
     }
 

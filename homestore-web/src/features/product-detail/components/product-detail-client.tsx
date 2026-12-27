@@ -7,21 +7,24 @@ import { ContactButtons } from '@/components/layout/contact-buttons';
 import { BasketIcon, PhoneIcon } from '@/components/layout/site-icons';
 import { CartBadge } from '@/features/cart/components/cart-badge';
 import { useCart } from '@/features/cart/context/cart-context';
+import { cartTarget, flyToCart } from '@/features/cart/fly-to-cart';
 import type {
+  PublicMedia,
   PublicProductDetail,
   PublicProductVariant,
 } from '@/features/catalog/model/public-product';
+import { buyNowHref, MAX_QUANTITY } from '@/features/checkout/model/buy-now';
 import { DiscountTag } from '@/features/promotions/components/discount-tag';
 import { timeLeft } from '@/features/promotions/model/promotion';
 import { useOrderingOpen } from '@/features/shop/context/ordering-context';
 import { WishlistButton } from '@/features/wishlist/components/wishlist-button';
 import { hasContact, type ShopContact } from '@/lib/config/shop';
 import { formatVND } from '@/lib/format-currency';
+import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
 import { ProductMediaPanel } from './product-media-panel';
 
 const FEW_LEFT = 5;
-const MAX_QUANTITY = 99;
 
 const focusRing =
   'focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2';
@@ -34,22 +37,43 @@ function stockText(variant: PublicProductVariant): string {
   return left > 0 && left <= FEW_LEFT ? `Chỉ còn ${left} món` : 'Còn hàng';
 }
 
+/** Ảnh của loại đang chọn lúc mở trang đứng đầu, nên giá và ảnh khớp nhau ngay từ máy chủ. */
+function withKindFirst(media: PublicMedia[], variantId: number): PublicMedia[] {
+  const isOfKind = (item: PublicMedia) => item.variantId === variantId;
+  return [
+    ...media.filter(isOfKind),
+    ...media.filter((item) => !isOfKind(item)),
+  ];
+}
+
 export function ProductDetailClient({
   product,
   contact,
+  linkedVariantId,
+  children,
 }: {
   product: PublicProductDetail;
   contact: ShopContact;
+  /** Loại ghi trên đường dẫn (`?loai=`); không có loại đó thì bỏ qua. */
+  linkedVariantId?: number;
+  /** Các phần nằm dưới ảnh: cam kết, thông số, giới thiệu. */
+  children: React.ReactNode;
 }) {
   const router = useRouter();
   const { addToCart } = useCart();
   const isOrderingOpen = useOrderingOpen();
   const variants = product.variants ?? [];
-  const media = product.media ?? [];
-
+  const linked = variants.find(({ id }) => id === linkedVariantId);
   const [variant, setVariant] = useState<PublicProductVariant | undefined>(
-    variants.find((candidate) => candidate.inStock) ?? variants[0]
+    linked ?? variants.find((candidate) => candidate.inStock) ?? variants[0]
   );
+  const [media] = useState(() => {
+    const all = product.media ?? [];
+    // Khách chưa chọn loại nào mà ảnh bìa là ảnh chung thì giữ ảnh bìa shop đã đặt.
+    return variant && (linked || all[0]?.variantId)
+      ? withKindFirst(all, variant.id)
+      : all;
+  });
   const [mediaIndex, setMediaIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
@@ -73,11 +97,20 @@ export function ProductDetailClient({
     setQuantity(1);
     setAddedQuantity(0);
     setError(null);
-    const index = media.findIndex((item) => item.variantId === next.id);
-    if (index >= 0) setMediaIndex(index);
+    const own = media.findIndex((item) => item.variantId === next.id);
+    const shared = media.findIndex((item) => !item.variantId);
+    // Loại chưa có ảnh riêng thì về ảnh chung, đừng để ảnh loại khác đứng cạnh giá của loại này.
+    if (own >= 0) setMediaIndex(own);
+    else if (media[mediaIndex]?.variantId && shared >= 0) setMediaIndex(shared);
+    // Để chép đường dẫn gửi Zalo, Facebook là mở đúng loại này.
+    window.history.replaceState(null, '', `?loai=${next.id}`);
   };
 
-  const add = async (thenOpenCart: boolean) => {
+  const buy = () => {
+    if (variant) router.push(buyNowHref(variant.id, quantity));
+  };
+
+  const add = async () => {
     if (isAdding || !variant) return;
     window.clearTimeout(messageTimer.current);
     setIsAdding(true);
@@ -85,10 +118,7 @@ export function ProductDetailClient({
     setError(null);
     try {
       await addToCart(variant.id, quantity);
-      if (thenOpenCart) {
-        router.push('/cart');
-        return;
-      }
+      void flyToCart(document.querySelector('main [data-anh-mon]'));
       setAddedQuantity(quantity);
       messageTimer.current = window.setTimeout(() => setAddedQuantity(0), 6000);
     } catch (cause) {
@@ -123,35 +153,36 @@ export function ProductDetailClient({
   );
 
   return (
-    <div className="mt-1 grid gap-5 lg:mt-2 lg:grid-cols-[1fr_1.05fr] lg:items-start lg:gap-12">
+    <div className="mt-1 grid gap-5 lg:mt-2 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-12 lg:gap-y-10">
+      <div className="flex items-start justify-between gap-3 lg:col-span-2 lg:-mb-5">
+        <h1 className="text-balance break-words text-[25px] font-bold leading-[1.25] text-[var(--color-brand-hover)] lg:text-[36px]">
+          {product.name}
+        </h1>
+        <WishlistButton
+          size="lg"
+          className="shrink-0"
+          item={{
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            thumbnailUrl: (media.find((item) => item.isPrimary) ?? media[0])
+              ?.url,
+            price: variant?.price ?? null,
+            inStock: variant?.inStock ?? false,
+            categoryName: product.category?.name,
+          }}
+        />
+      </div>
+
       <ProductMediaPanel
         product={product}
+        media={media}
         activeIndex={mediaIndex}
         onActiveIndexChange={setMediaIndex}
       />
 
-      <div>
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-balance break-words text-[25px] font-bold leading-[1.25] text-[var(--color-brand-hover)] lg:text-[36px]">
-            {product.name}
-          </h1>
-          <WishlistButton
-            size="lg"
-            className="shrink-0"
-            item={{
-              id: product.id,
-              slug: product.slug,
-              name: product.name,
-              thumbnailUrl: (media.find((item) => item.isPrimary) ?? media[0])
-                ?.url,
-              price: variant?.price ?? null,
-              inStock: variant?.inStock ?? false,
-              categoryName: product.category?.name,
-            }}
-          />
-        </div>
-
-        <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
+      <div className="min-w-0 lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:self-start">
+        <p className="flex flex-wrap items-baseline gap-x-3">
           <span className="font-editorial text-[40px] font-extrabold leading-[1.1] text-[var(--color-price)] lg:text-[52px]">
             {variant && variant.price > 0
               ? formatVND(variant.price)
@@ -195,27 +226,54 @@ export function ProductDetailClient({
         {variants.length > 1 && (
           <fieldset className="mt-5">
             <legend className="mb-2 font-bold">Chọn loại</legend>
-            <div className="flex flex-wrap gap-2.5">
-              {variants.map((option) => (
-                <label
-                  key={option.id}
-                  className="grid min-h-14 cursor-pointer content-center rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] px-4 py-1.5 hover:border-[var(--color-brand)] has-checked:border-[var(--color-brand)] has-checked:bg-[var(--color-brand-soft)] has-focus-visible:ring-3 has-focus-visible:ring-[var(--color-focus-ring)] has-focus-visible:ring-offset-2"
-                >
-                  <input
-                    type="radio"
-                    name="loai"
-                    className="sr-only"
-                    checked={option.id === variant?.id}
-                    onChange={() => chooseVariant(option)}
-                  />
-                  <span className="font-bold leading-tight">
-                    {option.title}
-                  </span>
-                  <span className="text-[15px] text-[var(--color-muted)]">
-                    {option.inStock ? formatVND(option.price) : 'Tạm hết'}
-                  </span>
-                </label>
-              ))}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {variants.map((option) => {
+                const picture = media.find(
+                  ({ variantId }) => variantId === option.id
+                );
+                return (
+                  <label
+                    key={option.id}
+                    className="group relative flex min-h-[60px] cursor-pointer items-center gap-2.5 rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] py-1.5 pl-2.5 pr-3 hover:border-[var(--color-brand)] has-checked:border-[var(--color-brand)] has-checked:bg-[var(--color-brand-soft)] has-focus-visible:ring-3 has-focus-visible:ring-[var(--color-focus-ring)] has-focus-visible:ring-offset-2"
+                  >
+                    <input
+                      type="radio"
+                      name="loai"
+                      className="sr-only"
+                      checked={option.id === variant?.id}
+                      onChange={() => chooseVariant(option)}
+                    />
+                    {picture && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={pictureAt(picture.url, 200)}
+                        alt=""
+                        width={44}
+                        height={44}
+                        className="h-11 w-11 shrink-0 rounded-[6px] object-cover"
+                      />
+                    )}
+                    <span className="min-w-0">
+                      <span className="block break-words font-bold leading-tight">
+                        {option.title}
+                      </span>
+                      <span className="block text-[15px] text-[var(--color-muted)]">
+                        {!option.inStock
+                          ? 'Tạm hết'
+                          : option.price > 0
+                            ? formatVND(option.price)
+                            : 'Liên hệ'}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-0.5 -top-0.5 hidden h-6 w-6 place-items-center rounded-bl-[var(--radius-control)] rounded-tr-[var(--radius-control)] bg-[var(--color-brand)] text-[15px] font-bold text-white group-has-checked:grid"
+                    >
+                      ✓
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
         )}
@@ -261,15 +319,14 @@ export function ProductDetailClient({
               <button
                 type="button"
                 aria-disabled={isAdding}
-                onClick={() => add(false)}
+                onClick={add}
                 className={`min-h-14 px-5 text-[17px] ${addClass}`}
               >
                 Thêm vào giỏ
               </button>
               <button
                 type="button"
-                aria-disabled={isAdding}
-                onClick={() => add(true)}
+                onClick={buy}
                 className={`min-h-14 px-5 text-[17px] ${buyClass}`}
               >
                 Mua ngay
@@ -297,6 +354,8 @@ export function ProductDetailClient({
           </div>
         )}
       </div>
+
+      <div className="mt-5 min-w-0 lg:mt-0">{children}</div>
 
       {!isOrderingOpen && hasContact(contact) && (
         <div className="thanh-mua fixed inset-x-0 bottom-0 z-30 bg-[var(--color-brand-hover)] pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -327,7 +386,7 @@ export function ProductDetailClient({
               href="/cart"
               className="flex min-h-14 w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] text-[13px] font-semibold focus:outline-none focus-visible:ring-3 focus-visible:ring-[var(--color-sun)]"
             >
-              <span className="relative">
+              <span className="relative" {...cartTarget}>
                 <BasketIcon width={25} height={25} />
                 <CartBadge />
               </span>
@@ -347,15 +406,14 @@ export function ProductDetailClient({
                 <button
                   type="button"
                   aria-disabled={isAdding}
-                  onClick={() => add(false)}
+                  onClick={add}
                   className={`min-h-[52px] flex-1 px-1 leading-tight ${addClass}`}
                 >
                   Thêm vào giỏ
                 </button>
                 <button
                   type="button"
-                  aria-disabled={isAdding}
-                  onClick={() => add(true)}
+                  onClick={buy}
                   className={`min-h-[52px] flex-1 px-1 leading-tight ${buyClass}`}
                 >
                   Mua ngay

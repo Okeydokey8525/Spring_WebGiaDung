@@ -1,21 +1,24 @@
 import type { Metadata } from 'next';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AdminCategoriesTable } from '@/features/admin/taxonomy/components/admin-categories-table';
+import Link from 'next/link';
+import {
+  mainButton,
+  pageTitle,
+} from '@/features/admin/goods/components/styles';
+import { CategoryList } from '@/features/admin/taxonomy/components/category-list';
 
-export const metadata: Metadata = {
-  title: 'Quản lý Danh mục',
-};
+export const metadata: Metadata = { title: 'Danh mục' };
 
 export default function AdminCategoriesPage() {
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Sản phẩm"
-        title="Quản lý Danh mục"
-        description="Quản trị cấu trúc cây danh mục sản phẩm, danh mục cha - con và trạng thái hiển thị."
-      />
-
-      <AdminCategoriesTable />
-    </div>
+    <>
+      <h1 className={pageTitle}>Danh mục</h1>
+      <Link
+        href="/admin/categories/new"
+        className={`${mainButton} mt-5 w-full sm:w-auto`}
+      >
+        Thêm danh mục
+      </Link>
+      <CategoryList />
+    </>
   );
 }

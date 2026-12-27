@@ -24,9 +24,10 @@ Du lịch & tiện ích · Đồ dùng khác.
 |---|---|
 | **Khách chưa đăng nhập** | Xem sản phẩm, thêm vào giỏ (giỏ tạm), đặt hàng, tra cứu đơn bằng mã |
 | **Khách đã đăng nhập** | Như trên + xem lịch sử mua hàng, sửa họ tên, đổi mật khẩu |
-| **Quản trị viên** | Quản lý danh mục, thương hiệu, thuộc tính, sản phẩm, biến thể, ảnh, tồn kho, đơn hàng, khách hàng |
+| **Nhân viên** | Chỉ các phần chủ shop giao: đơn hàng, khách hàng, hàng hóa, danh mục, tin tức, banner, giảm giá, số liệu |
+| **Quản trị viên** (chủ shop) | Mọi việc, gồm thông tin shop, tài khoản người làm và nhật ký |
 
-Chỉ có **2 vai trò**: Khách hàng và Quản trị viên. Không có vai trò "nhân viên".
+Có **3 vai trò**: Khách hàng, Nhân viên và Quản trị viên. Trong tài liệu này "quản trị" là chủ shop hoặc nhân viên được giao phần đó.
 Không có khách hàng B2B.
 
 ## 3. Sản phẩm và biến thể
@@ -473,7 +474,8 @@ Tài khoản mới **luôn** là khách hàng, không có lựa chọn đăng k�
 - Mật khẩu lưu ở dạng băm, không ai đọc được mật khẩu gốc
 - Khi đăng nhập sai, thông báo **luôn giống nhau** cho cả "sai email" và "sai mật khẩu" —
   để không dò được tài khoản nào tồn tại
-- Quản trị có thể **khoá** tài khoản; tài khoản bị khoá không đăng nhập được
+- Quản trị có thể **khoá** tài khoản; tài khoản bị khoá thoát ra ngay và không đăng nhập được
+- Sai mật khẩu 5 lần với một email thì phải đợi 15 phút
 
 ### 10.3 Giới hạn hiện tại
 

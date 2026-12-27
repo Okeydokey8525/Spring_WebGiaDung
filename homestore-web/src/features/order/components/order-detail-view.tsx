@@ -82,22 +82,22 @@ export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewPr
             <div className="mt-4 grid gap-4 sm:grid-cols-2 text-sm">
               <div>
                 <span className="text-xs uppercase tracking-wider text-[var(--color-muted)]">Người nhận</span>
-                <div className="font-semibold text-[var(--color-primary)]">{order.customerName}</div>
-                <div className="text-xs text-[var(--color-muted)]">{order.customerPhone}</div>
+                <div className="text-base font-semibold text-[var(--color-primary)]">{order.customerName}</div>
+                <div className="text-base text-[var(--color-primary)]">{order.customerPhone}</div>
                 {order.customerEmail && (
-                  <div className="text-xs text-[var(--color-muted)]">{order.customerEmail}</div>
+                  <div className="break-words text-base text-[var(--color-primary)]">{order.customerEmail}</div>
                 )}
               </div>
 
               <div>
                 <span className="text-xs uppercase tracking-wider text-[var(--color-muted)]">Địa chỉ giao hàng</span>
-                <div className="text-[var(--color-primary)]">
+                <div className="text-base text-[var(--color-primary)]">
                   {formatShippingAddress(order)}
                 </div>
               </div>
 
               {order.orderNotes && (
-                <div className="sm:col-span-2 rounded-[var(--radius-surface)] bg-[var(--color-canvas)] p-3 text-xs text-[var(--color-muted)]">
+                <div className="sm:col-span-2 rounded-[var(--radius-surface)] bg-[var(--color-canvas)] p-3 text-base text-[var(--color-primary)]">
                   <strong>Ghi chú:</strong> {order.orderNotes}
                 </div>
               )}

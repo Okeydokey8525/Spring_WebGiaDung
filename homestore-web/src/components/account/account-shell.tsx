@@ -4,7 +4,7 @@ import { BambooLeafMotif } from '@/components/brand/bamboo-leaf-motif';
 import { Container, Section } from '@/components/ui';
 import { AccountNavigation } from '@/components/account/account-navigation';
 import { LogoutButton } from '@/components/account/logout-button';
-import type { AuthUser } from '@/lib/auth/types';
+import { type AuthUser, worksForShop } from '@/lib/auth/types';
 
 interface AccountShellProps {
   children: React.ReactNode;
@@ -12,7 +12,7 @@ interface AccountShellProps {
 }
 
 export function AccountShell({ children, user }: AccountShellProps) {
-  const isAdmin = user.role === 'ADMIN';
+  const isAdmin = worksForShop(user);
 
   return (
     <Section className="relative overflow-hidden bg-[var(--color-canvas)] py-10 lg:py-14">
@@ -45,7 +45,7 @@ export function AccountShell({ children, user }: AccountShellProps) {
                 </p>
                 {isAdmin ? (
                   <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-300">
-                    ADMIN
+                    {user.role === 'ADMIN' ? 'CHỦ SHOP' : 'NHÂN VIÊN'}
                   </span>
                 ) : (
                   <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
@@ -84,14 +84,16 @@ export function AccountShell({ children, user }: AccountShellProps) {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="inline-block rounded bg-emerald-700 px-2.5 py-0.5 text-[11px] font-bold text-white uppercase tracking-wider">
-                        Quản trị viên (Admin)
+                        Quản trị
                       </span>
                     </div>
                     <h2 className="mt-2 text-base font-bold text-emerald-950">
-                      Tài khoản của bạn có toàn quyền quản trị hệ thống
+                      {user.role === 'ADMIN'
+                        ? 'Tài khoản của bạn làm được mọi việc của shop'
+                        : 'Tài khoản của bạn làm được một số việc của shop'}
                     </h2>
                     <p className="mt-1 text-xs text-emerald-800">
-                      Bạn có thể truy cập trang Quản trị để quản lý sản phẩm, đơn hàng, danh mục, kho hàng và cấu hình.
+                      Mở trang quản trị để bắt đầu.
                     </p>
                   </div>
                   <Link

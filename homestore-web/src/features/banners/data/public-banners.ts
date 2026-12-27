@@ -12,6 +12,8 @@ export interface PublicBanner {
   categorySlug: string | null;
   productSlug: string | null;
   opensDiscounts: boolean;
+  /** MAIN trượt ở giữa, SIDE đứng hai bên (ảnh lớn của nó là ảnh đứng). */
+  place: 'MAIN' | 'SIDE';
   endsOn: string | null;
 }
 

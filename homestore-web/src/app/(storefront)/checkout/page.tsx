@@ -4,13 +4,20 @@ import { OrderingClosed } from '@/features/shop/components/ordering-closed';
 import { fetchShop } from '@/features/shop/data/public-shop';
 import { contactOf } from '@/lib/config/shop';
 import { CheckoutForm } from '@/features/checkout/components/checkout-form';
+import { readBuyNow } from '@/features/checkout/model/buy-now';
 
 export const metadata: Metadata = {
   title: 'Thanh toán đơn hàng',
-  description: 'Thanh toán đơn hàng nhanh chóng, an toàn tại Gia Dụng Trâm Anh.',
+  description:
+    'Thanh toán đơn hàng nhanh chóng, an toàn tại Gia Dụng Trâm Anh.',
 };
 
-export default async function CheckoutPage() {
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const buyNow = readBuyNow(await searchParams);
   const shop = await fetchShop();
   if (!shop.isOrderingOpen)
     return (
@@ -20,18 +27,16 @@ export default async function CheckoutPage() {
     );
 
   return (
-    <Section className="bg-[var(--color-canvas)] py-10 lg:py-16">
+    <Section className="bg-[var(--color-canvas)] py-6 lg:py-10">
       <Container>
-        <div className="mb-8 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-brand)]">
-            Thủ tục mua sắm
-          </p>
-          <h1 className="font-editorial text-3xl font-bold text-[var(--color-brand-hover)] sm:text-4xl">
-            Thanh toán đơn hàng
-          </h1>
-        </div>
+        <h1 className="mb-5 font-editorial text-[34px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:mb-8 lg:text-[50px]">
+          Đặt hàng
+        </h1>
 
-        <CheckoutForm />
+        <CheckoutForm
+          key={buyNow ? `mua-${buyNow.variantId}` : 'gio'}
+          buyNow={buyNow}
+        />
       </Container>
     </Section>
   );

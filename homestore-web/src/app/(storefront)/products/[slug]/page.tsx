@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { JsonLd } from '@/components/seo/json-ld';
 import { Container } from '@/components/ui';
+import { ArticleCards } from '@/features/articles/components/article-cards';
+import { fetchArticles } from '@/features/articles/data/public-articles';
 import {
   fetchPublicCategories,
   fetchPublicProductBySlug,
@@ -21,15 +23,17 @@ import { ProductRow } from '@/features/product-detail/components/product-row';
 import { RecentlyViewed } from '@/features/product-detail/components/recently-viewed';
 import { fetchShop } from '@/features/shop/data/public-shop';
 import { contactOf, hasContact } from '@/lib/config/shop';
-import { pictureAt } from '@/lib/picture-size';
+import { pictureToShare } from '@/lib/picture-size';
 import { absoluteUrl, pageInfo } from '@/lib/seo';
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ loai?: string | string[] }>;
 }
 
 /** Mỗi hàng 4 món: một hàng cùng loại, một hàng dùng kèm. */
 const ROW = 4;
+const NEWS = 3;
 
 const getProduct = cache(fetchPublicProductBySlug);
 
@@ -46,12 +50,13 @@ export async function generateMetadata({
     description:
       product.seoDescription ?? product.shortDescription ?? undefined,
     path: `/products/${product.slug}`,
-    picture: picture && pictureAt(picture, 1200),
+    picture: picture && pictureToShare(picture),
   });
 }
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: ProductDetailPageProps) {
   const { slug } = await params;
   const [product, categories, related, shop] = await Promise.all([
@@ -62,8 +67,15 @@ export default async function ProductDetailPage({
   ]);
   if (!product) notFound();
 
+  const news = product.category
+    ? await fetchArticles({ tag: product.category.name, size: NEWS })
+    : null;
+
+  const path = findCategoryPath(categories, product.category?.slug);
+  // Danh mục con thường chỉ vài món (thớt), nên tính cả nhóm lớn. API đã xếp món cùng danh mục con lên trước.
   const isSameKind = (item: PublicProductSummary) =>
-    item.category?.slug === product.category?.slug;
+    path.length > 0 &&
+    findCategoryPath(categories, item.category?.slug)[0]?.id === path[0].id;
   const similar = related.filter(isSameKind).slice(0, ROW);
   const others = related.filter((item) => !isSameKind(item)).slice(0, ROW);
 
@@ -73,27 +85,36 @@ export default async function ProductDetailPage({
       <Breadcrumb
         links={[
           { href: '/', label: 'Trang chủ' },
-          ...findCategoryPath(categories, product.category?.slug).map(
-            (category) => ({
-              href: categoryHref(category.slug),
-              label: category.name,
-            })
-          ),
+          ...path.map((category) => ({
+            href: categoryHref(category.slug),
+            label: category.name,
+          })),
         ]}
       />
       <ProductDetailClient
         key={product.id}
         product={product}
         contact={contactOf(shop)}
-      />
-      <ProductDetailInfo
-        product={product}
-        isOrderingOpen={shop.isOrderingOpen}
-        hasContact={hasContact(contactOf(shop))}
-      />
+        linkedVariantId={Number((await searchParams).loai) || undefined}
+      >
+        <ProductDetailInfo
+          product={product}
+          promises={shop.promises}
+          isOrderingOpen={shop.isOrderingOpen}
+          hasContact={hasContact(contactOf(shop))}
+        />
+      </ProductDetailClient>
       <ProductRow title="Món tương tự" products={similar} />
       <ProductRow title="Nhà mình có cần thêm?" products={others} />
       <RecentlyViewed currentSlug={product.slug} />
+      {news && news.items.length > 0 && (
+        <section className="mt-12 lg:mt-16">
+          <h2 className="mb-4 font-editorial text-[29px] font-extrabold leading-[1.08] text-[var(--color-brand)] lg:text-4xl">
+            Tin liên quan
+          </h2>
+          <ArticleCards articles={news.items} />
+        </section>
+      )}
     </Container>
   );
 }

@@ -226,7 +226,7 @@ Không có `npm test` — **frontend không có test nào**.
 | `npm run build` | ✅ **PASS** (exit 0) | 38 route build thành công |
 | `npm run lint` | ❌ **FAIL** (exit 1) | **10 errors, 5 warnings** |
 | `npm run format:check` | ⚠️ **CHƯA CHẠY** | — |
-| `.\mvnw.cmd test` | ✅ **203/203** (2026-12-24) | Cần Docker và đã chạy `bootstrap.ps1` |
+| `.\mvnw.cmd test` | ✅ **411/411** (2026-12-26) | Cần Docker và đã chạy `bootstrap.ps1` |
 
 ### 7.1 Test backend cần SQL Server
 
@@ -235,16 +235,15 @@ Mọi test chạy với SQL Server thật, không có H2 hay Testcontainers, nh�
 
 ### 7.2 Lỗi lint có từ trước
 
-> Danh sách chép ngày 2026-10-02; chạy `npm run lint` để xem hiện tại (9 lỗi, 3 cảnh báo; `search-autocomplete.tsx` đã sửa).
+> Danh sách chép ngày 2026-10-02; chạy `npm run lint` để xem hiện tại (8 lỗi, 3 cảnh báo; `search-autocomplete.tsx` đã sửa).
 
-**10 errors** — cùng rule `react-hooks/set-state-in-effect`:
+**9 errors** — cùng rule `react-hooks/set-state-in-effect`:
 
 | File | Dòng |
 |---|---|
 | `src/components/layout/search-autocomplete.tsx` | 50 |
 | `src/features/account/components/customer-address-manager.tsx` | 40 |
 | `src/features/admin/banners/components/admin-banners-table.tsx` | 84 |
-| `src/features/admin/banners/components/admin-homepage-sections-manager.tsx` | 62 |
 | `src/features/admin/orders/components/admin-order-detail-container.tsx` | 36 |
 | `src/features/admin/payments/components/admin-payments-manager.tsx` | 46 |
 | `src/features/admin/attributes/components/admin-attributes-table.tsx` | 46 |
@@ -271,7 +270,6 @@ Output `npm run build` cho thấy 38 route, trong đó:
 | Ký hiệu | Nghĩa | Số lượng |
 |---|---|---|
 | `○` Static | Prerender lúc build | phần lớn trang admin |
-| `●` SSG | Có `generateStaticParams` | `/admin/categories/[key]` → 10 path |
 | `ƒ` Dynamic | Render mỗi request | `/cart`, `/checkout`, `/login`, `/products/[slug]`, `/orders/[orderNumber]` |
 
 ## 8. Đóng gói

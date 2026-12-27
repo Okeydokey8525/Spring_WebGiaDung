@@ -122,7 +122,7 @@ class OrderIntegrationTests {
                 "Quận 1",
                 "TP. Hồ Chí Minh",
                 "Giao giờ hành chính",
-                PaymentMethod.COD, null, null
+                PaymentMethod.COD, null, null, null
         );
 
         MvcResult result = mockMvc.perform(post("/api/v1/checkout")
@@ -180,7 +180,7 @@ class OrderIntegrationTests {
                 "Quận 3",
                 "TP. Hồ Chí Minh",
                 null,
-                PaymentMethod.BANK_TRANSFER, null, null
+                PaymentMethod.BANK_TRANSFER, null, null, null
         );
 
         mockMvc.perform(post("/api/v1/checkout")
@@ -208,7 +208,7 @@ class OrderIntegrationTests {
         CheckoutRequest checkoutReq = new CheckoutRequest(
                 "Lê Thị C", "lethic@example.com", "0909090909",
                 "789 Điện Biên Phủ", "Phường 25", "Bình Thạnh", "TP. Hồ Chí Minh",
-                null, PaymentMethod.COD, null, null
+                null, PaymentMethod.COD, null, null, null
         );
 
         MvcResult result = mockMvc.perform(post("/api/v1/checkout")
@@ -337,10 +337,67 @@ class OrderIntegrationTests {
     }
 
     @Test
+    void shouldBuyOneItemDirectlyAndLeaveTheCartAlone() throws Exception {
+        String token = "session-buy-now";
+        addToCart(token, 3);
+        preview(variant.getId(), "2")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemCount").value(2))
+                .andExpect(jsonPath("$.subtotal").value(500000))
+                .andExpect(jsonPath("$.items[0].productName").value("Order Test Product"));
+
+        String key = "buy-now-0123456789";
+        CheckoutRequest buyTwo = request("0912345678", key, BigDecimal.valueOf(500000),
+                new CheckoutRequest.BuyNow(variant.getId(), 2));
+        String placed = JsonPath.read(checkout(token, buyTwo)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].quantity").value(2))
+                .andExpect(jsonPath("$.subtotal").value(500000))
+                .andReturn().getResponse().getContentAsString(), "$.orderNumber");
+        checkout(token, buyTwo).andExpect(jsonPath("$.orderNumber").value(placed));
+
+        assertThat(stock()).isEqualTo(18);
+        mockMvc.perform(get("/api/v1/cart").header("X-Cart-Token", token))
+                .andExpect(jsonPath("$.itemCount").value(3));
+    }
+
+    @Test
+    void shouldRefuseToBuyDirectlyWhatIsNotForSale() throws Exception {
+        CheckoutRequest.BuyNow one = new CheckoutRequest.BuyNow(variant.getId(), 1);
+        checkout(null, request("0912345678", null, null, new CheckoutRequest.BuyNow(variant.getId(), 21)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("không còn đủ hàng")));
+        checkout(null, request("0912345678", null, BigDecimal.ONE, one)).andExpect(status().isConflict());
+        checkout(null, request("0912345678", null, null, new CheckoutRequest.BuyNow(variant.getId(), 0)))
+                .andExpect(status().isBadRequest());
+        checkout(null, request("0912345678", null, null, new CheckoutRequest.BuyNow(0L, 1)))
+                .andExpect(status().isNotFound());
+        preview(variant.getId(), "0").andExpect(status().isBadRequest());
+        preview(variant.getId(), "nhiều").andExpect(status().isBadRequest());
+
+        shopSettingsService.switchOrdering(false);
+        checkout(null, request("0912345678", null, null, one)).andExpect(status().isConflict());
+        shopSettingsService.switchOrdering(true);
+
+        entityManager.createQuery("update Product p set p.status = :draft where p.id = :id")
+                .setParameter("draft", ProductStatus.DRAFT).setParameter("id", product.getId()).executeUpdate();
+        entityManager.clear();
+        checkout(null, request("0912345678", null, null, one)).andExpect(status().isNotFound());
+        preview(variant.getId(), "1").andExpect(status().isNotFound());
+        assertThat(stock()).isEqualTo(20);
+    }
+
+    private ResultActions preview(Long variantId, String quantity) throws Exception {
+        return mockMvc.perform(get("/api/v1/checkout/item")
+                .param("variantId", String.valueOf(variantId)).param("quantity", quantity));
+    }
+
+    @Test
     @WithMockUser(roles = "ADMIN")
     void shouldTellWhereToPayOnlyWhenTheAmountIsFinal() throws Exception {
         shopSettingsService.save(new SaveShopSettingsRequest(
-                null, null, null, null, null, null, "Ngân hàng Thử", "0011 2233", "NGUYEN VAN THU", null));
+                null, null, null, null, null, null, null, "Ngân hàng Thử", "0011 2233", "NGUYEN VAN THU", null, null));
         long transfer = placeOrder("session-transfer", PaymentMethod.BANK_TRANSFER);
         long cash = placeOrder("session-cash", PaymentMethod.COD);
 
@@ -442,7 +499,7 @@ class OrderIntegrationTests {
     private long placeOrder(String token, PaymentMethod method) throws Exception {
         addToCart(token, 1);
         return orderId(checkout(token, new CheckoutRequest("Khách Quê", null, "0912345678", "Thôn 1", "Xã Thử", null,
-                "Thanh Hóa", null, method, null, null)));
+                "Thanh Hóa", null, method, null, null, null)));
     }
 
     private ResultActions getOrder(long id) throws Exception {
@@ -452,7 +509,7 @@ class OrderIntegrationTests {
     private long namedOrder(String name, String phone) throws Exception {
         addToCart("session-" + phone, 1);
         return orderId(checkout("session-" + phone, new CheckoutRequest(name, null, phone, "Thôn 1", "Xã Thử", null,
-                "Thanh Hóa", null, PaymentMethod.COD, null, null)));
+                "Thanh Hóa", null, PaymentMethod.COD, null, null, null)));
     }
 
     private ResultActions board(String query, String tab) throws Exception {
@@ -471,8 +528,13 @@ class OrderIntegrationTests {
     }
 
     private static CheckoutRequest request(String phone, String checkoutKey, BigDecimal expectedSubtotal) {
+        return request(phone, checkoutKey, expectedSubtotal, null);
+    }
+
+    private static CheckoutRequest request(
+            String phone, String checkoutKey, BigDecimal expectedSubtotal, CheckoutRequest.BuyNow buyNow) {
         return new CheckoutRequest("Khách Quê", null, phone, "Thôn 1", "Xã Thử", null, "Thanh Hóa",
-                null, PaymentMethod.COD, checkoutKey, expectedSubtotal);
+                null, PaymentMethod.COD, checkoutKey, expectedSubtotal, buyNow);
     }
 
     private void addToCart(String token, int quantity) throws Exception {
@@ -483,7 +545,7 @@ class OrderIntegrationTests {
     }
 
     private ResultActions checkout(String token, CheckoutRequest request) throws Exception {
-        return mockMvc.perform(post("/api/v1/checkout").with(csrf()).header("X-Cart-Token", token)
+        return mockMvc.perform(post("/api/v1/checkout").with(csrf()).header("X-Cart-Token", token == null ? "" : token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)));
     }

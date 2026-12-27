@@ -12,11 +12,21 @@ import vn.homestore.api.shop.api.TransferTarget;
 import vn.homestore.api.shop.domain.ShopSettings;
 import vn.homestore.api.shop.infrastructure.ShopSettingsRepository;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
 public class ShopSettingsService {
+
+    private static final Pattern FACEBOOK_LINK = Pattern.compile(
+            "(?:https?://)?(?:(?:www\\.)?m\\.me/|(?:www\\.|m\\.|web\\.)?(?:facebook|messenger)\\.com/(?:messages/)?(?:t/)?)"
+                    + "(?:profile\\.php\\?id=(?<id>\\d{5,20})(?:&.*)?|(?!profile\\.php)(?<name>[\\w.]{3,60})/?(?:[?#].*)?)",
+            Pattern.CASE_INSENSITIVE);
 
     private final ShopSettingsRepository repository;
     private final ImageStorage imageStorage;
@@ -28,8 +38,9 @@ public class ShopSettingsService {
 
     public PublicShopResponse publicInfo() {
         ShopSettings shop = find();
-        return new PublicShopResponse(shop.getPhone(), shop.getZalo(), shop.getAddress(), shop.getOpeningHours(),
-                shop.getOwnerName(), shop.getTaxCode(), shop.isOrderingOpen());
+        return new PublicShopResponse(shop.getPhone(), shop.getZalo(), shop.getMessengerUrl(),
+                shop.getAddress(), shop.getOpeningHours(),
+                shop.getOwnerName(), shop.getTaxCode(), promisesOf(shop), shop.isOrderingOpen());
     }
 
     public ShopSettingsResponse get() {
@@ -72,9 +83,11 @@ public class ShopSettingsService {
 
         ShopSettings shop = find();
         shop.updateContact(phone(request.phone(), "Số điện thoại"), phone(request.zalo(), "Số Zalo"),
+                messengerUrl(request.messengerUrl()),
                 trimToNull(request.address()), trimToNull(request.openingHours()),
                 trimToNull(request.ownerName()), trimToNull(request.taxCode()));
         shop.updateBank(bankName, accountNumber, accountName, qrUrl);
+        shop.setPromises(promises(request.promises()));
         return toResponse(repository.saveAndFlush(shop));
     }
 
@@ -101,13 +114,39 @@ public class ShopSettingsService {
         return phone;
     }
 
+    /** Takes the address of the page or of its chat, the way it is copied from the browser or the phone. */
+    private static String messengerUrl(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        Matcher link = FACEBOOK_LINK.matcher(value.strip());
+        if (!link.matches()) {
+            throw new InvalidRequestException(
+                    "Link Facebook chưa đúng. Mở trang Facebook của shop rồi chép link dạng facebook.com/ten-trang.");
+        }
+        return "https://m.me/" + (link.group("id") != null ? link.group("id") : link.group("name"));
+    }
+
+    private static String promises(List<String> lines) {
+        return lines == null ? null : trimToNull(lines.stream()
+                .filter(Objects::nonNull)
+                .map(line -> line.strip().replaceAll("\\s+", " "))
+                .filter(line -> !line.isEmpty())
+                .collect(Collectors.joining("\n")));
+    }
+
+    private static List<String> promisesOf(ShopSettings shop) {
+        return shop.getPromises() == null ? List.of() : shop.getPromises().lines().toList();
+    }
+
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static ShopSettingsResponse toResponse(ShopSettings shop) {
-        return new ShopSettingsResponse(shop.getPhone(), shop.getZalo(), shop.getAddress(), shop.getOpeningHours(),
+        return new ShopSettingsResponse(shop.getPhone(), shop.getZalo(), shop.getMessengerUrl(),
+                shop.getAddress(), shop.getOpeningHours(),
                 shop.getOwnerName(), shop.getTaxCode(), shop.getBankName(), shop.getBankAccountNumber(),
-                shop.getBankAccountName(), shop.getTransferQrUrl(), shop.isOrderingOpen());
+                shop.getBankAccountName(), shop.getTransferQrUrl(), promisesOf(shop), shop.isOrderingOpen());
     }
 }

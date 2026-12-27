@@ -12,6 +12,7 @@ import vn.homestore.api.inventory.api.InventoryResponse;
 import vn.homestore.api.inventory.api.UpdateInventoryRequest;
 import vn.homestore.api.inventory.domain.InventoryItem;
 import vn.homestore.api.inventory.infrastructure.InventoryRepository;
+import vn.homestore.api.shop.infrastructure.ShopChangeLog;
 
 import java.util.List;
 
@@ -22,15 +23,18 @@ public class InventoryService {
     private final InventoryRepository inventoryRepository;
     private final ProductVariantRepository productVariantRepository;
     private final EntityManager entityManager;
+    private final ShopChangeLog changeLog;
 
     public InventoryService(
             InventoryRepository inventoryRepository,
             ProductVariantRepository productVariantRepository,
-            EntityManager entityManager
+            EntityManager entityManager,
+            ShopChangeLog changeLog
     ) {
         this.inventoryRepository = inventoryRepository;
         this.productVariantRepository = productVariantRepository;
         this.entityManager = entityManager;
+        this.changeLog = changeLog;
     }
 
     public InventoryResponse getInventoryByVariantId(Long variantId) {
@@ -46,6 +50,20 @@ public class InventoryService {
                 Boolean.TRUE.equals(request.allowBackorder())
         );
         return InventoryResponse.from(inventoryRepository.save(item));
+    }
+
+    /** The same as {@link #updateInventory}, for a person typing a new number: the change goes to the log. */
+    public InventoryResponse updateByHand(Long variantId, UpdateInventoryRequest request) {
+        int before = lockInventoryItem(variantId).getQuantityOnHand();
+        InventoryResponse after = updateInventory(variantId, request);
+        changeLog.stockChanged(variantId, before, after.quantityOnHand());
+        return after;
+    }
+
+    public InventoryResponse adjustByHand(Long variantId, AdjustStockRequest request) {
+        InventoryResponse after = adjustStock(variantId, request);
+        changeLog.stockChanged(variantId, after.quantityOnHand() - request.delta(), after.quantityOnHand());
+        return after;
     }
 
     public InventoryResponse adjustStock(Long variantId, AdjustStockRequest request) {
@@ -64,6 +82,11 @@ public class InventoryService {
         InventoryItem item = lockInventoryItem(variantId);
         item.release(quantity);
         return InventoryResponse.from(inventoryRepository.save(item));
+    }
+
+    /** Makes other buyers of this variant wait until the running transaction ends. */
+    public void lockStock(Long variantId) {
+        lockInventoryItem(variantId);
     }
 
     public InventoryResponse deductStock(Long variantId, int quantity) {
@@ -99,7 +122,7 @@ public class InventoryService {
 
     private InventoryItem getOrCreateInventoryItem(Long variantId) {
         ProductVariant variant = productVariantRepository.findById(variantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Product variant not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Món này không còn bán."));
 
         return inventoryRepository.findByVariantId(variantId)
                 .orElseGet(() -> inventoryRepository.save(new InventoryItem(

@@ -88,17 +88,23 @@ WEB_GIA_DUNG/
 | Thêm / sửa endpoint | `<context>/api/<X>Controller.java` | **Phải** khai báo trong `SecurityConfig.java:110-127`, nếu không sẽ bị 403 |
 | Sửa business rule | `<context>/application/<X>Service.java` | Giữ `@Transactional` |
 | Thêm / đổi trạng thái | `<context>/domain/<X>.java` + enum | Enum ⇒ **thêm migration** sửa CHECK constraint |
-| Thêm / sửa DB | `db/migration/V22__<ten>.sql` | Version kế tiếp là **22**. **Không** sửa V1–V21 |
+| Thêm / sửa DB | `db/migration/V27__<ten>.sql` | Version kế tiếp là **27**. **Không** sửa V1–V26 |
 | Đổi câu trả lời API | `<context>/api/<X>Response.java` | Kiểm tra frontend có đọc field đó không |
 | Đổi phân quyền | `identity/security/SecurityConfig.java` | Thứ tự matcher quan trọng — cái nào khớp trước thắng |
+| Thêm một phần giao cho nhân viên | `identity/domain/StaffPart.java`, migration sửa CHECK của `staff_parts`, `SecurityConfig.java` | Frontend: `lib/auth/types.ts`, `lib/config/admin-navigation.ts`, `features/admin/staff/model/staff-parts.ts` |
+| Ghi thêm loại việc vào nhật ký | `shop/domain/ShopChangeKind.java`, `shop/infrastructure/ShopChangeLog.java`, migration sửa CHECK | Hiển thị ở `features/admin/changes/` |
 | Đổi format lỗi | `common/error/GlobalExceptionHandler.java` | Phải trả `application/problem+json` |
 | Đổi port / DB URL | `application.yaml` | Sửa cả frontend nếu đổi port |
 | Đổi cách sinh slug | `common/text/SlugNormalizer.java` | Bỏ dấu tiếng Việt, dùng cho cả category/brand/product |
 | Màn đăng món của chủ shop | `catalog/goods/application/GoodsService.java`; giao diện ở `features/admin/goods/` | Một lời gọi lưu cả món, loại, số lượng, ảnh |
 | Cách hiểu câu tìm kiếm | `catalog/product/application/ShoppingQuery.java`, `ProductFinder.java` | Thêm câu thử vào `ShoppingQueryTests` |
 | Giá khách trả, đợt giảm giá | `catalog/promotion/application/PriceService.java` **và** hằng `OFFER` trong `ProductSearchRepository.java` | Hai nơi phải cùng quy tắc; `PromotionIntegrationTests` so cả hai |
+| Thông số hỏi sẵn khi đăng món, giá trị ví dụ | `catalog/goods/application/SpecService.java`, `catalog/goods/infrastructure/SpecRepository.java` | Danh sách theo nhóm sửa ở trang quản trị Danh mục |
+| Ảnh giữa bài viết và phần giới thiệu món | `common/text/PictureText.java` **và** `readBody()` ở frontend | Hai nơi phải đọc giống nhau |
 | Cách gợi ý hàng bán chậm | `catalog/promotion/infrastructure/PromotionGoodsRepository.java` | |
 | Cách tìm hashtag, món, chuyên mục của bài | `content/article/application/ArticleReader.java` | Thêm câu thử vào `ArticleReaderTests` |
+| Cách xếp trang tin | `content/article/application/NewsService.java`, `content/article/infrastructure/ArticleRankRepository.java` | Giao diện ở `features/articles/components/news-front.tsx` |
+| Cỡ ảnh, độ nén, WebP | `catalog/media/application/ImageStorage.java` | Địa chỉ ảnh ở frontend lấy qua `lib/picture-size.ts` |
 | Sửa trạng thái đơn hàng | `order/application/OrderService.java:167-184` | ⚠️ Chưa có state machine — xem `DOMAIN.md` mục 6 |
 
 ### 3.2 Frontend
@@ -107,6 +113,11 @@ WEB_GIA_DUNG/
 |---|---|---|
 | Đổi API backend mà frontend gọi | `<feature>/data/<feature>-api.ts` | Prefix `/api/backend/v1/...` (client) hoặc `${HOMESTORE_API_ORIGIN}/api/v1/...` (server) |
 | Số điện thoại, địa chỉ, mã QR, bật tắt nhận đơn | Không sửa code: trang `/admin/shop` | Giao diện đọc qua `features/shop/data/public-shop.ts` |
+| Bật tắt, đổi thứ tự các phần ở trang chủ, ghim nhóm hàng, ngưỡng bán chạy | Không sửa code: trang `/admin/homepage` | Cách tính nằm ở `content/home/application/HomeService.java` |
+| Thêm người làm, giao việc, khóa, cấp lại mật khẩu | Không sửa code: trang `/admin/staff` | Chỉ chủ shop mở được |
+| Menu quản trị, mục nào cần quyền nào | `src/lib/config/admin-navigation.ts` | Chỉ là ẩn hiện; quyền thật ở `SecurityConfig.java` |
+| 16 ô danh mục nhanh | `src/features/catalog/model/home-groups.ts` | Ảnh và banner của nhóm sửa ở trang quản trị Danh mục |
+| Nút giỏ, Mua ngay trên thẻ món | `src/features/cart/components/buy-buttons.tsx` | Mua ngay mở `/checkout?mua=&sl=`, không thêm vào giỏ |
 | Thêm ảnh banner có sẵn | `public/anh-banner/` và `features/admin/banners/model/stock-pictures.ts` | Hai tệp mỗi ảnh: máy tính 5:2, điện thoại 4:3 |
 | Tiêu đề, mô tả, ảnh chia sẻ của trang | `src/lib/seo.ts` (`pageInfo()`) | Ảnh chung của shop: `public/chia-se.jpg`, 1200×630 |
 | Thêm trang mới | `src/app/<group>/<route>/page.tsx` | Storefront → trong `(storefront)/` để có header/footer |
@@ -229,7 +240,7 @@ Cần JDK **17**. Nếu `java -version` không ra 17, backend không build đư�
 | Phí vận chuyến, mã giảm giá | Chưa có — luôn bằng 0 |
 | Upload ảnh thật | Chưa có — `/admin/media` chỉ hiển thị giao diện |
 | Quên / đặt lại mật khẩu | Chưa có — form giả, không gửi email |
-| Quản lý trang chủ / cài đặt | Lưu trong localStorage của trình duyệt, **không** lưu server |
+| Cài đặt thanh toán | Lưu trong localStorage của trình duyệt, **không** lưu server |
 | Danh sách yêu thích, sổ địa chỉ | Cũng lưu localStorage |
 | Dữ liệu mẫu | Không có. Fixtures trong code chỉ để dựng giao diện |
 | Test frontend | Không có test nào |

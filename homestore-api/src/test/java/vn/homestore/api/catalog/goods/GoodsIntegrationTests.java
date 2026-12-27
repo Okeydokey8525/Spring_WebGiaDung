@@ -57,6 +57,7 @@ class GoodsIntegrationTests {
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private InventoryService inventoryService;
     @Autowired private EntityManager entityManager;
+    @org.springframework.beans.factory.annotation.Value("${homestore.media.directory}") private java.nio.file.Path mediaDirectory;
 
     private final ObjectMapper json = JsonMapper.builder().build();
     private MockMvc mockMvc;
@@ -177,6 +178,116 @@ class GoodsIntegrationTests {
     }
 
     @Test
+    void shouldShowThePictureOfTheChosenKind() throws Exception {
+        String shared = upload(picture(300, 300, "jpg"));
+        String red = upload(picture(301, 300, "jpg"));
+        Map<String, Object> redKind = kind(null, "Đỏ", 45_000, 5);
+        redKind.put("images", List.of(red));
+        Map<String, Object> form = form("Hũ gạo", redKind, kind(null, "Vàng", 45_000, 5));
+        form.put("images", List.of(shared, red));
+
+        String created = body(create(form).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kinds[0].images", contains(red)))
+                .andExpect(jsonPath("$.kinds[1].images").isEmpty()));
+        int redId = JsonPath.read(created, "$.kinds[0].id");
+        publicDetail("hu-gao")
+                .andExpect(jsonPath("$.media[0].variantId").isEmpty())
+                .andExpect(jsonPath("$.media[1].variantId").value(redId));
+
+        Map<String, Object> yellow = kind(JsonPath.read(created, "$.kinds[1].id"), "Vàng", 45_000, 5);
+        yellow.put("quantitySeen", 5);
+        form = form("Hũ gạo", yellow);
+        form.put("images", List.of(shared, red));
+        update(id(created), form).andExpect(status().isOk());
+        publicDetail("hu-gao").andExpect(jsonPath("$.media[1].variantId").isEmpty());
+
+        redKind.put("id", null);
+        Map<String, Object> same = kind(null, "Xanh", 45_000, 5);
+        same.put("images", List.of(red));
+        form = form("Hũ muối", redKind, same);
+        form.put("images", List.of(red));
+        create(form).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail", containsString("một loại")));
+    }
+
+    @Test
+    void shouldKeepSpecsInTheOrderTheyWereTyped() throws Exception {
+        Map<String, Object> form = form("Chảo gang", kind(null, null, 45_000, 5));
+        form.put("specs", List.of(spec("Qz màu:", "Đen"), spec("Qz mẫu", " Có  hai tay cầm "), spec("Qz cỡ", "30×40 cm")));
+        String created = body(create(form).andExpect(status().isCreated()));
+        publicDetail("chao-gang")
+                .andExpect(jsonPath("$.attributes[*].name", contains("Qz màu", "Qz mẫu", "Qz cỡ")))
+                .andExpect(jsonPath("$.attributes[1].values[0].value").value("Có hai tay cầm"));
+
+        Map<String, Object> kind = kind(JsonPath.read(created, "$.kinds[0].id"), null, 45_000, 5);
+        kind.put("quantitySeen", 5);
+        form = form("Chảo gang", kind);
+        form.put("specs", List.of(spec("Qz cỡ", "30-40 cm"), spec("Qz màu", "Đen")));
+        update(id(created), form).andExpect(status().isOk())
+                .andExpect(jsonPath("$.specs[*].name", contains("Qz cỡ", "Qz màu")))
+                .andExpect(jsonPath("$.specs[*].value", contains("30-40 cm", "Đen")));
+
+        form.remove("specs");
+        update(id(created), form).andExpect(jsonPath("$.specs", hasSize(2)));
+        form.put("specs", List.of(spec("Qz cỡ", "1"), spec("Qz cỡ ", "2")));
+        update(id(created), form).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("hai lần")));
+        form.put("specs", List.of());
+        update(id(created), form).andExpect(jsonPath("$.specs").isEmpty());
+    }
+
+    @Test
+    void shouldSuggestSpecsFromTheParentCategoryAndFromSimilarGoods() throws Exception {
+        Category pans = new Category("Chảo", "g-chao");
+        pans.setParentId(categoryId);
+        Long panId = categoryRepository.saveAndFlush(pans).getId();
+        saveCategorySpecs(categoryId, "Qz chất liệu", "Qz bếp dùng được").andExpect(status().isOk());
+
+        categoryId = panId;
+        Map<String, Object> form = form("Chảo gang", kind(null, null, 45_000, 5));
+        form.put("specs", List.of(spec("Qz chất liệu", "Gang"), spec("Qz đường kính", "34 cm")));
+        create(form).andExpect(status().isCreated());
+        entityManager.flush();
+
+        suggestSpecs(panId)
+                .andExpect(jsonPath("$[*].name", contains("Qz chất liệu", "Qz bếp dùng được", "Qz đường kính")))
+                .andExpect(jsonPath("$[0].values", contains("Gang")))
+                .andExpect(jsonPath("$[1].values").isEmpty());
+
+        saveCategorySpecs(panId, "Qz nặng").andExpect(jsonPath("$.names", contains("Qz nặng")));
+        suggestSpecs(panId).andExpect(jsonPath("$[0].name").value("Qz nặng"));
+        saveCategorySpecs(panId, "1", "2", "3", "4", "5", "6", "7").andExpect(status().isBadRequest());
+        saveCategorySpecs(0L, "Qz nặng").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldOfferValuesFromTheSameCategoryBeforeMoreCommonOnesElsewhere() throws Exception {
+        long towelId = categoryId;
+        categoryId = categoryRepository.saveAndFlush(new Category("Dao kéo", "g-dao-keo")).getId();
+        for (String name : List.of("Kéo to", "Kéo nhỏ")) {
+            Map<String, Object> scissors = form(name, kind(null, null, 30_000, 5));
+            scissors.put("specs", List.of(spec("Qz chất liệu", "Inox")));
+            create(scissors).andExpect(status().isCreated());
+        }
+        categoryId = towelId;
+        Map<String, Object> towel = form("Khăn mặt", kind(null, null, 10_000, 5));
+        towel.put("specs", List.of(spec("Qz chất liệu", "Sợi bông")));
+        create(towel).andExpect(status().isCreated());
+        entityManager.flush();
+
+        suggestSpecs(towelId).andExpect(jsonPath("$[0].values", contains("Sợi bông", "Inox")));
+    }
+
+    @Test
+    void shouldRefuseADescriptionWithAPictureTheShopDoesNotHave() throws Exception {
+        Map<String, Object> form = form("Khăn mặt", kind(null, null, 10_000, 5));
+        form.put("description", "Khăn mềm.\n\n![](/media/" + "0".repeat(32) + "-1200.jpg)");
+        create(form).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail", containsString("chưa tải lên")));
+
+        form.put("description", "Khăn mềm.\n\n![Góc khăn](" + upload(picture(300, 200, "jpg")) + ")");
+        create(form).andExpect(status().isCreated());
+    }
+
+    @Test
     void shouldHideGoodsFromCustomersAndShowThemAgain() throws Exception {
         String created = body(create(form("Đèn ngủ", kind(null, null, 80_000, 5))));
 
@@ -234,6 +345,35 @@ class GoodsIntegrationTests {
     }
 
     @Test
+    void shouldStoreWebpAndKeepOneJpegForSharing() throws Exception {
+        String url = upload(picture(1600, 800, "jpg"));
+
+        assertThat(url).endsWith("-1200.webp");
+        assertThat(size(url.replace(".webp", ".jpg"))).containsExactly(1200, 600);
+        mockMvc.perform(get(url.replace("/media/", "/api/v1/images/").replace("-1200.webp", "-600.jpg")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldServeOldJpegPicturesAsWebp() throws Exception {
+        String key = java.util.UUID.randomUUID().toString().replace("-", "");
+        java.nio.file.Files.createDirectories(mediaDirectory);
+        for (int size : new int[]{1200, 600, 200}) {
+            java.nio.file.Files.write(mediaDirectory.resolve(key + "-" + size + ".jpg"), picture(size, size / 2, "jpg"));
+        }
+
+        assertThat(size("/media/" + key + "-600.webp")).containsExactly(600, 300);
+        assertThat(size("/media/" + key + "-600.jpg")).containsExactly(600, 300);
+        assertThat(java.nio.file.Files.exists(mediaDirectory.resolve(key + "-600.webp"))).isTrue();
+
+        // An article or product saved before WebP still names the JPEG file.
+        Map<String, Object> form = form("Khăn qz", kind(null, null, 20_000, 3));
+        form.put("images", List.of("/media/" + key + "-1200.jpg"));
+        form.put("description", "Khăn.\n\n![](/media/" + key + "-1200.jpg)");
+        create(form).andExpect(status().isCreated());
+    }
+
+    @Test
     void shouldRefuseFilesThatAreNotPhotos() throws Exception {
         byte[] svg = "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>".getBytes();
         for (byte[] bytes : List.of(svg, new byte[0], picture(50, 50, "gif"))) {
@@ -256,6 +396,8 @@ class GoodsIntegrationTests {
     @WithAnonymousUser
     void shouldKeepOwnerScreensPrivate() throws Exception {
         mockMvc.perform(get("/api/v1/admin/goods")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/categories/1/spec-suggestions")).andExpect(status().isUnauthorized());
+        saveCategorySpecs(1L, "Qz").andExpect(status().isUnauthorized());
         mockMvc.perform(multipart("/api/v1/admin/images")
                 .file(new MockMultipartFile("file", picture(50, 50, "jpg"))).with(csrf())).andExpect(status().isUnauthorized());
     }
@@ -277,6 +419,26 @@ class GoodsIntegrationTests {
         kind.put("price", price);
         kind.put("quantity", quantity);
         return kind;
+    }
+
+    private static Map<String, String> spec(String name, String value) {
+        return Map.of("name", name, "value", value);
+    }
+
+    private ResultActions saveCategorySpecs(Long category, String... names) throws Exception {
+        return mockMvc.perform(put("/api/v1/admin/categories/{id}/specs", category).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("names", names))));
+    }
+
+    private ResultActions suggestSpecs(Long category) throws Exception {
+        return mockMvc.perform(get("/api/v1/admin/categories/{id}/spec-suggestions", category)).andExpect(status().isOk());
+    }
+
+    /** Starts from the database, like a new visitor. */
+    private ResultActions publicDetail(String slug) throws Exception {
+        entityManager.flush();
+        entityManager.clear();
+        return mockMvc.perform(get("/api/v1/products/{slug}", slug)).andExpect(status().isOk());
     }
 
     private ResultActions create(Map<String, Object> form) throws Exception {
@@ -308,7 +470,7 @@ class GoodsIntegrationTests {
     private int[] size(String url) throws Exception {
         byte[] bytes = mockMvc.perform(get(url.replace("/media/", "/api/v1/images/")))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(content().contentType(url.endsWith(".webp") ? "image/webp" : "image/jpeg"))
                 .andExpect(header().string("Cache-Control", containsString("immutable")))
                 .andReturn().getResponse().getContentAsByteArray();
         BufferedImage picture = ImageIO.read(new ByteArrayInputStream(bytes));

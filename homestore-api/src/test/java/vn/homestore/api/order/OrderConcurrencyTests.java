@@ -110,6 +110,28 @@ class OrderConcurrencyTests {
     }
 
     @Test
+    void shouldCreateOneOrderWhenBuyNowIsSentRepeatedly() throws Exception {
+        stock(10);
+        String key = UUID.randomUUID().toString();
+
+        List<OrderResponse> orders = checkoutTogether(i -> null, i -> key, new CheckoutRequest.BuyNow(variant.getId(), 2));
+
+        assertThat(orders).hasSize(THREADS);
+        assertThat(orders).extracting(OrderResponse::orderNumber).containsOnly(orders.get(0).orderNumber());
+        assertThat(currentStock()).isEqualTo(8);
+    }
+
+    @Test
+    void shouldSellTheLastItemOnlyOnceWhenSeveralBuyNow() throws Exception {
+        stock(1);
+
+        List<OrderResponse> orders = checkoutTogether(i -> null, i -> null, new CheckoutRequest.BuyNow(variant.getId(), 1));
+
+        assertThat(orders).hasSize(1);
+        assertThat(currentStock()).isZero();
+    }
+
+    @Test
     void shouldLetSeveralNewGuestsAddToTheirCartsAtOnce() throws Exception {
         stock(100);
         int guests = 24;
@@ -141,6 +163,14 @@ class OrderConcurrencyTests {
             java.util.function.IntFunction<String> token,
             java.util.function.IntFunction<String> key
     ) throws InterruptedException {
+        return checkoutTogether(token, key, null);
+    }
+
+    private List<OrderResponse> checkoutTogether(
+            java.util.function.IntFunction<String> token,
+            java.util.function.IntFunction<String> key,
+            CheckoutRequest.BuyNow buyNow
+    ) throws InterruptedException {
         CountDownLatch start = new CountDownLatch(1);
         List<OrderResponse> created = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
@@ -148,7 +178,7 @@ class OrderConcurrencyTests {
             List<Future<OrderResponse>> futures = IntStream.range(0, THREADS).mapToObj(i -> pool.submit(() -> {
                 start.await();
                 return orderService.checkout(token.apply(i), null, new CheckoutRequest("Khách", null, "0912345678",
-                        "Thôn 1", "Xã Thử", null, "Thanh Hóa", null, PaymentMethod.COD, key.apply(i), null));
+                        "Thôn 1", "Xã Thử", null, "Thanh Hóa", null, PaymentMethod.COD, key.apply(i), null, buyNow));
             })).toList();
             start.countDown();
             for (Future<OrderResponse> future : futures) {

@@ -11,11 +11,17 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import vn.homestore.api.catalog.category.api.CategoryResponse;
 import vn.homestore.api.catalog.category.api.CreateCategoryRequest;
 import vn.homestore.api.catalog.category.api.UpdateCategoryRequest;
 import vn.homestore.api.catalog.category.infrastructure.CategoryRepository;
+import vn.homestore.api.catalog.media.application.ImageStorage;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -44,6 +50,9 @@ class CategoryIntegrationTests {
 
     @Autowired
     private RequestCorrelationFilter correlationFilter;
+
+    @Autowired
+    private ImageStorage imageStorage;
 
     @BeforeEach
     void setUp() {
@@ -276,6 +285,75 @@ class CategoryIntegrationTests {
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Inactive Cat"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldKeepPicturesWhenTheRestIsEdited() throws Exception {
+        String photo = photo();
+        CategoryResponse category = createCategory("Nấu thử", null, null, true);
+
+        savePictures(category.id(), "{\"imageUrl\": \"%1$s\", \"bannerUrl\": \"%1$s\", \"bannerPhoneUrl\": \"%1$s\"}"
+                .formatted(photo)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/admin/categories/" + category.id()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateCategoryRequest(
+                                "Nấu thử", null, null, "Chảo và nồi", photo, 0, true, null, null))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerUrl").value(photo));
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[0].description").value("Chảo và nồi"))
+                .andExpect(jsonPath("$[0].imageUrl").value(photo))
+                .andExpect(jsonPath("$[0].bannerPhoneUrl").value(photo));
+
+        savePictures(category.id(), "{\"bannerUrl\": \"" + photo + "\"}").andExpect(status().isBadRequest());
+        savePictures(category.id(), "{\"imageUrl\": \"https://example.com/a.jpg\"}").andExpect(status().isBadRequest());
+        savePictures(category.id(), "{}").andExpect(jsonPath("$.imageUrl").isEmpty())
+                .andExpect(jsonPath("$.bannerUrl").isEmpty());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void shouldBorrowThePictureOfTheNewestGoodsUntilTheOwnerChoosesOne() throws Exception {
+        CategoryResponse root = createCategory("Nhóm thử", null, null, true);
+        CategoryResponse child = createCategory("Loại thử", null, root.id(), true);
+        String older = photo();
+        String newer = photo();
+        addGoods("Qz món cũ", child.id(), older);
+        addGoods("Qz món mới", child.id(), newer);
+
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[0].imageUrl").value(newer))
+                .andExpect(jsonPath("$[0].children[0].imageUrl").value(newer));
+
+        savePictures(root.id(), "{\"imageUrl\": \"" + older + "\"}").andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[0].imageUrl").value(older))
+                .andExpect(jsonPath("$[0].children[0].imageUrl").value(newer));
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void shouldKeepPicturesFromCustomers() throws Exception {
+        savePictures(1L, "{}").andExpect(status().isForbidden());
+    }
+
+    private String photo() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(50, 20, BufferedImage.TYPE_INT_RGB), "jpg", bytes);
+        return imageStorage.save(bytes.toByteArray());
+    }
+
+    private void addGoods(String name, Long categoryId, String photo) throws Exception {
+        mockMvc.perform(post("/api/v1/admin/goods").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
+                {"name": "%s", "categoryId": %d, "onSale": true, "images": ["%s"],
+                 "kinds": [{"price": 10000, "quantity": 5, "images": []}]}""".formatted(name, categoryId, photo)))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    private ResultActions savePictures(Long id, String form) throws Exception {
+        return mockMvc.perform(put("/api/v1/admin/categories/" + id + "/pictures").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(form));
     }
 
     private CategoryResponse createCategory(String name, Long parentId) throws Exception {

@@ -1,6 +1,8 @@
 import { adminRequest } from '@/features/admin/request';
 
 export type BannerStatus = 'SHOWING' | 'COMING' | 'ENDED';
+/** MAIN: banner lớn ở giữa. SIDE: banner đứng, bên trái hoặc bên phải banner lớn. */
+export type BannerPlace = 'MAIN' | 'SIDE';
 
 interface BannerBase {
   title: string;
@@ -10,6 +12,7 @@ interface BannerBase {
   categoryId: number | null;
   productId: number | null;
   opensDiscounts: boolean;
+  place: BannerPlace;
   startsOn: string;
   /** null: hiện tới khi gỡ. */
   endsOn: string | null;

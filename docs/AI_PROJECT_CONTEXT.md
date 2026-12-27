@@ -34,23 +34,22 @@ Bối cảnh: dự án dùng tiếng Việt cho toàn bộ UI và một phần m
 | Upload file thật | `admin/media/page.tsx:46` input `disabled`; `product_media.url` là chuỗi do client gửi (`CreateProductMediaRequest`) |
 | Wishlist server-side | `wishlist-context.tsx:26` localStorage |
 | Địa chỉ server-side | `customer-address-manager.tsx:38` localStorage |
-| Homepage section server-side | `admin-homepage-sections-manager.tsx:58` localStorage |
 | Quên mật khẩu / reset mật khẩu | `forgot-password/page.tsx:18`, `reset-password/page.tsx:32` — `setTimeout` giả. **Backend không có endpoint nào** |
-| Đa tenant / multi-branch | Không có cột tenant/branch nào trong 22 bảng |
+| Đa tenant / multi-branch | Không có cột tenant/branch nào trong 29 bảng |
 | CI/CD, Dockerfile | `.github/` không tồn tại; không có `Dockerfile` nào |
 | Test frontend | `package.json:5-13` không có script `test`, devDependencies không có test runner |
 
 ## 4. Vai trò / actor
 
-Chỉ có 2 role (`identity/domain/UserRole.java:3-6`):
+Có 3 role (`identity/domain/UserRole.java`):
 
 | Role | Nguồn | Phạm vi |
 |---|---|---|
 | `CUSTOMER` | `AuthService.java:51` — mọi đăng ký đều là CUSTOMER | Storefront + `/account` + `/cart` + `/checkout` + `/orders/my-orders` |
-| `ADMIN` | `SecurityConfig.java:125` `hasRole("ADMIN")` | `/api/v1/admin/**` |
+| `STAFF` | Chủ shop tạo ở `/admin/staff` | Các phần được giao (`StaffPart`): đơn hàng, khách hàng, hàng hóa, danh mục, tin tức, banner, giảm giá, số liệu |
+| `ADMIN` | Tài khoản đầu tiên từ `ADMIN_EMAIL`, hoặc chủ shop tạo thêm | Toàn bộ `/api/v1/admin/**` |
 
-> `docs/backend-architecture.md:42` nói "Future security roles likely include: `CUSTOMER`, `STAFF`, `ADMIN`" —
-> **`STAFF` không tồn tại**. Đây là claim lỗi thời.
+> `STAFF` có từ 2026-12-26 (V26).
 
 ## 5. Module lớn
 
@@ -77,7 +76,7 @@ flowchart TD
     V -->|fail| G[GlobalExceptionHandler<br/>→ problem+json]
     V -->|ok| SV[Service<br/>application/]
     SV --> RP[Repository<br/>infrastructure/]
-    RP --> DB[(SQL Server<br/>22 bảng)]
+    RP --> DB[(SQL Server<br/>29 bảng)]
     DB --> RP
     RP --> SV
     SV --> D[Response DTO record]
@@ -125,7 +124,7 @@ gọi `inventoryService.adjustStock(variantId, new AdjustStockRequest(quantity))
 
 Token đến từ header `X-Cart-Token` → cookie `HOMESTORE_CART_TOKEN` → UUID mới (`CartController.java:98-122`).
 
-## 8. Domain model (22 bảng)
+## 8. Domain model (29 bảng)
 
 ```mermaid
 erDiagram
@@ -134,8 +133,15 @@ erDiagram
     categories ||--o{ banners : FK_banners_category
     products ||--o{ banners : FK_banners_product
     articles ||--o{ article_tags : FK_article_tags_article
+    articles ||--o{ article_views : FK_article_views_article
+    user_accounts ||--o{ staff_parts : FK_staff_parts_user
+    user_accounts ||--o{ shop_changes : FK_shop_changes_actor
     promotions ||--o{ promotion_prices : FK_promotion_prices_promotion
     product_variants ||--o{ promotion_prices : FK_promotion_prices_variant
+    categories ||--o{ category_attributes : FK_category_attributes_category
+    attributes ||--o{ category_attributes : FK_category_attributes_attribute
+    products ||--o{ product_views : FK_product_views_product
+    categories ||--o| home_groups : FK_home_groups_category
     brands ||--o{ products : FK_products_brand
     products ||--o{ product_variants : FK_product_variants_product
     products ||--o{ product_media : FK_product_media_product
@@ -158,7 +164,7 @@ erDiagram
 ```
 
 **Quan sát quan trọng:** mọi FK đều `ON DELETE NO ACTION` hoặc `SET NULL` — **không FK nào `ON DELETE CASCADE` trừ**
-`FK_cart_items_cart`, `FK_order_items_order` và `FK_article_tags_article`. Sản phẩm/variant **không bao giờ bị xoá cứng** khi còn tham chiếu.
+`FK_cart_items_cart`, `FK_order_items_order`, `FK_article_tags_article` và `FK_article_views_article`. Sản phẩm/variant **không bao giờ bị xoá cứng** khi còn tham chiếu.
 
 ## 9. Database tổng quan
 

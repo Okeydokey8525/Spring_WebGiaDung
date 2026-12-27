@@ -1,13 +1,13 @@
 # AI_CURRENT_STATE
 
 > **File dynamic.** Cập nhật mỗi khi có thay đổi quan trọng.
-> Lần verify cuối: **2026-12-24**, trên working tree chưa commit (nền là `main` @ `b90d566`).
+> Lần verify cuối: **2026-12-27**, trên working tree chưa commit (nền là `main` @ `40e367f`).
 
 ## 1. Milestone hiện tại
 
 Dự án đang chuyển thành web bán hàng thật cho shop **Gia Dụng Trâm Anh**.
 Thứ tự việc nằm ở [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md). Giai đoạn 1 (sửa nền) đã xong;
-giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng, đơn hàng, số liệu; trang danh mục, hãng, khách hàng trong quản trị còn giao diện cũ. Chưa có CI, chưa sẵn sàng production.
+giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chính sách chờ chủ shop; giai đoạn 3 đang làm: đã có đăng món, tải ảnh, danh sách hàng, đơn hàng, số liệu, danh mục, hãng, khách hàng, tài khoản người làm, nhật ký. Chưa có CI, chưa sẵn sàng production.
 
 ## 2. Kết quả validation — ĐO THẬT
 
@@ -17,16 +17,16 @@ giai đoạn 2 (trang khách kiểu "Làn đi chợ") xong trừ các trang chí
 
 | Lệnh | Kết quả | Ghi chú |
 |---|---|---|
-| `.\mvnw.cmd -B -o test` | **315/315 PASS** (2026-12-24) | SQL Server Docker, database riêng `HomeStoreTestDb` |
+| `.\mvnw.cmd -B -o test` | **411/411 PASS** (2026-12-27) | SQL Server Docker, database riêng `HomeStoreTestDb` |
 | `infrastructure\bootstrap.ps1` | **PASS** trên máy trống và khi chạy lại | Tạo cả `HomeStoreDb` và `HomeStoreTestDb` |
 
 ### 2.2 Frontend
 
 | Lệnh | Kết quả | Chi tiết |
 |---|---|---|
-| `npm run typecheck` | **PASS** | 2026-12-24 |
-| `npm run build` | **PASS** | 2026-12-24 |
-| `npm run lint` | **FAIL** | 9 errors, 3 warnings; đều có từ trước |
+| `npm run typecheck` | **PASS** | 2026-12-27 |
+| `npm run build` | **PASS** | 2026-12-27 |
+| `npm run lint` | **FAIL** | 8 errors, 3 warnings; đều có từ trước |
 | `npm run format:check` | **NOT VERIFIED** | Chưa chạy |
 
 Ngày 2026-12-24, thử bằng Edge thật ở 360, 390, 820 và 1440: đăng nhập, đăng món kèm 2 ảnh, tải lại trang giữa chừng, bấm Đăng ba lần, thêm loại,
@@ -59,7 +59,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 
 | # | Hạng mục | Bằng chứng | Test cover |
 |---|---|---|---|
-| 1 | Flyway foundation, 21 migration, tách credential | `db/migration/V1..V21`, `application.yaml:16-24` | — |
+| 1 | Flyway foundation, 26 migration, tách credential | `db/migration/V1..V26`, `application.yaml:16-24` | — |
 | 2 | Category phân cấp + chặn cycle | `CategoryService.validateNoCycle()` `:231-254` | `CategoryIntegrationTests` (16) |
 | 3 | Brand + validate website URL | `BrandService.validateWebsiteUrl()` `:170-191` | `BrandIntegrationTests` (20) |
 | 4 | Attribute + AttributeValue | `AttributeService` | `AttributeIntegrationTests` (24) |
@@ -83,20 +83,27 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 22 | Tìm theo giá, sửa chữ gõ sai, món gần nhất, gợi ý theo món đã xem | `ShoppingQuery`, `ProductFinder`, `SpellingGuess`, `ProductSearchRepository.findNearest()`, `features/catalog/model/search-reading.ts` | `ShoppingQueryTests` (34), `ProductSearchIntegrationTests` (14) |
 | 23 | Tin tức: hẹn ngày, tự tìm hashtag và món trong bài | `content/article/`, `features/admin/articles/`, `features/articles/`, `app/(storefront)/news/` | `ArticleReaderTests` (7), `ArticleIntegrationTests` (7) |
 | 24 | 8 ảnh banner có sẵn | `public/anh-banner/`, `features/admin/banners/model/stock-pictures.ts` | — |
-| 25 | Ảnh giữa bài, chuyên mục | `ArticleBody`, `ArticleTopic`, `features/admin/articles/components/body-editor.tsx` | `ArticleIntegrationTests` (9), `ArticleReaderTests` (8) |
+| 25 | Ảnh giữa bài, chuyên mục | `PictureText`, `ArticleTopic`, `features/admin/articles/components/body-editor.tsx` | `ArticleIntegrationTests` (9), `ArticleReaderTests` (8) |
 | 26 | Thông tin shop, mã QR nhận tiền, công tắc đặt hàng | `shop/`, `features/admin/shop/`, `features/shop/`, `features/order/components/transfer-card.tsx` | `ShopSettingsIntegrationTests` (5), `OrderIntegrationTests` (17) |
 | 27 | Đợt giảm giá, gợi ý hàng bán chậm, bài đăng Facebook | `catalog/promotion/`, `features/admin/promotions/`, `features/promotions/` | `PromotionIntegrationTests` (11), `ShoppingQueryTests` (42) |
 | 28 | Phần cho Google và Facebook | `lib/seo.ts`, `app/{robots,sitemap}.ts`, `components/seo/json-ld.tsx`, `features/catalog/model/product-json-ld.ts` | — |
+| 29 | Trang chi tiết món, thông số theo nhóm hàng, ảnh theo loại, lời cam kết | `catalog/goods/application/SpecService.java`, `features/product-detail/`, `features/admin/goods/components/{spec-fields,kind-photos,category-chips}.tsx` | `GoodsIntegrationTests` (19), `ShopSettingsIntegrationTests` |
+| 30 | Mua ngay không qua giỏ | `OrderService.checkout()`, `CheckoutController`, `features/checkout/`, `features/cart/components/{buy-buttons,kind-picker}.tsx` | `OrderIntegrationTests` (19) |
+| 31 | Trang chủ theo nhóm hàng, ảnh và banner danh mục, nút hỗ trợ | `components/home/`, `features/catalog/model/home-groups.ts`, `components/layout/support-button.tsx`, `features/admin/taxonomy/components/category-form.tsx` | `CategoryIntegrationTests` (19) |
+| 32 | Trang chủ do máy chủ xếp: bật tắt và đổi thứ tự các phần, ghim nhóm, bán chạy theo ngưỡng, đếm lượt xem; banner lớn và banner đứng hai bên; menu danh mục hai cột | `content/home/`, `features/admin/home/`, `features/home/`, `components/home/{use-rail,best-sellers}`, `components/layout/category-menu.tsx` | `HomeIntegrationTests` (11), `BannerIntegrationTests` (7) |
+| 33 | Ảnh WebP, trang tin kiểu tạp chí có tìm bài và đếm lượt đọc, form danh mục có ảnh, trang Hãng và Khách hàng cho điện thoại | `catalog/media/application/ImageStorage.java`, `content/article/application/NewsService.java`, `features/articles/`, `features/admin/{taxonomy,customers}/` | `NewsIntegrationTests` (7), `GoodsIntegrationTests` (21) |
+| 34 | Tài khoản người làm, phân quyền theo phần, bắt đổi mật khẩu tạm, giới hạn đăng nhập sai, khóa có tác dụng ngay | `identity/application/StaffService.java`, `identity/security/{SecurityConfig,SignedInUser,ActiveAccountFilter,LoginLimiter}.java`, `features/admin/staff/`, `components/admin/admin-shell.tsx` | `StaffIntegrationTests` (52), `LoginLimiterTests` (3) |
+| 35 | Nhật ký sửa giá, số lượng, hủy đơn, giảm giá; khách gộp theo số điện thoại | `shop/infrastructure/ShopChangeLog.java`, `order/infrastructure/BuyerRepository.java`, `features/admin/{changes,customers}/` | `ShopChangesAndBuyersTests` (7) |
 
 ## 4. Đang dở / chưa hoàn chỉnh
 
 | # | Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|---|
-| 1 | `/admin` auth guard | **Chỉ client-side** | `admin-shell.tsx` ẩn nội dung khi không phải ADMIN; dữ liệu do server chặn |
+| 1 | `/admin` auth guard | **Chỉ client-side** | `admin-shell.tsx` ẩn nội dung khi không phải người của shop hoặc phần đó chưa được giao; dữ liệu do server chặn |
 | 2 | `/admin/media` | **UI tĩnh, đã bỏ khỏi menu**; ảnh tải ngay ở trang đăng món | `app/admin/media/page.tsx:46,154` |
 | 3 | `/admin/pricing` | **Bảng rỗng, đã bỏ khỏi menu** | `app/admin/pricing/page.tsx:27,37` |
 | 4 | Forgot/reset password | **`setTimeout` giả** | `forgot-password/page.tsx:18`, `reset-password/page.tsx:32` |
-| 5 | Admin homepage/payments | **localStorage, đã bỏ khỏi menu** | `admin-homepage-sections-manager.tsx:58`; `admin-store-settings-form.tsx` không còn ai dùng |
+| 5 | Admin payments | **localStorage, đã bỏ khỏi menu** | `admin-store-settings-form.tsx` không còn ai dùng |
 | 5b | Banner bản cũ | **Không còn ai dùng** | `features/admin/banners/components/admin-banners-table.tsx`, `components/admin/content/banner-create-preview.tsx` |
 | 6 | Wishlist/addresses | **localStorage** | `wishlist-context.tsx:26`, `customer-address-manager.tsx:38` |
 | 7 | ~~`PUT /auth/profile`, `/auth/password`~~ | Đã mở | KI-02 |
@@ -105,7 +112,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | 11 | Component trang chủ, menu cũ | **Không còn ai dùng** | `components/home/{home-hero,category-discovery,featured-products,home-values,practical-product-discovery,editorial-feature,everyday-use-discovery}.tsx`, `layout/mobile-navigation.tsx`, `lib/config/{site-navigation,home-content}.ts`; từ 2026-12-24 thêm `features/catalog/components/{catalog-header,catalog-search,catalog-toolbar,product-card,product-media-placeholder}.tsx`, `features/catalog/{data/catalog-source,fixtures}`, `features/product-detail/components/{product-breadcrumb,product-detail-summary,related-products}.tsx`; phần quản trị cũ: `features/admin/products/`, `components/admin/products/`, `components/admin/commerce/order-flow.tsx`, `features/admin/orders/components/{admin-orders-table,admin-order-detail-container,admin-order-detail-view}.tsx` (`admin-order-api.ts` chỉ còn trang `/admin/payments` ngoài menu dùng) |
 | 13 | Ảnh thừa | Ảnh đã tải mà không đăng, hoặc đã bỏ khỏi món, banner, **vẫn nằm trên đĩa** | `ImageStorage` chưa có việc dọn |
 | 14 | `/admin/inventory`, `/admin/attributes` | Còn chạy nhưng **không có trong menu**: số lượng sửa ở trang món, thuộc tính chưa có chỗ gắn vào món | `admin-navigation.ts` |
-| 12 | Nút Gọi shop, Nhắn Zalo | **Ẩn** tới khi chủ shop điền số ở `/admin/shop` | `features/shop/data/public-shop.ts` |
+| 12 | Nút Gọi shop, Nhắn Zalo, Messenger, nút hỗ trợ | **Ẩn** tới khi chủ shop điền số ở `/admin/shop` | `features/shop/data/public-shop.ts` |
 | 10 | 5 lỗi lint `no-unused-vars` | **Chưa dọn** | Mục 2.3 |
 
 ## 5. Known issue (có ID + evidence)
@@ -126,7 +133,7 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | **KI-12** | **TRUNG BÌNH** | `CategoryService.isAncestryActive` gọi `findAll()` mỗi request | `:208-211` | PERF |
 | **KI-13** | **TRUNG BÌNH** | Cookie không có `Secure`/`SameSite` | `CartController.java:116-120` | SECURITY |
 | ~~KI-14~~ | ĐÃ SỬA | Email cá nhân tự lên `ADMIN`. Nay không còn | 2026-12-23, xem `AI_CHANGELOG.md` | — |
-| **KI-15** | **TRUNG BÌNH** | Lint fail 9 errors | Mục 2.3 | QUALITY |
+| **KI-15** | **TRUNG BÌNH** | Lint fail 8 errors | Mục 2.3 | QUALITY |
 | **KI-16** | **TRUNG BÌNH** | Admin bị chặn sai status: gán thuộc tính trả 409, variant/media trả 400 | `ProductService.java:149` vs `ProductVariantService.java:178` | CONSISTENCY |
 | **KI-17** | **THẤP** | `product_media.is_primary` không có unique partial index | `V11:8` | DATA |
 | **KI-18** | **THẤP** | `carts.user_id` không unique ⇒ `findByUserId` có thể throw | `V12:15`, `CartRepository.java:10` | DATA |
@@ -138,7 +145,8 @@ test và ngược lại. `OrderConcurrencyTests` dùng nhiều luồng thật n�
 | **KI-24** | **THẤP** | Token drift: `/dev/design-system` ghi hex khác `tokens.css` | `dev/design-system/page.tsx:35` vs `tokens.css:2` | DOC |
 | **KI-25** | **THẤP** | `SlugNormalizer.java:20` có 2 `replace()` giống hệt nhau | `:20` | DEAD |
 | **KI-26** | **THẤP** | `/dev/design-system` public, không guard | `dev/design-system/page.tsx:13` | SECURITY |
-| **KI-27** | **TRUNG BÌNH** | Không giới hạn số lần gọi `/auth/login`, `/orders/lookup`, `/checkout` | `SecurityConfig` | SECURITY |
+| **KI-27** | **TRUNG BÌNH** | Không giới hạn số lần gọi `/auth/register`, `/orders/lookup`, `/checkout`. Đăng nhập đã có giới hạn (2026-12-26) | `SecurityConfig` | SECURITY |
+| **KI-30** | **THẤP** | `POST /admin/images` gửi sai kiểu (không phải multipart) trả 500 thay vì 4xx | `GlobalExceptionHandler` chưa có nhánh riêng | BUG |
 | **KI-28** | **THẤP** | Hủy đơn của hàng cho đặt trước (`allowBackorder`) có thể cộng dư tồn kho | `InventoryItem.deduct()` chặn ở 0 nhưng hủy đơn cộng lại đủ số đặt | BUG |
 | ~~KI-29~~ | ĐÃ SỬA | Tài khoản ngân hàng chỉ lưu `localStorage`. Nay ở `/admin/shop`, lưu trong database | 2026-12-24, xem `AI_CHANGELOG.md` | — |
 
@@ -161,7 +169,7 @@ Chi tiết security: [`AI_SECURITY.md`](AI_SECURITY.md) mục 5.
 | TD-9 | `Product`/`ProductVariant`/`Order`/`Cart`/`CartItem`/`InventoryItem`/`ProductMedia`/`OrderItem` dùng **set timestamp trong constructor** thay vì `@PrePersist` | 8 entity |
 | TD-10 | `ProductAttribute`/`ProductAttributeValue` import 4 annotation Spring Data Auditing **không dùng** | `ProductAttribute.java:4-6` |
 | TD-11 | 3 bản `run-api.ps1` trùng nội dung | root, `homestore-api/`, `homestore-web/` |
-| TD-12 | 5 dead export frontend | `admin-module-placeholder.tsx:12`, `settings-preview.tsx:60`, `homepage-section-list.tsx:40`, `product-editor.tsx:197`, `auth-preview-form.tsx:11` |
+| TD-12 | 4 dead export frontend | `admin-module-placeholder.tsx:12`, `settings-preview.tsx:60`, `product-editor.tsx:197`, `auth-preview-form.tsx:11` |
 | TD-13 | `src/hooks/` và `src/types/` **rỗng** | — |
 | TD-14 | `lib/config/index.ts` dead + sai port | `:2` |
 
@@ -190,7 +198,7 @@ Xem [`KE_HOACH_PHAT_TRIEN.md`](KE_HOACH_PHAT_TRIEN.md).
 | ~~Q3~~ | Đã quyết: giỏ và đơn luôn dùng giá hiện tại; giá đổi thì khách phải xem lại | — |
 | Q4 | Frontend dùng taxonomy tĩnh hay API category? Hiện cả hai cùng tồn tại. | Ảnh hưởng toàn bộ storefront |
 | Q5 | `totalSpent` của khách hàng tính theo "đã đặt" hay "đã thanh toán"? | Ảnh hưởng `AdminCustomerService` |
-| Q6 | Có kế hoạch bán multi-vendor không? Cần thêm cột `tenant_id`/`branch_id` sớm không? | Ảnh hưởng 22 bảng |
+| Q6 | Có kế hoạch bán multi-vendor không? Cần thêm cột `tenant_id`/`branch_id` sớm không? | Ảnh hưởng 23 bảng |
 | Q7 | Có giữ `documents` cũ trong `docs/*.md` không, hay gộp/xoá? | Nhiều file đã lỗi thời (mục 9) |
 | Q8 | Có deploy production không? Nếu có, hạ tầng ở đâu? | `DEPLOYMENT.md` chưa xác minh được |
 

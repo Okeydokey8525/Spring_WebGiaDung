@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Container } from '@/components/ui';
 import { CartBadge } from '@/features/cart/components/cart-badge';
+import { cartTarget } from '@/features/cart/fly-to-cart';
 import { DISCOUNTS_HREF } from '@/features/catalog/model/product-filter';
 import { SHOP_NAME, type ShopContact } from '@/lib/config/shop';
 import { CategoryMenuButton } from './category-menu-button';
@@ -104,7 +105,7 @@ export function SiteHeader({
                   aria-label="Giỏ hàng"
                   className={`${iconLinkClass} max-lg:hidden`}
                 >
-                  <span className="relative">
+                  <span className="relative" {...cartTarget}>
                     <BasketIcon width={26} height={26} />
                     <CartBadge />
                   </span>

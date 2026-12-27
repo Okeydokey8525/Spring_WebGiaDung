@@ -7,6 +7,148 @@
 
 ---
 
+## 2026-12-27 — Hai chức vụ, trang "Hôm nay" đủ tình trạng đơn, bản bàn giao cho Codex
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Chức vụ trên giao diện | Bán hàng, Đăng hàng, Chủ shop | **Quản trị viên** (`ADMIN`) và **Bán hàng** (`STAFF`). Bán hàng mới thêm được tích sẵn đủ 8 phần, bỏ tích được từng phần |
+| Trang `/admin` | 5 dòng đếm | Khối đơn hàng 6 tình trạng và 5 đơn cần làm trước; tiền hôm nay, 7 ngày, tháng này kèm biểu đồ; hàng hết, sắp hết, đang bán. Mỗi khối tự tải riêng |
+
+Không đổi API, quyền hay database. Tệp mới: `features/admin/today/components/today-board.tsx`; bản cũ trong `features/admin/goods` đã bỏ.
+
+### Quyết định đang hiệu lực
+
+- Tài liệu cũ viết "chủ shop" khi nói về quyền thì hiểu là `ADMIN`, trên màn hình ghi "Quản trị viên".
+- Chưa cài `claude-seo`: phần lớn bài kiểm tra cần web có địa chỉ công khai. Xem lại ở đợt 4, khi có tên miền.
+- Giao Codex làm đợt 3C theo `docs/BAN_GIAO_CODEX.md`.
+
+---
+
+## 2026-12-26 — Tài khoản người làm, phân quyền, nhật ký, khách theo số điện thoại
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Vai trò | `CUSTOMER`, `ADMIN` | Thêm `STAFF`: chỉ mở được các phần chủ shop giao. 8 phần trong `StaffPart`, bảng `staff_parts` (V26) |
+| Quyền `/api/v1/admin/**` | `hasRole("ADMIN")` cho tất cả | Mỗi phần một dòng `ownerOr(...)`; dòng cuối vẫn là `hasRole("ADMIN")` nên endpoint mới mặc định chỉ chủ shop gọi được |
+| Thêm người quản trị | Sửa database | `/admin/staff`, API `/api/v1/admin/staff`. Web tạo mật khẩu tạm, chỉ hiện một lần, lần đầu đăng nhập phải đổi |
+| Khóa tài khoản | Phiên đang mở vẫn dùng tiếp | `ActiveAccountFilter` đọc lại tài khoản ở mỗi request: khóa, đổi quyền, đổi mật khẩu có tác dụng ngay |
+| Tự khóa mình | Được | Không khóa, không hạ quyền chính mình; luôn còn ít nhất một chủ shop đang hoạt động |
+| Đăng nhập sai | Không giới hạn | Sai 5 lần với một email thì đợi 15 phút, trả 429 (`LoginLimiter`, giữ trong bộ nhớ) |
+| Nhật ký | Không có | Bảng `shop_changes` (V26), `/admin/changes`: ai sửa giá, sửa số lượng, hủy đơn, đổi đợt giảm giá |
+| Khách hàng | Chỉ tài khoản đăng ký, tải hết một lần | "Người đã mua" gộp đơn theo số điện thoại (`GET /api/v1/admin/customers/buyers`) và "Tài khoản trên web"; đều có tìm kiếm và chia trang |
+
+### Quyết định đang hiệu lực
+
+- Nhật ký chỉ ghi việc người của shop làm bằng tay. Khách mua, hủy đơn trả hàng về kho và món mới đăng không ghi vào mục số lượng.
+- `shop_changes` giữ tên người làm và tên món tại lúc đó, nên đổi tên sau này nhật ký vẫn đọc được.
+- Đơn do chủ shop, nhân viên đặt hộ không làm hiện email của họ ở "Người đã mua".
+- `LoginLimiter` nằm trong bộ nhớ: khởi động lại API thì đếm lại từ đầu; chạy nhiều máy chủ thì phải chuyển vào database.
+- Chức vụ chỉ là chữ ở giao diện (`features/admin/staff/model/staff-parts.ts`); máy chủ chỉ biết từng phần. Từ 2026-12-27 còn hai chức vụ, xem mục trên.
+
+---
+
+## 2026-12-25 — Ảnh WebP, trang tin kiểu tạp chí, form danh mục có ảnh
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Ảnh lưu trên máy chủ | 3 cỡ JPEG 1200/600/200 | 3 cỡ WebP, thêm một bản `-1200.jpg` để chia sẻ. Địa chỉ mới là `/media/<mã>-1200.webp`. Thư viện `com.github.usefulness:webp-imageio` 0.10.2 |
+| Ảnh cũ | `.jpg` | Giữ nguyên tệp và địa chỉ trong database; lần đầu có người xin bản `.webp` thì `ImageStorage.find()` tự làm |
+| Trang tin | Lưới bài, 2 nút sang trang | `GET /api/v1/news` trả sẵn chủ đề nóng, bài nổi bật, xem nhiều, bài mới, món được nhắc, khối chuyên mục; phần thiếu bài thì trống và web ẩn |
+| Tìm bài | Không có | `GET /api/v1/articles?q=`, có dấu trước, không dấu sau |
+| Lượt đọc bài | Không đếm | `POST /api/v1/articles/{slug}/views`, bảng `article_views` (V25) |
+| Thêm, sửa danh mục | Ba màn khác nhau, ảnh ở màn riêng | Một form: tên, nhóm, ảnh, banner, thông số, ẩn hiện. `/admin/categories/new?trong=<id>`, `/admin/categories/{id}`. Bỏ `/admin/categories/pictures/{id}` và `[key]` |
+| Hãng, Khách hàng | Bảng cho máy tính | Danh sách và form dùng được trên điện thoại |
+| Câu báo lỗi danh mục, hãng | Tiếng Anh | Tiếng Việt, vì chủ shop đọc trực tiếp |
+
+### Quyết định đang hiệu lực
+
+- Hiển thị ảnh thì dùng `pictureAt()` (WebP). Facebook, dữ liệu cho Google và mã QR thì dùng `pictureToShare()` (JPEG).
+- Sửa danh mục, hãng giữ nguyên `slug` dù đổi tên, để liên kết đã chia sẻ còn mở được.
+- "Đọc nhiều nhất" là xếp hạng thật nên được trùng bài với khối khác; các khối còn lại tránh trùng.
+- `LATEST_SIZE` (`NewsResponse`) và `PAGE_SIZE` (`public-articles.ts`) phải bằng nhau.
+
+---
+
+## 2026-12-25 — Trang chủ do máy chủ xếp, banner hai bên, menu danh mục mới
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Thứ tự trang chủ | Cố định trong `page.tsx` | `GET /api/v1/home`; bật tắt, đổi thứ tự ở `/admin/homepage` (`GET/PUT /api/v1/admin/home`), bảng `home_sections` (V24). Màn localStorage cũ đã bỏ |
+| 6 khối nhóm hàng | Theo thứ tự danh mục | Tự xếp theo mua và xem 30 ngày; ghim hoặc không làm khối qua `home_groups` |
+| Bán chạy | Chưa có | Tuần qua, tháng qua (7 và 30 ngày), chỉ hiện khi đủ `shop_settings.best_seller_minimum` món khác nhau |
+| Lượt xem | Không đếm | `POST /api/v1/products/{slug}/views` cộng vào `product_views`; trình duyệt gửi một lần mỗi món mỗi ngày, admin không tính |
+| Banner | Một hàng ngang, tối đa 3 | `banners.place`: tối đa 5 banner lớn trượt ở giữa, 2 banner đứng hai bên. Với `SIDE`, `wide_image_url` là ảnh đứng 3:4 |
+| Danh mục nhanh | 8 ô, một dòng | 16 ô, hai dòng; điện thoại vuốt ngang |
+| Khu giảm giá | Lưới 4 cột | Từ 4 món thì là hàng chạy có mũi tên |
+| Menu danh mục | Một danh sách dài | Nhóm bên trái, loại đồ có ảnh bên phải |
+| Người nhận | "Gửi tới": tên, địa chỉ | Đủ họ tên, điện thoại, địa chỉ, email, lời dặn ở đơn của shop |
+
+### Quyết định đang hiệu lực
+
+- Bán chạy chỉ tính đơn shop đã nhận và món còn hàng; không đủ món thì ẩn, không lấp bằng số giả.
+- Lượt xem chỉ dùng để xếp khối, không hiện cho khách, không lưu người xem.
+- Banner luôn đứng đầu trang, không nằm trong danh sách đổi thứ tự.
+- Hàng tự chạy dùng chung `components/home/use-rail.ts`.
+
+---
+
+## 2026-12-24 — Trang chủ theo nhóm hàng, Mua ngay, nút hỗ trợ
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Thẻ món | Một nút thêm vào giỏ | Nút giỏ (ảnh bay vào giỏ) và nút "Mua ngay"; món nhiều loại thì hỏi loại trước |
+| Mua ngay | Thêm vào giỏ rồi mở giỏ | Mở thẳng `/checkout?mua=&sl=`. `GET /api/v1/checkout/item` trả giá và số còn; `CheckoutRequest.buyNow` tạo đơn mà không đụng giỏ |
+| Trang chủ | Ô nhóm hàng vẽ hình | 8 ô danh mục có ảnh, "Hôm nay nhà mình cần gì" có ảnh thật, 6 khối nhóm hàng, mỗi khối một banner |
+| Ảnh danh mục | Chỉ `image_url` | Thêm `banner_url`, `banner_phone_url` (V23); `PUT /api/v1/admin/categories/{id}/pictures`, màn `/admin/categories/pictures/{id}` |
+| Nút hỗ trợ | Nút gọi ở đầu trang | Thêm nút nổi mở ra Zalo, Gọi shop, Messenger; `shop_settings.messenger_url` (V23) |
+
+### Quyết định đang hiệu lực
+
+- Mua ngay khóa và trừ kho giống đặt từ giỏ, vẫn theo `checkoutKey` nên bấm nhiều lần chỉ ra một đơn.
+- Ảnh danh mục: ảnh chủ shop chọn, rồi ảnh món mới nhất đang bán của danh mục, rồi ảnh của nhóm con đầu tiên.
+- Mỗi khối chỉ một banner lớn; nút ghi "Xem tất cả", không kèm số món. Tối đa 6 khối, nhóm dưới 3 món không thành khối.
+- Hàng món tự chạy thì dừng khi rê chuột, chạm, focus, và đứng yên khi người dùng bật giảm chuyển động.
+- Shop chưa điền số hay trang Facebook thì nút hỗ trợ không hiện.
+- Bỏ `features/cart/components/quick-add-button.tsx`, thay bằng `buy-buttons.tsx`.
+
+---
+
+## 2026-12-24 — Trang chi tiết món, thông số theo nhóm hàng, lời cam kết
+
+### Change
+
+| Phần | Trước | Sau |
+|---|---|---|
+| Thông số của món | Chỉ nhập được qua API thuộc tính | `SaveGoodsRequest.specs` (tối đa 20, `null` = giữ nguyên), `GoodsResponse.specs`; nhập ngay trong form đăng món |
+| Thông số hỏi sẵn | — | Bảng `category_attributes` (V22); `GET/PUT /api/v1/admin/categories/{id}/specs`, `GET /api/v1/admin/categories/{id}/spec-suggestions` |
+| Ảnh theo loại | Ảnh chỉ thuộc món | `SaveGoodsRequest.Kind.images`: chọn ảnh nào là của loại nào |
+| Lời cam kết | — | `shop_settings.promises` (V22), tối đa 6 dòng, mỗi dòng 120 chữ; sửa ở `/admin/shop` |
+| Trang chi tiết | Ảnh, giá, mô tả | Phóng to ảnh, đổi loại đổi cả ảnh, giá và địa chỉ (`?loai=`), 6 ô thông số và bảng đầy đủ, giới thiệu có mục lục, tin liên quan |
+| Món tương tự | Theo danh mục của món | Theo nhóm lớn chứa món |
+| Chọn danh mục khi đăng món | Một dãy nút phẳng | Hai bước: nhóm lớn, rồi nhóm con (`category-chips.tsx`) |
+| Sửa danh mục ở quản trị | Luôn lỗi vì thiếu `sortOrder` | Đã sửa; giữ nguyên ảnh và phần SEO sẵn có |
+| `content/article/domain/ArticleBody.java` | — | Chuyển thành `common/text/PictureText.java`, dùng chung cho bài viết và phần giới thiệu món |
+
+### Quyết định đang hiệu lực
+
+- Nhóm con chưa có thông số riêng thì dùng của nhóm cha. Giá trị ví dụ xếp theo: cùng nhóm con, nhóm họ hàng, rồi cả shop; không lấy từ món đã xóa.
+- Thông số khớp theo tên, không theo slug: "Màu" và "Mẫu" cùng slug nhưng là hai thứ. Thuộc tính dùng để chia loại không sửa được ở bảng thông số.
+- Khối thiếu dữ liệu (thông số, cam kết, giới thiệu, tin liên quan) thì ẩn; chỉ có mã hàng thì không hiện bảng thông số.
+- Địa chỉ chuẩn cho Google không kèm `?loai=`. `?loai=` sai thì mở loại mặc định.
+- Nút đăng khóa ngay từ lần bấm đầu bằng `useRef`, không đợi React vẽ lại.
+
+---
+
 ## 2026-12-24 — Đợt giảm giá, Google và ảnh chia sẻ Facebook
 
 ### Change
@@ -48,7 +190,7 @@
 - `GET /api/v1/shop` không bao giờ trả tài khoản ngân hàng: khách chỉ thấy trong đơn của mình.
 - Web mới cài thì **tắt** nhận đơn; database đã có đơn lúc chạy V20 thì giữ **bật**. Lý do: `PHAP_LY_VAN_HANH.md`.
 - Giao diện không hỏi được `/shop` thì vẫn hiện giỏ hàng, vì máy chủ mới là nơi chặn đơn.
-- Ảnh giữa bài là một dòng riêng trong `body`: `![chú thích](/media/<32 hex>-1200.jpg)`. `ArticleBody.java` và `readBody()` ở frontend phải đọc giống nhau.
+- Ảnh giữa bài là một dòng riêng trong `body`: `![chú thích](/media/<32 hex>-1200.jpg)`. `PictureText.java` (trước 2026-12-24 là `ArticleBody.java`) và `readBody()` ở frontend phải đọc giống nhau.
 - Chuyên mục do máy đoán (`ArticleReader.topicOf`) chỉ là gợi ý; người viết đã chọn thì giữ nguyên.
 - Ảnh mã QR không cắt và luôn hiện bản 1200.
 

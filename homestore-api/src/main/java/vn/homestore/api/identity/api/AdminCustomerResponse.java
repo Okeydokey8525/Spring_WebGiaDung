@@ -1,18 +1,21 @@
 package vn.homestore.api.identity.api;
 
-import vn.homestore.api.identity.domain.UserRole;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
-public record AdminCustomerResponse(
-        Long id,
-        String fullName,
-        String email,
-        UserRole role,
-        boolean active,
-        long totalOrders,
-        BigDecimal totalSpent,
-        LocalDateTime createdAt
-) {
+/** Customer accounts only; accounts that open the admin site are at /admin/staff. */
+public record AdminCustomerResponse(List<Account> items, long total) {
+
+    /** @param totalSpent without cancelled orders */
+    public record Account(
+            Long id,
+            String fullName,
+            String email,
+            boolean active,
+            long totalOrders,
+            BigDecimal totalSpent,
+            LocalDateTime createdAt
+    ) {
+    }
 }

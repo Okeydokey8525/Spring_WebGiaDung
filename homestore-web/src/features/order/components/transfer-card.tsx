@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { formatVND } from '@/lib/format-currency';
 import { copyText } from '@/lib/utils/copy-text';
+import { pictureToShare } from '@/lib/picture-size';
 import type { TransferTarget } from '../model/order';
 
 const focusRing =
@@ -75,15 +76,15 @@ export function TransferCard({
       </dl>
       {target.qrImageUrl && (
         <div className="mt-4 grid justify-items-center gap-3">
-          {/* Không thu nhỏ bằng pictureAt: mã QR cần đủ nét để quét. */}
+          {/* Dùng bản JPEG cỡ lớn: mã QR cần đủ nét, và ứng dụng ngân hàng mở được ảnh đã lưu. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={target.qrImageUrl}
+            src={pictureToShare(target.qrImageUrl)}
             alt="Mã QR nhận tiền của shop"
             className="max-h-[70vh] w-full max-w-xs rounded-[var(--radius-control)] bg-white object-contain"
           />
           <a
-            href={target.qrImageUrl}
+            href={pictureToShare(target.qrImageUrl)}
             download="ma-qr-gia-dung-tram-anh.jpg"
             className={outline}
           >

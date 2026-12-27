@@ -1,241 +1,96 @@
-import { getCsrfToken } from '@/lib/auth/client';
+import { adminRequest } from '@/features/admin/request';
 
-const ADMIN_CATEGORIES_ROOT = '/api/backend/v1/admin/categories';
-const ADMIN_BRANDS_ROOT = '/api/backend/v1/admin/brands';
+export interface CategoryPictures {
+  imageUrl: string | null;
+  bannerUrl: string | null;
+  bannerPhoneUrl: string | null;
+}
 
-export interface CategoryResponse {
-  id: number;
+/** Máy chủ ghi đè cả danh mục, thiếu ô nào là mất ô đó. */
+export interface SaveCategory {
   name: string;
-  slug: string;
+  /** Để trống thì máy chủ đặt theo tên. */
+  slug?: string;
   description?: string | null;
   parentId?: number | null;
   active: boolean;
+  imageUrl?: string | null;
+  sortOrder: number;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+}
+
+export interface CategoryResponse extends CategoryPictures {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  parentId: number | null;
+  active: boolean;
+  sortOrder: number;
+  seoTitle: string | null;
+  seoDescription: string | null;
+}
+
+/** Máy chủ ghi đè cả hãng, thiếu ô nào là mất ô đó. */
+export interface SaveBrand {
+  name: string;
+  slug?: string;
+  description?: string | null;
+  logoUrl?: string | null;
+  websiteUrl?: string | null;
+  sortOrder?: number;
+  active: boolean;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
 }
 
 export interface BrandResponse {
   id: number;
   name: string;
   slug: string;
-  description?: string | null;
-  logoUrl?: string | null;
-  websiteUrl?: string | null;
+  description: string | null;
+  logoUrl: string | null;
+  websiteUrl: string | null;
+  sortOrder: number;
   active: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
 }
 
-export interface CreateCategoryPayload {
-  name: string;
-  slug: string;
-  description?: string;
-  parentId?: number | null;
-  active: boolean;
-}
+export const fetchAdminCategories = () =>
+  adminRequest<CategoryResponse[]>('/categories');
 
-export interface UpdateCategoryPayload {
-  name: string;
-  slug: string;
-  description?: string;
-  parentId?: number | null;
-  active: boolean;
-}
+export const createAdminCategory = (body: SaveCategory) =>
+  adminRequest<CategoryResponse>('/categories', { method: 'POST', body });
 
-export interface CreateBrandPayload {
-  name: string;
-  slug: string;
-  description?: string;
-  logoUrl?: string;
-  websiteUrl?: string;
-  active: boolean;
-}
+export const updateAdminCategory = (id: number, body: SaveCategory) =>
+  adminRequest<CategoryResponse>(`/categories/${id}`, { method: 'PUT', body });
 
-export interface UpdateBrandPayload {
-  name: string;
-  slug: string;
-  description?: string;
-  logoUrl?: string;
-  websiteUrl?: string;
-  active: boolean;
-}
+export const deleteAdminCategory = (id: number) =>
+  adminRequest<void>(`/categories/${id}`, { method: 'DELETE' });
 
-// ----------------- Categories API -----------------
-
-export async function fetchAdminCategories(): Promise<CategoryResponse[]> {
-  try {
-    const response = await fetch(ADMIN_CATEGORIES_ROOT, {
-      method: 'GET',
-      credentials: 'include',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      return [];
-    }
-
-    return (await response.json()) as CategoryResponse[];
-  } catch {
-    return [];
-  }
-}
-
-export async function createAdminCategory(
-  payload: CreateCategoryPayload
-): Promise<CategoryResponse> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(ADMIN_CATEGORIES_ROOT, {
-    method: 'POST',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể tạo danh mục');
-  }
-
-  return (await response.json()) as CategoryResponse;
-}
-
-export async function updateAdminCategory(
-  id: number,
-  payload: UpdateCategoryPayload
-): Promise<CategoryResponse> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(`${ADMIN_CATEGORIES_ROOT}/${id}`, {
+export const saveCategoryPictures = (id: number, body: CategoryPictures) =>
+  adminRequest<CategoryResponse>(`/categories/${id}/pictures`, {
     method: 'PUT',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify(payload),
+    body,
   });
 
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể cập nhật danh mục');
-  }
-
-  return (await response.json()) as CategoryResponse;
+export async function fetchCategorySpecs(id: number): Promise<string[]> {
+  return (await adminRequest<{ names: string[] }>(`/categories/${id}/specs`))
+    .names;
 }
 
-export async function deleteAdminCategory(id: number): Promise<void> {
-  const csrf = await getCsrfToken();
+export const saveCategorySpecs = (id: number, names: string[]) =>
+  adminRequest(`/categories/${id}/specs`, { method: 'PUT', body: { names } });
 
-  const response = await fetch(`${ADMIN_CATEGORIES_ROOT}/${id}`, {
-    method: 'DELETE',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      [csrf.headerName]: csrf.token,
-    },
-  });
+export const fetchAdminBrands = () => adminRequest<BrandResponse[]>('/brands');
 
-  if (!response.ok && response.status !== 204) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể xóa danh mục');
-  }
-}
+export const createAdminBrand = (body: SaveBrand) =>
+  adminRequest<BrandResponse>('/brands', { method: 'POST', body });
 
-// ----------------- Brands API -----------------
+export const updateAdminBrand = (id: number, body: SaveBrand) =>
+  adminRequest<BrandResponse>(`/brands/${id}`, { method: 'PUT', body });
 
-export async function fetchAdminBrands(): Promise<BrandResponse[]> {
-  try {
-    const response = await fetch(ADMIN_BRANDS_ROOT, {
-      method: 'GET',
-      credentials: 'include',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      return [];
-    }
-
-    return (await response.json()) as BrandResponse[];
-  } catch {
-    return [];
-  }
-}
-
-export async function createAdminBrand(
-  payload: CreateBrandPayload
-): Promise<BrandResponse> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(ADMIN_BRANDS_ROOT, {
-    method: 'POST',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể tạo thương hiệu');
-  }
-
-  return (await response.json()) as BrandResponse;
-}
-
-export async function updateAdminBrand(
-  id: number,
-  payload: UpdateBrandPayload
-): Promise<BrandResponse> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(`${ADMIN_BRANDS_ROOT}/${id}`, {
-    method: 'PUT',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.headerName]: csrf.token,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể cập nhật thương hiệu');
-  }
-
-  return (await response.json()) as BrandResponse;
-}
-
-export async function deleteAdminBrand(id: number): Promise<void> {
-  const csrf = await getCsrfToken();
-
-  const response = await fetch(`${ADMIN_BRANDS_ROOT}/${id}`, {
-    method: 'DELETE',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      [csrf.headerName]: csrf.token,
-    },
-  });
-
-  if (!response.ok && response.status !== 204) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.detail || 'Không thể xóa thương hiệu');
-  }
-}
+export const deleteAdminBrand = (id: number) =>
+  adminRequest<void>(`/brands/${id}`, { method: 'DELETE' });

@@ -18,11 +18,12 @@ import {
 } from '../data/shop-api';
 import { QrSlot } from './qr-slot';
 
-type Words = Omit<SaveShop, 'transferQrUrl'>;
+type Words = Omit<SaveShop, 'transferQrUrl' | 'promises'>;
 
 const wordsOf = (shop: ShopSettings): Words => ({
   phone: shop.phone,
   zalo: shop.zalo,
+  messengerUrl: shop.messengerUrl,
   address: shop.address,
   openingHours: shop.openingHours,
   ownerName: shop.ownerName,
@@ -48,6 +49,7 @@ export function ShopForm({
 }) {
   const [words, setWords] = useState(() => wordsOf(shop));
   const [qr, setQr] = useState(() => pictureOf(shop));
+  const [promises, setPromises] = useState(() => shop.promises.join('\n'));
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean }>();
   const isRunning = useRef(false);
@@ -97,8 +99,13 @@ export function ShopForm({
         // Lưu chữ mà lỗi thì lần sau khỏi gửi lại ảnh.
         setQr({ src: transferQrUrl, url: transferQrUrl, position: 50 });
       }
-      const saved = await saveShopSettings({ ...words, transferQrUrl });
+      const saved = await saveShopSettings({
+        ...words,
+        transferQrUrl,
+        promises: promises.split('\n').filter((line) => line.trim()),
+      });
       setWords(wordsOf(saved));
+      setPromises(saved.promises.join('\n'));
       onSaved(saved);
       setMessage({ text: 'Đã lưu. Khách mở web là thấy.', isError: false });
     } catch (cause) {
@@ -147,12 +154,34 @@ export function ShopForm({
             </button>
           )}
         </div>
+        {field('messengerUrl', 'Trang Facebook', 300, {
+          inputMode: 'url',
+          hint: 'Dán link trang Facebook của shop thì khách nhắn Messenger được từ nút Hỗ trợ.',
+        })}
         {field('address', 'Địa chỉ shop', 200)}
         {field('openingHours', 'Giờ bán', 100, {
           hint: 'Ví dụ: 7 giờ sáng đến 8 giờ tối, cả tuần.',
         })}
         {field('ownerName', 'Tên chủ shop', 100)}
         {field('taxCode', 'Mã số thuế', 20)}
+        <Field
+          id="shop-cam-ket"
+          label="Shop cam kết"
+          hint="Mỗi dòng một điều, nhiều nhất 6 dòng. Hiện ở mọi trang món, nên chỉ ghi điều shop làm được."
+        >
+          <textarea
+            id="shop-cam-ket"
+            rows={4}
+            maxLength={800}
+            value={promises}
+            aria-describedby="shop-cam-ket-ghi-chu"
+            onChange={(event) => {
+              setMessage(undefined);
+              setPromises(event.target.value);
+            }}
+            className={`${inputBox} py-3`}
+          />
+        </Field>
       </section>
 
       <section className="grid gap-5">

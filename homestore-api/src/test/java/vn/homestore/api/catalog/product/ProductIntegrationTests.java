@@ -306,7 +306,7 @@ class ProductIntegrationTests {
         
         mockMvc.perform(delete("/api/v1/admin/categories/{id}", testCategory.getId()).with(csrf()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(containsString("cannot be deleted while it is used by products")));
+                .andExpect(jsonPath("$.detail").value(containsString("Danh mục này đang có món")));
     }
     
     @Test
@@ -318,6 +318,6 @@ class ProductIntegrationTests {
         
         mockMvc.perform(delete("/api/v1/admin/brands/{id}", testBrand.getId()).with(csrf()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value(containsString("cannot be deleted while it is used by products")));
+                .andExpect(jsonPath("$.detail").value(containsString("Hãng này đang có món")));
     }
 }

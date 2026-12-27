@@ -10,6 +10,12 @@ export interface PublicCategoryTreeItem {
   id: number;
   name: string;
   slug: string;
+  /** Câu giới thiệu trên banner của khối nhóm hàng. */
+  description: string | null;
+  /** Ảnh shop chọn; chưa chọn thì là ảnh món mới nhất trong nhóm. */
+  imageUrl: string | null;
+  bannerUrl: string | null;
+  bannerPhoneUrl: string | null;
   /** Số món đang bán, tính cả danh mục con. */
   productCount: number;
   children?: PublicCategoryTreeItem[];

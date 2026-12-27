@@ -30,7 +30,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
-**22 bảng**, tất cả trong `dbo`. Tổng: **27 FK**, **32 `CREATE INDEX`**, đếm từ V1–V21 ngày 2026-12-24.
+**29 bảng**, tất cả trong `dbo`. Tổng: **34 FK**, **36 `CREATE INDEX`**, đếm trong `HomeStoreDb` sau V26 ngày 2026-12-26.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |
 |---|---|---|---|---|
@@ -56,6 +56,13 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 | 20 | `shop_settings` | V20 | Shop | `V20:2-19` |
 | 21 | `promotions` | V21 | Giảm giá | `V21:1-11` |
 | 22 | `promotion_prices` | V21 | Giảm giá | `V21:18-27` |
+| 23 | `category_attributes` | V22 | Danh mục | `V22:2-11` |
+| 24 | `product_views` | V24 | Nội dung | `V24` |
+| 25 | `home_sections` | V24 | Nội dung | `V24` |
+| 26 | `home_groups` | V24 | Nội dung | `V24` |
+| 27 | `article_views` | V25 | Nội dung | `V25` |
+| 28 | `staff_parts` | V26 | Identity | `V26` |
+| 29 | `shop_changes` | V26 | Shop | `V26` |
 
 > `V9__add_variant_pricing.sql` dùng `ALTER TABLE ADD` chứ không tạo bảng mới.
 
@@ -77,6 +84,7 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 | `seo_description` | `NVARCHAR(320)` | YES | |
 | `created_at` / `updated_at` | `DATETIME2(3)` | NO | default `SYSUTCDATETIME()` |
 | `archived_at` | — | — | **KHÔNG có** (khác `products`) |
+| `banner_url`, `banner_phone_url` | `NVARCHAR(500)` | YES | V23; banner của khối nhóm hàng ở trang chủ, đi thành cặp |
 
 Constraint: `PK_categories`, `FK_categories_parent` (NO ACTION), `CK_categories_not_self_parent`,
 `CK_categories_sort_order_nonnegative`.
@@ -356,6 +364,16 @@ V19 không thêm index: thêm `articles.topic` (`DF_articles_topic` = `TIPS`, `C
 
 V20: `shop_settings` có đúng một dòng (`CK_shop_settings_one_row`: `id = 1`). Mọi cột thông tin đều nullable; NULL = chủ shop chưa cho hiện.
 
+V26: `IX_shop_changes_kind` (`kind, id`) cho nhật ký lọc theo loại; `IX_orders_customer_phone` (`customer_phone, created_at`) cho danh sách người mua. `staff_parts` khóa chính `(user_id, part)`, CHECK 8 giá trị khớp enum `StaffPart`, `ON DELETE CASCADE`. `shop_changes.kind` có CHECK khớp `ShopChangeKind`; `actor_id` có FK, `actor_name` chép lại lúc ghi. `user_accounts` thêm `must_change_password`, `credentials_version`, và `role` nhận thêm `STAFF`.
+
+V25 không thêm index: `article_views` khóa chính `(article_id, viewed_on)`, giống `product_views`, xóa theo bài (`ON DELETE CASCADE`).
+
+V24: `IX_product_views_day` (`viewed_on` INCLUDE `views`). `product_views` khóa chính `(product_id, viewed_on)`, mỗi món mỗi ngày một dòng, chỉ có số lượt, không lưu ai xem. `home_sections` đúng 7 dòng khớp enum `HomeSection`. `home_groups` chỉ có dòng cho nhóm được ghim (`pinned_position`) hoặc không làm khối (NULL); nhóm không có dòng là web tự xếp. Hai bảng có FK đều `ON DELETE CASCADE`. Thêm `banners.place` (`MAIN`, `SIDE`) và `shop_settings.best_seller_minimum` (CHECK 3–10, mặc định 5).
+
+V23 không thêm bảng hay index: thêm `categories.banner_url`, `categories.banner_phone_url`, `shop_settings.messenger_url`.
+
+V22: `IX_category_attributes_attribute` (`attribute_id`). `category_attributes` khóa chính `(category_id, attribute_id)`, xóa theo danh mục và theo thuộc tính (`ON DELETE CASCADE`); chỉ là danh sách thông số nên hỏi khi đăng món, không phải thông số của món. Thêm `shop_settings.promises` (mỗi dòng một điều shop cam kết, NULL = ẩn).
+
 V21: `IX_promotions_dates` (`ends_on, starts_on`), `IX_promotion_prices_variant` (`variant_id` INCLUDE `price`). `promotion_prices` khóa chính `(promotion_id, variant_id)`, xóa theo đợt và theo variant (`ON DELETE CASCADE`), CHECK `price > 0`. Thêm `banners.opens_discounts`, CHECK không đi cùng `category_id` hay `product_id`.
 
 V16 không thêm index: thêm 4 cột INT nullable vào `products` (`weight_grams`, `length_cm`, `width_cm`, `height_cm`), mỗi cột có CHECK > 0. NULL = chưa cân đo.
@@ -416,7 +434,7 @@ không có đường tạo sẵn danh mục mẫu.
 ## 9. Quy tắc thêm migration
 
 ```text
-1. Version kế tiếp = 22  (V1..V21 đã apply)
+1. Version kế tiếp = 27  (V1..V26 đã apply)
 2. Tên:  V14__add_orders_status_check_constraint.sql     (snake_case, validate-migration-naming=true)
 3. Mỗi batch DDL kết thúc bằng  GO
 4. Đặt tên constraint theo convention mục 7

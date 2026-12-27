@@ -35,7 +35,7 @@ Khi tài liệu mâu thuẫn nhau, theo đúng thứ tự này:
 ## 3. Kiến trúc tóm tắt
 
 Backend là **Modular Monolith**, package-by-feature, 4 tầng: `api` → `application` → `domain` → `infrastructure`.
-Root package `vn.homestore.api`, 8 bounded context: `catalog` (8 sub-module), `identity`, `inventory`, `cart`, `order`, `content` (banner, tin tức), `shop` (thông tin shop, bật tắt nhận đơn), `common`.
+Root package `vn.homestore.api`, 8 bounded context: `catalog` (8 sub-module), `identity`, `inventory`, `cart`, `order`, `content` (banner, tin tức), `shop` (thông tin shop, bật tắt nhận đơn, nhật ký thay đổi), `common`.
 
 Frontend gọi backend **qua Next.js rewrite** `/api/backend/:path*` → `${HOMESTORE_API_ORIGIN}/api/:path*`
 (`homestore-web/next.config.ts:8-15`) ⇒ **same-origin, không cần CORS**.
@@ -49,12 +49,12 @@ Luồng chính: Browser → Next rewrite → Spring Security filter chain → Co
 cd homestore-api; .\mvnw.cmd -B -o test-compile          # VERIFIED: BUILD SUCCESS
 
 # Backend — chạy test (CẦN SQL Server đang chạy)
-cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-24: 315/315
+cd homestore-api; .\mvnw.cmd test                        # VERIFIED 2026-12-27: 411/411
 
 # Frontend
 cd homestore-web; npm run typecheck                      # VERIFIED: exit 0
 cd homestore-web; npm run build                          # VERIFIED: exit 0
-cd homestore-web; npm run lint                           # VERIFIED: FAIL, 9 errors + 3 warnings (có từ trước)
+cd homestore-web; npm run lint                           # VERIFIED: FAIL, 8 errors + 3 warnings (có từ trước)
 ```
 
 ## 5. Quy tắc bắt buộc khi sửa code
@@ -109,7 +109,7 @@ Chi tiết: [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md).
 | [`docs/AI_RULES.md`](docs/AI_RULES.md) | Luật coding/architecture/security/money/test |
 | [`docs/AI_ARCHITECTURE.md`](docs/AI_ARCHITECTURE.md) | Tầng, dependency direction, boundary |
 | [`docs/AI_SECURITY.md`](docs/AI_SECURITY.md) | Ma trận authorization, CSRF, nợ bảo mật |
-| [`docs/AI_DATABASE.md`](docs/AI_DATABASE.md) | 22 bảng, 27 FK, 32 index, migration rule |
+| [`docs/AI_DATABASE.md`](docs/AI_DATABASE.md) | 29 bảng, 34 FK, 36 index, migration rule |
 | [`docs/AI_DOMAIN_RULES.md`](docs/AI_DOMAIN_RULES.md) | Business rule, vòng đời thực thể |
 | [`docs/AI_CURRENT_STATE.md`](docs/AI_CURRENT_STATE.md) | Trạng thái thật, known issue, kết quả validate |
 | [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md) | Quy trình trước/trong/sau khi sửa |
@@ -120,6 +120,7 @@ Chi tiết: [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md).
 | File | Nội dung |
 |---|---|
 | [`docs/KE_HOACH_PHAT_TRIEN.md`](docs/KE_HOACH_PHAT_TRIEN.md) | **Làm gì tiếp theo**, quyết định của chủ dự án |
+| [`docs/BAN_GIAO_CODEX.md`](docs/BAN_GIAO_CODEX.md) | Bản giao việc đợt 3C cho Codex |
 | [`docs/THUONG_HIEU_VA_NOI_DUNG.md`](docs/THUONG_HIEU_VA_NOI_DUNG.md) | Tên shop, giọng văn, ảnh, bài viết |
 | [`docs/PHAP_LY_VAN_HANH.md`](docs/PHAP_LY_VAN_HANH.md) | Điều kiện trước khi mở bán, sao lưu |
 | [`docs/README.md`](docs/README.md) | Entry point, đọc gì trước |

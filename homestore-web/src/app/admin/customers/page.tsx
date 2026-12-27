@@ -1,21 +1,14 @@
 import type { Metadata } from 'next';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { AdminCustomersTable } from '@/features/admin/customers/components/admin-customers-table';
+import { CustomerList } from '@/features/admin/customers/components/customer-list';
+import { pageTitle } from '@/features/admin/goods/components/styles';
 
-export const metadata: Metadata = {
-  title: 'Quản lý Khách hàng',
-};
+export const metadata: Metadata = { title: 'Khách hàng' };
 
 export default function AdminCustomersPage() {
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Thương mại"
-        title="Quản lý Khách hàng & Thành viên"
-        description="Theo dõi danh sách khách hàng, thống kê số lượng đơn hàng, tổng chi tiêu và quản lý quyền truy cập tài khoản."
-      />
-
-      <AdminCustomersTable />
-    </div>
+    <>
+      <h1 className={pageTitle}>Khách hàng</h1>
+      <CustomerList />
+    </>
   );
 }

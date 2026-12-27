@@ -23,13 +23,16 @@ import vn.homestore.api.catalog.variant.infrastructure.ProductVariantRepository;
 import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceConflictException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
+import vn.homestore.api.common.text.PictureText;
 import vn.homestore.api.inventory.api.AdjustStockRequest;
 import vn.homestore.api.inventory.api.UpdateInventoryRequest;
 import vn.homestore.api.inventory.application.InventoryService;
 import vn.homestore.api.inventory.domain.InventoryItem;
 import vn.homestore.api.inventory.infrastructure.InventoryRepository;
+import vn.homestore.api.shop.infrastructure.ShopChangeLog;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,6 +48,7 @@ import java.util.stream.Collectors;
 public class GoodsService {
 
     private static final int LOW_STOCK_THRESHOLD = 5;
+    private static final int MAX_DESCRIPTION_PICTURES = 20;
 
     private final GoodsListRepository listRepository;
     private final ProductService productService;
@@ -55,6 +59,8 @@ public class GoodsService {
     private final InventoryService inventoryService;
     private final InventoryRepository inventoryRepository;
     private final ImageStorage imageStorage;
+    private final SpecService specService;
+    private final ShopChangeLog changeLog;
 
     public GoodsService(
             GoodsListRepository listRepository,
@@ -65,7 +71,9 @@ public class GoodsService {
             ProductMediaRepository mediaRepository,
             InventoryService inventoryService,
             InventoryRepository inventoryRepository,
-            ImageStorage imageStorage
+            ImageStorage imageStorage,
+            SpecService specService,
+            ShopChangeLog changeLog
     ) {
         this.listRepository = listRepository;
         this.productService = productService;
@@ -76,6 +84,8 @@ public class GoodsService {
         this.inventoryService = inventoryService;
         this.inventoryRepository = inventoryRepository;
         this.imageStorage = imageStorage;
+        this.specService = specService;
+        this.changeLog = changeLog;
     }
 
     @Transactional(readOnly = true)
@@ -96,6 +106,7 @@ public class GoodsService {
     /** The name is also what stops a repeated tap from posting the same goods twice. */
     public GoodsResponse create(SaveGoodsRequest request) {
         validateKinds(request.kinds());
+        validateDescription(request.description());
         String slug = slugService.determineSlug(null, request.name());
         if (productRepository.existsBySlug(slug)) {
             throw nameTaken(request.name());
@@ -111,24 +122,27 @@ public class GoodsService {
             throw nameTaken(request.name());
         }
 
-        Product product = findProduct(id);
-        savePackage(product, request);
-        saveKinds(product, request.kinds());
-        savePictures(product, request.images());
-        return toResponse(product);
+        return saveDetails(findProduct(id), request);
     }
 
     /** The web address stays the same even when the name changes, so links already shared keep working. */
     public GoodsResponse update(Long id, SaveGoodsRequest request) {
         validateKinds(request.kinds());
+        validateDescription(request.description());
         Product product = findProduct(id);
         productService.updateProduct(id, new UpdateProductRequest(
                 request.categoryId(), request.brandId(), request.name(), product.getSlug(),
                 request.shortDescription(), request.description(), statusFor(product, request.onSale()),
                 product.getSeoTitle(), product.getSeoDescription()));
+        return saveDetails(product, request);
+    }
+
+    private GoodsResponse saveDetails(Product product, SaveGoodsRequest request) {
         savePackage(product, request);
-        saveKinds(product, request.kinds());
-        savePictures(product, request.images());
+        savePictures(product, request.images(), saveKinds(product, request.kinds()));
+        if (request.specs() != null) {
+            specService.save(product.getId(), request.specs());
+        }
         return toResponse(product);
     }
 
@@ -173,21 +187,34 @@ public class GoodsService {
         }
     }
 
+    private void validateDescription(String description) {
+        List<String> pictures = description == null ? List.of() : PictureText.pictures(description);
+        if (pictures.size() > MAX_DESCRIPTION_PICTURES) {
+            throw new InvalidRequestException("Phần kể thêm đặt nhiều nhất " + MAX_DESCRIPTION_PICTURES + " ảnh.");
+        }
+        if (!pictures.stream().allMatch(imageStorage::holds)) {
+            throw new InvalidRequestException("Có ảnh trong phần kể thêm chưa tải lên xong. Chọn lại ảnh đó.");
+        }
+    }
+
     private void savePackage(Product product, SaveGoodsRequest request) {
         product.describePackage(request.weightGrams(), request.lengthCm(), request.widthCm(), request.heightCm());
         productRepository.save(product);
     }
 
-    private void saveKinds(Product product, List<SaveGoodsRequest.Kind> kinds) {
+    /** @return the kind each picture belongs to; pictures of the goods as a whole are missing */
+    private Map<String, Long> saveKinds(Product product, List<SaveGoodsRequest.Kind> kinds) {
         List<ProductVariant> stored = variantRepository.findAllByProductIdOrderBySortOrderAscIdAsc(product.getId());
         Map<Long, ProductVariant> open = stored.stream()
                 .filter(variant -> variant.getStatus() != VariantStatus.ARCHIVED)
                 .collect(Collectors.toMap(ProductVariant::getId, Function.identity()));
 
+        Map<String, Long> kindOfPicture = new HashMap<>();
         int position = 0;
         int number = stored.size();
         for (SaveGoodsRequest.Kind kind : kinds) {
             String title = kind.title() == null || kind.title().isBlank() ? product.getName() : kind.title().trim();
+            Long kindId = kind.id();
             if (kind.id() == null) {
                 String sku;
                 do {
@@ -199,22 +226,31 @@ public class GoodsService {
                         VariantStatus.ACTIVE, position));
                 inventoryService.updateInventory(
                         added.getId(), new UpdateInventoryRequest(kind.quantity(), LOW_STOCK_THRESHOLD, false));
+                kindId = added.getId();
             } else {
                 ProductVariant variant = open.remove(kind.id());
                 if (variant == null) {
                     throw new ResourceConflictException("Loại \"" + title + "\" vừa bị bỏ ở nơi khác. Tải lại trang rồi sửa.");
                 }
+                changeLog.priceChanged(variant.getId(), variant.getPrice(), kind.price());
                 variant.update(
                         variant.getSku(), variant.getBarcode(), title, kind.price(), kind.compareAtPrice(),
                         variant.getCostPrice(), variant.getCurrency(), VariantStatus.ACTIVE, position);
                 variantRepository.save(variant);
                 changeStock(variant, kind);
             }
+            for (String url : kind.images() == null ? List.<String>of() : kind.images()) {
+                Long other = kindOfPicture.put(url, kindId);
+                if (other != null && !other.equals(kindId)) {
+                    throw new InvalidRequestException("Một ảnh chỉ gắn với một loại. Ảnh chụp chung thì không cần gắn.");
+                }
+            }
             position++;
         }
 
         open.values().forEach(ProductVariant::archive);
         variantRepository.saveAll(open.values());
+        return kindOfPicture;
     }
 
     private void changeStock(ProductVariant variant, SaveGoodsRequest.Kind kind) {
@@ -226,7 +262,7 @@ public class GoodsService {
             return;
         }
         try {
-            inventoryService.adjustStock(variant.getId(), new AdjustStockRequest(difference));
+            inventoryService.adjustByHand(variant.getId(), new AdjustStockRequest(difference));
         } catch (InvalidRequestException ex) {
             throw new ResourceConflictException(
                     "Món này vừa có người đặt nên số lượng đã đổi. Tải lại trang rồi nhập số lượng còn lại.");
@@ -234,7 +270,7 @@ public class GoodsService {
     }
 
     /** Removing a picture only unlinks it. The file stays, because past orders still show it. */
-    private void savePictures(Product product, List<String> images) {
+    private void savePictures(Product product, List<String> images, Map<String, Long> kindOfPicture) {
         List<ProductMedia> stored = mediaRepository
                 .findAllByProductIdOrderByIsPrimaryDescSortOrderAscIdAsc(product.getId()).stream()
                 .filter(media -> media.getMediaType() == MediaType.IMAGE)
@@ -250,9 +286,10 @@ public class GoodsService {
                     throw new InvalidRequestException("Có ảnh chưa tải lên xong. Bỏ ảnh đó rồi chọn lại.");
                 }
                 media = new ProductMedia(
-                        product.getId(), null, url, null, MediaType.IMAGE, position == 0, position);
+                        product.getId(), kindOfPicture.get(url), url, null, MediaType.IMAGE, position == 0, position);
             } else {
-                media.update(media.getVariantId(), url, media.getAltText(), MediaType.IMAGE, position == 0, position);
+                media.update(
+                        kindOfPicture.get(url), url, media.getAltText(), MediaType.IMAGE, position == 0, position);
             }
             mediaRepository.save(media);
             position++;
@@ -272,11 +309,9 @@ public class GoodsService {
         Map<Long, Integer> quantities = inventoryRepository
                 .findAllByVariantIdIn(variants.stream().map(ProductVariant::getId).toList()).stream()
                 .collect(Collectors.toMap(InventoryItem::getVariantId, InventoryItem::getQuantityOnHand));
-        List<String> images = mediaRepository
+        List<ProductMedia> pictures = mediaRepository
                 .findAllByProductIdOrderByIsPrimaryDescSortOrderAscIdAsc(product.getId()).stream()
                 .filter(media -> media.getMediaType() == MediaType.IMAGE)
-                .map(ProductMedia::getUrl)
-                .distinct()
                 .toList();
 
         return new GoodsResponse(
@@ -284,12 +319,16 @@ public class GoodsService {
                 product.getShortDescription(), product.getDescription(),
                 product.getStatus() == ProductStatus.ACTIVE,
                 product.getWeightGrams(), product.getLengthCm(), product.getWidthCm(), product.getHeightCm(),
-                images,
+                pictures.stream().map(ProductMedia::getUrl).distinct().toList(),
                 variants.stream()
                         .map(variant -> new GoodsResponse.Kind(
                                 variant.getId(), variant.getTitle(), variant.getSku(), variant.getPrice(),
-                                oldPrice(variant), quantities.getOrDefault(variant.getId(), 0)))
-                        .toList());
+                                oldPrice(variant), quantities.getOrDefault(variant.getId(), 0),
+                                pictures.stream()
+                                        .filter(media -> variant.getId().equals(media.getVariantId()))
+                                        .map(ProductMedia::getUrl).distinct().toList()))
+                        .toList(),
+                specService.read(product.getId()));
     }
 
     /** Older rows may hold an old price equal to the price, which the form would refuse to save again. */

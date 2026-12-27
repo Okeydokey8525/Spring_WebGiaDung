@@ -8,6 +8,7 @@ import {
   rememberViewed,
   suggestFrom,
 } from '../data/viewed-goods';
+import { countView } from '@/lib/count-view';
 import { ProductRow } from './product-row';
 
 const SHOWN = 4;
@@ -20,6 +21,7 @@ export function RecentlyViewed({ currentSlug }: { currentSlug: string }) {
     let isCurrent = true;
     const others = readViewed().filter((slug) => slug !== currentSlug);
     rememberViewed(currentSlug);
+    countView('products', currentSlug);
 
     loadProducts(others.slice(0, SHOWN)).then((loaded) => {
       if (isCurrent) setProducts(loaded);
@@ -57,7 +59,7 @@ export function ForReturningCustomer() {
 
   if (rows.suggested.length === 0 && rows.viewed.length === 0) return null;
   return (
-    <div className="pb-12 lg:pb-16">
+    <div className="*:first:mt-0">
       <ProductRow title="Có thể nhà mình cần" products={rows.suggested} />
       <ProductRow title="Vừa xem" products={rows.viewed} />
     </div>

@@ -1,6 +1,9 @@
 package vn.homestore.api.order.api;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -48,6 +51,21 @@ public record CheckoutRequest(
         String checkoutKey,
 
         /* Subtotal the customer was looking at; a mismatch stops the order instead of charging another price. */
-        BigDecimal expectedSubtotal
+        BigDecimal expectedSubtotal,
+
+        /* "Mua ngay": the order holds only this item and the cart stays as it is. Null: buy what is in the cart. */
+        @Valid
+        BuyNow buyNow
 ) {
+
+    public record BuyNow(
+            @NotNull(message = "Chưa chọn món để mua")
+            Long variantId,
+
+            @NotNull(message = "Chưa chọn số lượng")
+            @Min(value = 1, message = "Số lượng ít nhất là 1")
+            @Max(value = 99, message = "Mua trên 99 món thì gọi shop giúp nhé")
+            Integer quantity
+    ) {
+    }
 }

@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
-import { EntityCreatePreview } from '@/components/admin/catalog/entity-create-preview';
+import { BrandForm } from '@/features/admin/taxonomy/components/brand-form';
 
-export const metadata: Metadata = {
-  title: 'Tạo thương hiệu',
-};
+export const metadata: Metadata = { title: 'Thêm hãng' };
 
 export default function NewBrandPage() {
-  return <EntityCreatePreview kind="brand" />;
+  return <BrandForm />;
 }

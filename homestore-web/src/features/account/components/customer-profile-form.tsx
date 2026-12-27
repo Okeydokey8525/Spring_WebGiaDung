@@ -1,9 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import type { AuthUser } from '@/lib/auth/types';
+import type { AuthRole, AuthUser } from '@/lib/auth/types';
 import { fetchCurrentUser } from '@/lib/auth/client';
 import { updateCustomerProfile, changeCustomerPassword } from '../data/account-api';
+
+const roleNames: Record<AuthRole, string> = {
+  CUSTOMER: 'Khách hàng',
+  STAFF: 'Nhân viên của shop',
+  ADMIN: 'Chủ shop',
+};
 
 export function CustomerProfileForm() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -181,7 +187,7 @@ export function CustomerProfileForm() {
             <input
               type="text"
               disabled
-              value={user?.role === 'ADMIN' ? 'Quản trị viên (ADMIN)' : 'Khách hàng (CUSTOMER)'}
+              value={user ? roleNames[user.role] : ''}
               className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-500 cursor-not-allowed"
             />
           </div>

@@ -25,6 +25,8 @@ public class ImageController {
     /** A stored picture never changes: a new upload always gets a new name. */
     private static final CacheControl KEEP_ONE_YEAR = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
 
+    private static final MediaType WEBP = MediaType.parseMediaType("image/webp");
+
     private final ImageStorage imageStorage;
 
     public ImageController(ImageStorage imageStorage) {
@@ -39,9 +41,10 @@ public class ImageController {
 
     @GetMapping("/api/v1/images/{fileName}")
     public ResponseEntity<Resource> show(@PathVariable String fileName) {
-        Resource picture = imageStorage.find(fileName)
+        FileSystemResource picture = imageStorage.find(fileName)
                 .map(FileSystemResource::new)
                 .orElseThrow(() -> new ResourceNotFoundException("Image not found"));
-        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(KEEP_ONE_YEAR).body(picture);
+        return ResponseEntity.ok()
+                .contentType(fileName.endsWith(".webp") ? WEBP : MediaType.IMAGE_JPEG).cacheControl(KEEP_ONE_YEAR).body(picture);
     }
 }

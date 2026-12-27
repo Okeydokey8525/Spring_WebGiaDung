@@ -53,7 +53,10 @@ export function AdminModulePlaceholder({
               key={capability}
               className="rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
             >
-              <div className="mb-3 h-2 w-8 rounded-full bg-[var(--color-brand-soft)]" aria-hidden="true" />
+              <div
+                className="mb-3 h-2 w-8 rounded-full bg-[var(--color-brand-soft)]"
+                aria-hidden="true"
+              />
               <p className="text-sm font-semibold text-[var(--color-primary)]">
                 {capability}
               </p>

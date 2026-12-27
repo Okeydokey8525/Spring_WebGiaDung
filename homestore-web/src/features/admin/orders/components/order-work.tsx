@@ -32,6 +32,7 @@ import {
 } from '../data/order-board-api';
 import {
   formatOrderTime,
+  formatPhone,
   hasOwnTitle,
   shippingNote,
   stageOf,
@@ -464,12 +465,35 @@ function Receiver({ order, stage }: { order: Order; stage: OrderStage }) {
 
   return (
     <section>
-      <h2 className={heading}>Gửi tới</h2>
-      <p className="mt-2 break-words text-[17px]">
-        <strong>{order.customerName}</strong>
-        <br />
-        {formatShippingAddress(order)}
-      </p>
+      <h2 className={heading}>Người nhận</h2>
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 break-words text-[17px]">
+        <dt>Họ tên</dt>
+        <dd className="font-bold">{order.customerName}</dd>
+        <dt>Điện thoại</dt>
+        <dd className="font-bold">{formatPhone(order.customerPhone)}</dd>
+        <dt>Địa chỉ</dt>
+        <dd>{formatShippingAddress(order)}</dd>
+        {order.customerEmail && (
+          <>
+            <dt>Email</dt>
+            <dd>
+              <a
+                href={`mailto:${order.customerEmail}`}
+                className={`rounded-sm underline ${focusRing}`}
+              >
+                {order.customerEmail}
+              </a>
+            </dd>
+          </>
+        )}
+        {/* Hai bước gọi và gói hàng đã có lời dặn ở khung việc cần làm. */}
+        {order.orderNotes && stage !== 'CALL' && stage !== 'SEND' && (
+          <>
+            <dt>Khách dặn</dt>
+            <dd>{order.orderNotes}</dd>
+          </>
+        )}
+      </dl>
       <div className="mt-3 grid gap-2.5">
         {/* Hai bước này đã có nút gọi ở khung việc cần làm. */}
         {stage !== 'CALL' && stage !== 'REFUND' && (

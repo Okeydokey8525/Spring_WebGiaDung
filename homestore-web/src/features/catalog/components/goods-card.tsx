@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { GoodsArt, pickGoodsArt } from '@/components/brand/goods-art';
-import { QuickAddButton } from '@/features/cart/components/quick-add-button';
+import { BuyButtons, seeButton } from '@/features/cart/components/buy-buttons';
 import type { PublicProductSummary } from '@/features/catalog/model/public-product';
 import { DiscountTag } from '@/features/promotions/components/discount-tag';
 import { lastDay } from '@/features/promotions/model/promotion';
@@ -19,25 +19,31 @@ export function GoodsCard({
   product,
   position,
   headingLevel: Heading = 'h2',
+  isWide = false,
 }: {
   product: PublicProductSummary;
   position: number;
   headingLevel?: 'h2' | 'h3';
+  /** Hàng chỉ có vài món nên thẻ rộng ra, ảnh bớt cao. */
+  isWide?: boolean;
 }) {
   const href = `/products/${product.slug}`;
   const range = product.priceRange;
   const isSoldOut = product.inStock === false;
-  const canAdd =
-    !isSoldOut && !product.hasVariants && Boolean(range && range.minPrice > 0);
+  const canBuy = !isSoldOut && Boolean(range && range.minPrice > 0);
 
   return (
-    <article className="group/mon flex h-full flex-col">
+    <article
+      data-mon
+      className="group/mon relative flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-white"
+    >
       <Link
         href={href}
         tabIndex={-1}
         aria-hidden="true"
         className={cn(
-          'relative grid aspect-square place-items-center overflow-hidden rounded-[var(--radius-surface)]',
+          'relative grid place-items-center overflow-hidden',
+          isWide ? 'aspect-square md:aspect-[4/3]' : 'aspect-square',
           pinkPositions.has(position % 8)
             ? 'bg-[var(--color-accent-warm)]'
             : 'bg-[var(--color-brand-soft)]'
@@ -46,6 +52,7 @@ export function GoodsCard({
         {product.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            data-anh-mon
             src={pictureAt(product.thumbnail.url, 600)}
             alt=""
             width={300}
@@ -58,13 +65,15 @@ export function GoodsCard({
             )}
           />
         ) : (
-          <GoodsArt
-            name={pickGoodsArt(product.name, product.category?.name)}
-            className={cn(
-              'h-[70%] w-[70%] transition-transform duration-200 group-hover/mon:-translate-y-1.5',
-              isSoldOut && 'opacity-50'
-            )}
-          />
+          <span
+            data-anh-mon
+            className={cn('h-[70%] w-[70%]', isSoldOut && 'opacity-50')}
+          >
+            <GoodsArt
+              name={pickGoodsArt(product.name, product.category?.name)}
+              className="h-full w-full"
+            />
+          </span>
         )}
         <DiscountTag
           percent={range?.discountPercent}
@@ -78,18 +87,18 @@ export function GoodsCard({
         )}
       </Link>
 
-      <Heading className="mt-2.5">
+      <Heading className="px-2.5 pt-2.5 lg:px-3 lg:pt-3">
         <Link
           href={href}
-          className={`line-clamp-2 rounded-sm text-[17px] font-medium leading-[1.3] hover:underline ${focusRing}`}
+          className={`line-clamp-2 min-h-[2.6em] rounded-sm text-[17px] font-medium leading-[1.3] hover:underline ${focusRing}`}
         >
           {product.name}
         </Link>
       </Heading>
 
-      <div className="mb-3 mt-1">
+      <div className="mb-3 mt-1 px-2.5 lg:px-3">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-editorial text-[25px] font-bold leading-[1.1] text-[var(--color-price)]">
+          <span className="font-editorial text-[23px] font-bold leading-[1.1] text-[var(--color-price)] lg:text-[25px]">
             {formatStartingPrice(range)}
           </span>
           {range?.minCompareAtPrice &&
@@ -107,20 +116,16 @@ export function GoodsCard({
         )}
       </div>
 
-      <div className="mt-auto grid gap-2">
-        {canAdd ? (
-          <QuickAddButton
-            slug={product.slug}
-            productName={product.name}
-            className="w-full"
-          />
+      <div className="mt-auto px-2.5 pb-2.5 max-[379px]:px-1.5 max-[379px]:pb-1.5 lg:px-3 lg:pb-3">
+        {canBuy ? (
+          <BuyButtons slug={product.slug} productName={product.name} />
         ) : (
           <Link
             href={href}
             aria-label={`Xem ${product.name}`}
-            className={`inline-flex min-h-12 items-center justify-center rounded-[var(--radius-control)] border-2 border-[var(--color-brand)] px-3.5 font-bold text-[var(--color-brand)] hover:bg-[var(--color-brand-soft)] ${focusRing}`}
+            className={seeButton}
           >
-            {!isSoldOut && product.hasVariants ? 'Chọn loại' : 'Xem'}
+            Xem
           </Link>
         )}
       </div>

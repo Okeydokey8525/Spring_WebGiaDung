@@ -13,6 +13,7 @@ public interface AttributeValueRepository extends JpaRepository<AttributeValue, 
     boolean existsByAttributeIdAndValueAndIdNot(Long attributeId, String value, Long id);
     boolean existsByAttributeIdAndSlug(Long attributeId, String slug);
     boolean existsByAttributeIdAndSlugAndIdNot(Long attributeId, String slug, Long id);
+    Optional<AttributeValue> findByAttributeIdAndValue(Long attributeId, String value);
     Optional<AttributeValue> findByIdAndAttributeId(Long id, Long attributeId);
     List<AttributeValue> findAllByAttributeId(Long attributeId, Sort sort);
 }

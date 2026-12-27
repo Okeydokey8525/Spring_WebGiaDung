@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@/features/admin/orders/components/confirm-dialog
 import { AdminError } from '@/features/admin/request';
 import {
   type Banner,
+  type BannerPlace,
   createBanner,
   removeBanner,
   updateBanner,
@@ -25,11 +26,11 @@ import {
 import {
   type BannerDraft,
   checkBanner,
+  COMPUTER_RATIO,
   PHONE_RATIO,
   type Picture,
   showingTime,
   toDraft,
-  WIDE_RATIO,
 } from '../model/banner-draft';
 import { GoodsFinder } from './goods-finder';
 import { PictureSlot } from './picture-slot';
@@ -37,6 +38,11 @@ import { StockPicker } from './stock-picker';
 
 const LIST = '/admin/banners';
 const MAX_TITLE = 80;
+
+const spots: { key: BannerPlace; label: string }[] = [
+  { key: 'MAIN', label: 'Banner lớn ở giữa' },
+  { key: 'SIDE', label: 'Banner đứng hai bên' },
+];
 
 const places: { key: BannerDraft['opens']; label: string }[] = [
   { key: 'all', label: 'Tất cả các món' },
@@ -130,7 +136,8 @@ export function BannerForm({
     run(async () => {
       const body = {
         title: draft.title.trim(),
-        wideImageUrl: await send(wide, WIDE_RATIO),
+        place: draft.place,
+        wideImageUrl: await send(wide, COMPUTER_RATIO[draft.place]),
         phoneImageUrl: await send(phone, PHONE_RATIO),
         categoryId: draft.opens === 'category' ? draft.categoryId : null,
         productId:
@@ -152,21 +159,48 @@ export function BannerForm({
       }}
       className="grid max-w-2xl gap-6"
     >
+      <fieldset>
+        <legend className="mb-1.5 font-bold">Chỗ hiện trên trang chủ</legend>
+        <div className="flex flex-wrap gap-2.5">
+          {spots.map(({ key, label }) => (
+            <label key={key} className={choiceChip}>
+              <input
+                type="radio"
+                name="banner-cho"
+                className="sr-only"
+                checked={draft.place === key}
+                onChange={() => set({ place: key })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[15px]">
+          {draft.place === 'MAIN'
+            ? 'Có nhiều banner lớn thì chúng lần lượt trượt qua, tối đa 5 cái.'
+            : 'Một cái bên trái, một cái bên phải banner lớn. Trên điện thoại khách vuốt sang là thấy.'}
+        </p>
+      </fieldset>
+
       <div className="grid gap-5">
-        <PictureSlot
-          id="banner-anh"
-          label="Ảnh trên máy tính"
-          ratio={WIDE_RATIO}
-          picture={draft.wide}
-          invalid={'banner-anh' in errors}
-          onPick={(file) => {
-            const wide = newPicture(file);
-            set(hasOwnPhone.current ? { wide } : { wide, phone: { ...wide } });
-          }}
-          onMove={(position) =>
-            draft.wide && set({ wide: { ...draft.wide, position } })
-          }
-        />
+        <div className={draft.place === 'SIDE' ? 'max-w-60' : undefined}>
+          <PictureSlot
+            id="banner-anh"
+            label="Ảnh trên máy tính"
+            ratio={COMPUTER_RATIO[draft.place]}
+            picture={draft.wide}
+            invalid={'banner-anh' in errors}
+            onPick={(file) => {
+              const wide = newPicture(file);
+              set(
+                hasOwnPhone.current ? { wide } : { wide, phone: { ...wide } }
+              );
+            }}
+            onMove={(position) =>
+              draft.wide && set({ wide: { ...draft.wide, position } })
+            }
+          />
+        </div>
         {errors['banner-anh'] && (
           <p className="-mt-3 text-[15px] font-medium text-[var(--color-price)]">
             {errors['banner-anh']}
@@ -175,7 +209,11 @@ export function BannerForm({
         <StockPicker
           onPick={(wide, phone) => {
             hasOwnPhone.current = true;
-            set({ wide: newPicture(wide), phone: newPicture(phone) });
+            // Ảnh có sẵn không có bản đứng; bản điện thoại cao hơn nên cắt đứng nét hơn.
+            set({
+              wide: newPicture(draft.place === 'SIDE' ? phone : wide),
+              phone: newPicture(phone),
+            });
           }}
         />
         {draft.phone && (

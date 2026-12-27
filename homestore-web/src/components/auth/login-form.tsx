@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthApiError, loginUser } from '@/lib/auth/client';
+import { worksForShop } from '@/lib/auth/types';
 
 interface LoginFormProps {
   nextPath: string;
@@ -32,7 +33,7 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
 
     try {
       const loggedInUser = await loginUser({ email: email.trim(), password });
-      if (loggedInUser.role === 'ADMIN' && (!nextPath || nextPath === '/account')) {
+      if (worksForShop(loggedInUser) && (!nextPath || nextPath === '/account')) {
         router.replace('/admin');
       } else {
         router.replace(nextPath);

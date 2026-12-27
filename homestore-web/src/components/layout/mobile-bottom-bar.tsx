@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CartBadge } from '@/features/cart/components/cart-badge';
+import { cartTarget } from '@/features/cart/fly-to-cart';
 import type { ShopContact } from '@/lib/config/shop';
 import { cn } from '@/lib/utils/cn';
 import { CategoryMenuButton } from './category-menu-button';
@@ -70,7 +71,7 @@ export function MobileBottomBar({
       key="gio-hang"
       {...linkProps('/cart', pathname === '/cart' || pathname === '/checkout')}
     >
-      <span className="relative">
+      <span className="relative" {...cartTarget}>
         <BasketIcon width={26} height={26} />
         <CartBadge />
       </span>

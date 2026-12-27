@@ -31,7 +31,7 @@ Chỉ đưa lên khi chủ shop xác nhận. Thiếu thì để trống.
 
 ## Hàng theo mùa
 
-Hiện ô lớn màu vàng ở trang chủ là danh mục gốc có **thứ tự nhỏ nhất**. Đổi mùa thì đổi thứ tự danh mục trong trang quản trị.
+Sáu nhóm có thứ tự nhỏ nhất (từ 3 món trở lên) được một khối riêng ở trang chủ; nhóm kế tiếp là ô lớn màu vàng ở "Hôm nay nhà mình cần gì". Đổi mùa thì đổi thứ tự danh mục trong trang quản trị.
 Dưới đây là phần sẽ làm thêm.
 
 Khối theo mùa do shop chọn sản phẩm và ngày bật, tắt: chăn, tất vào mùa lạnh; bánh kẹo, đồ bếp dịp Tết; quạt, đồ mát mùa nóng.

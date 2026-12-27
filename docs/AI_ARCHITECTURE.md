@@ -28,11 +28,12 @@ homestore-api/src/main/java/vn/homestore/api/
 │   ├── productattribute/{api, application, domain, infrastructure}
 │   └── variant/         {api, application, domain, infrastructure}
 ├── identity/
-│   ├── api/             AuthController, AdminCustomerController + 7 DTO
-│   ├── application/     AuthService, AdminCustomerService
-│   ├── domain/          UserAccount, UserRole
-│   ├── infrastructure/  UserAccountRepository, AdminAccountInitializer
-│   └── security/        SecurityConfig, ApiAuthenticationEntryPoint,
+│   ├── api/             AuthController, AdminCustomerController, AdminStaffController + DTO
+│   ├── application/     AuthService, AdminCustomerService, StaffService
+│   ├── domain/          UserAccount, UserRole, StaffPart
+│   ├── infrastructure/  UserAccountRepository, CustomerAccountRepository, AdminAccountInitializer
+│   └── security/        SecurityConfig, SignedInUser, AccountUserDetailsService,
+│                        ActiveAccountFilter, LoginLimiter, ApiAuthenticationEntryPoint,
 │                        ApiAccessDeniedHandler, ApiSecurityProblemWriter
 ├── inventory/           {api, application, domain, infrastructure}
 ├── cart/                {api, application, domain, infrastructure}
@@ -257,7 +258,6 @@ homestore-web/src/
 | Ký hiệu build | Nghĩa | Route ví dụ |
 |---|---|---|
 | `○` Static | Prerender lúc build | `/admin`, `/admin/products`, `/products` |
-| `●` SSG | Có `generateStaticParams` | `/admin/categories/[key]` — 10 path từ `storeCategories` |
 | `ƒ` Dynamic | Server-render mỗi request | `/cart`, `/checkout`, `/login`, `/products/[slug]`, `/orders/[orderNumber]` |
 
 Evidence: output `npm run build` (VERIFIED).

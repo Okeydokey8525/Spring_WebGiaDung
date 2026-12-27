@@ -8,6 +8,8 @@ import type { Picture } from '../model/banner-draft';
 export function PictureSlot({
   id,
   label,
+  guide,
+  minWidth = 0,
   ratio,
   picture,
   invalid = false,
@@ -16,20 +18,31 @@ export function PictureSlot({
 }: {
   id: string;
   label: string;
+  /** Tỉ lệ và cỡ ảnh nên dùng. */
+  guide?: string;
+  /** Phần ảnh giữ lại hẹp hơn chừng này (điểm ảnh) thì báo sẽ mờ. */
+  minWidth?: number;
   ratio: number;
   picture: Picture | null;
   invalid?: boolean;
   onPick: (file: File) => void;
   onMove: (position: number) => void;
 }) {
-  const [shape, setShape] = useState<{ src: string; ratio: number } | null>(
-    null
-  );
+  const [shape, setShape] = useState<{
+    src: string;
+    ratio: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const isCut =
     picture?.file &&
     shape?.src === picture.src &&
     Math.abs(shape.ratio / ratio - 1) > 0.02;
   const isTooTall = isCut && shape.ratio < ratio;
+  const isTooSmall =
+    picture?.file &&
+    shape?.src === picture.src &&
+    Math.min(shape.width, shape.height * ratio) < minWidth;
 
   return (
     <div>
@@ -50,6 +63,8 @@ export function PictureSlot({
                 setShape({
                   src: picture.src,
                   ratio: naturalWidth / naturalHeight,
+                  width: naturalWidth,
+                  height: naturalHeight,
                 })
               }
               style={{
@@ -73,6 +88,7 @@ export function PictureSlot({
           type="file"
           accept="image/*"
           aria-labelledby={`${id}-ten`}
+          aria-describedby={guide && `${id}-huong-dan`}
           className="sr-only"
           onChange={({ currentTarget: input }) => {
             const file = input.files?.[0];
@@ -82,6 +98,23 @@ export function PictureSlot({
           }}
         />
       </label>
+      {guide && (
+        <p
+          id={`${id}-huong-dan`}
+          className="mt-1.5 text-[15px] text-[var(--color-muted)]"
+        >
+          {guide}
+        </p>
+      )}
+      {isTooSmall && (
+        <p
+          role="status"
+          className="mt-1.5 text-[15px] font-medium text-[var(--color-price)]"
+        >
+          Ảnh này chỉ {shape.width} × {shape.height}, lên web sẽ mờ. Có ảnh lớn
+          hơn thì nên đổi.
+        </p>
+      )}
       {isCut && (
         <label className="mt-1 flex min-h-11 items-center gap-3">
           <span className="shrink-0">
