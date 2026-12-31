@@ -97,6 +97,8 @@ export interface PublicProductSummary {
   priceRange?: PublicProductPriceRange | null;
   inStock?: boolean;
   hasVariants?: boolean;
+  /** Các loại khớp bộ lọc, loại ưu tiên đặt đầu danh sách. */
+  matchingVariantIds?: number[];
 }
 
 export interface PublicProductDetail {
@@ -120,7 +122,16 @@ export interface PublicProductDetail {
   heightCm?: number | null;
 }
 
+export interface PublicFacetValue {
+  attributeId: number;
+  attributeName: string;
+  valueId: number;
+  value: string;
+  count: number;
+}
+
 export interface PublicProductPage {
+  facets?: PublicFacetValue[];
   items: PublicProductSummary[];
   page: number;
   size: number;

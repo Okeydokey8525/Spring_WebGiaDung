@@ -8,12 +8,18 @@ import {
   rememberRecentOrder,
   submitCheckout,
 } from '@/features/order/data/order-api';
-import type { BuyNow, PaymentMethod } from '@/features/order/model/order';
+import type {
+  BuyNow,
+  DeliveryPoint,
+  PaymentMethod,
+} from '@/features/order/model/order';
 import { formatVND } from '@/lib/format-currency';
-import { pictureAt } from '@/lib/picture-size';
+import { isVietnamesePhone, normalizeVietnamesePhone } from '@/lib/utils/vietnamese-phone';
 import { ShoppingBagIcon } from '@/components/layout/site-icons';
+import { CartPicture } from '@/features/cart/components/cart-picture';
 import { useDirectItem } from '../use-direct-item';
 import { DirectItem } from './direct-item';
+import { DeliveryMap } from './delivery-map';
 
 /** crypto.randomUUID() is missing on plain http, e.g. when a phone opens the dev server over Wi-Fi. */
 function createCheckoutKey(): string {
@@ -22,23 +28,38 @@ function createCheckoutKey(): string {
   ).join('');
 }
 
-/** Có `buyNow` thì chỉ mua món đó, giỏ hàng để nguyên; không có thì mua cả giỏ. */
-export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
+export function CheckoutForm({
+  buyNow,
+  cartItemIds,
+}: {
+  buyNow?: BuyNow;
+  cartItemIds: number[];
+}) {
   const router = useRouter();
   const { cart, isLoading, refreshCart } = useCart();
   const [quantity, setQuantity] = useState(buyNow?.quantity ?? 1);
   const direct = useDirectItem(buyNow && { ...buyNow, quantity });
   const purchase = buyNow ? direct.purchase : cart;
-  const itemCount = purchase?.itemCount ?? 0;
-  const subtotal = purchase?.subtotal ?? 0;
+  const items =
+    purchase?.items.filter(({ id }) => buyNow || cartItemIds.includes(id)) ??
+    [];
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
+  const changedSelection =
+    !buyNow &&
+    (items.length !== cartItemIds.length ||
+      items.some((item) => !item.inStock));
   const refresh = buyNow ? direct.refresh : refreshCart;
 
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [checkPhone, setCheckPhone] = useState(false);
+  const phoneInput = useRef<HTMLInputElement>(null);
   const [shippingProvince, setShippingProvince] = useState('');
   const [shippingWard, setShippingWard] = useState('');
   const [shippingAddressLine1, setShippingAddressLine1] = useState('');
+  const [deliveryPoint, setDeliveryPoint] = useState<DeliveryPoint>();
   const [orderNotes, setOrderNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
 
@@ -46,19 +67,32 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const items = purchase?.items || [];
+  const normalizedPhone = normalizeVietnamesePhone(customerPhone);
+  const validPhone = isVietnamesePhone(normalizedPhone);
+  const phoneError = checkPhone && !validPhone
+    ? customerPhone.trim()
+      ? 'Số điện thoại không hợp lệ. Ví dụ 0901234567.'
+      : 'Nhập số điện thoại người nhận.'
+    : null;
+
   // Vừa đổi số lượng, tiền chưa kịp tính lại.
   const isOutdated = Boolean(buyNow && purchase && itemCount !== quantity);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || isOutdated) return;
+    if (isSubmitting || isOutdated || changedSelection || items.length === 0)
+      return;
     setErrorMessage(null);
 
-    if (!customerName.trim() || !customerPhone.trim()) {
-      setErrorMessage(
-        'Vui lòng nhập đầy đủ thông tin người nhận (họ tên, số điện thoại).'
-      );
+    if (!validPhone) {
+      setCheckPhone(true);
+      phoneInput.current?.focus({ preventScroll: true });
+      phoneInput.current?.scrollIntoView({ block: 'center' });
+      return;
+    }
+
+    if (!customerName.trim()) {
+      setErrorMessage('Vui lòng nhập họ tên người nhận.');
       return;
     }
 
@@ -79,7 +113,7 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
       const order = await submitCheckout({
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim() || undefined,
-        customerPhone: customerPhone.trim(),
+        customerPhone: normalizedPhone,
         shippingProvince: shippingProvince.trim(),
         shippingWard: shippingWard.trim(),
         shippingAddressLine1: shippingAddressLine1.trim(),
@@ -88,6 +122,8 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
         checkoutKey: checkoutKey.current,
         expectedSubtotal: subtotal,
         buyNow: buyNow && { ...buyNow, quantity },
+        cartItemIds: buyNow ? undefined : cartItemIds,
+        deliveryPoint,
       });
 
       rememberRecentOrder(order.orderNumber, order.customerPhone);
@@ -115,25 +151,28 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
     );
   }
 
-  if (items.length === 0 && !isSubmitting) {
+  if ((items.length === 0 || changedSelection) && !isSubmitting) {
     return (
       <div className="flex min-h-80 flex-col items-center justify-center rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-[var(--shadow-subtle)]">
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-brand-soft)] text-[var(--color-brand-hover)]">
           <ShoppingBagIcon aria-hidden="true" width={28} height={28} />
         </div>
         <h2 className="text-2xl font-semibold text-[var(--color-primary)]">
-          {direct.error ?? 'Giỏ hàng của bạn đang trống'}
+          {direct.error ??
+            (cartItemIds.length > 0
+              ? 'Các món đã chọn vừa thay đổi'
+              : 'Chưa chọn món để đặt')}
         </h2>
         {!buyNow && (
           <p className="mt-2 max-w-md text-sm leading-6 text-[var(--color-muted)]">
-            Vui lòng thêm sản phẩm vào giỏ hàng trước khi thực hiện thanh toán.
+            Về giỏ hàng để kiểm tra và tích chọn các món muốn mua.
           </p>
         )}
         <Link
-          href="/products"
+          href={buyNow ? '/products' : '/cart'}
           className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-6 py-2.5 font-semibold text-white transition-colors hover:bg-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
         >
-          Xem hàng trong shop
+          {buyNow ? 'Xem hàng trong shop' : 'Về giỏ hàng'}
         </Link>
       </div>
     );
@@ -185,15 +224,24 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
                 <span className="text-[var(--color-price)]">*</span>
               </label>
               <input
+                ref={phoneInput}
                 id="dat-so-dien-thoai"
                 type="tel"
                 autoComplete="tel"
-                required
+                aria-required="true"
+                aria-invalid={Boolean(phoneError) || undefined}
+                aria-describedby={phoneError ? 'dat-so-dien-thoai-loi' : undefined}
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
+                onBlur={() => { if (customerPhone.trim()) setCheckPhone(true); }}
                 placeholder="Shop sẽ gọi số này để xác nhận"
-                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
+                className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)] aria-invalid:border-[var(--color-price)]"
               />
+              {phoneError && (
+                <p id="dat-so-dien-thoai-loi" role="alert" className="mt-1.5 text-sm font-medium text-[var(--color-price)]">
+                  {phoneError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -204,11 +252,15 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
                 id="dat-email"
                 type="email"
                 autoComplete="email"
+                aria-describedby="dat-email-huong-dan"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 placeholder="email@example.com"
                 className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
+              <p id="dat-email-huong-dan" className="mt-1.5 text-sm text-[var(--color-primary)]">
+                Nhập email để nhận mã đơn và hướng dẫn tra cứu.
+              </p>
             </div>
           </div>
         </div>
@@ -268,6 +320,10 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
                 placeholder="Ví dụ: Thôn 3, gần nhà văn hóa"
                 className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border-2 border-[var(--color-border-strong)] bg-[var(--color-canvas)] px-3.5 text-base text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)]"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <DeliveryMap point={deliveryPoint} onChange={setDeliveryPoint} />
             </div>
 
             <div className="sm:col-span-2">
@@ -352,8 +408,8 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
       </div>
 
       {/* Right Column: Order Summary */}
-      <div className="lg:col-span-5">
-        <div className="sticky top-24 rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
+      <div className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start">
+        <div className="rounded-[var(--radius-surface-large)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
           <h2 className="font-editorial text-2xl font-bold text-[var(--color-brand-hover)]">
             Đơn hàng ({itemCount} món)
           </h2>
@@ -367,14 +423,10 @@ export function CheckoutForm({ buyNow }: { buyNow?: BuyNow }) {
                   className="flex items-center gap-3 border-b border-[var(--color-border)] pb-3"
                 >
                   <div className="relative aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-                    {item.thumbnailUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={pictureAt(item.thumbnailUrl, 200)}
-                        alt={item.productName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : null}
+                    <CartPicture
+                      url={item.thumbnailUrl}
+                      name={item.productName}
+                    />
                     <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-bl bg-[var(--color-brand-hover)] px-1 text-[13px] font-bold text-white">
                       x{item.quantity}
                     </span>

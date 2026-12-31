@@ -40,8 +40,7 @@ export function ArticleList() {
                     </span>
                     <span className="block">
                       {TOPICS[article.topic]},{' '}
-                      {article.isWaiting ? 'hẹn đăng ' : 'đã đăng '}
-                      {dayName(article.publishedOn)}
+                      {article.hidden ? 'đang ẩn' : `${article.isWaiting ? 'hẹn đăng' : 'đã đăng'} ${dayName(article.publishedOn)}`}
                     </span>
                     {article.tags.length > 0 && (
                       <span className="block break-words text-[15px] text-[var(--color-muted)]">

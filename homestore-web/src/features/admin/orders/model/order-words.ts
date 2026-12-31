@@ -73,7 +73,8 @@ export function waitingTime(
 
 /** Khách còn phải trả bao nhiêu lúc nhận hàng. */
 export const amountToCollect = (order: Order) =>
-  order.paymentStatus === 'PENDING' ? order.totalAmount : 0;
+  order.paymentMethod === 'COD' && order.paymentStatus === 'PENDING' && order.shippingFeeConfirmed
+    ? order.totalAmount : 0;
 
 /** Chữ để dán sang ứng dụng giao hàng hoặc gửi cho người chở hàng. */
 export function shippingNote(order: Order): string {

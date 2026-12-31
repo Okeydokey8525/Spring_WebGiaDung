@@ -2,9 +2,19 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import type { Order, OrderStatus, PaymentStatus } from '@/features/order/model/order';
-import { formatShippingAddress, formatShippingFee } from '@/features/order/model/order-format';
-import { updateAdminOrderStatus, updateAdminShippingFee } from '../data/admin-order-api';
+import type {
+  Order,
+  OrderStatus,
+  PaymentStatus,
+} from '@/features/order/model/order';
+import {
+  formatShippingAddress,
+  formatShippingFee,
+} from '@/features/order/model/order-format';
+import {
+  updateAdminOrderStatus,
+  updateAdminShippingFee,
+} from '../data/admin-order-api';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 
@@ -15,40 +25,85 @@ interface AdminOrderDetailViewProps {
 function getOrderStatusBadge(status: OrderStatus) {
   switch (status) {
     case 'PENDING':
-      return <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Chờ xử lý</span>;
+      return (
+        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+          Chờ xử lý
+        </span>
+      );
     case 'CONFIRMED':
-      return <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">Đã xác nhận</span>;
+      return (
+        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">
+          Đã xác nhận
+        </span>
+      );
     case 'PROCESSING':
-      return <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-purple-800">Đang đóng gói</span>;
+      return (
+        <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-purple-800">
+          Đang đóng gói
+        </span>
+      );
     case 'SHIPPED':
-      return <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800">Đang giao hàng</span>;
+      return (
+        <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800">
+          Đang giao hàng
+        </span>
+      );
     case 'DELIVERED':
-      return <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Đã giao thành công</span>;
+      return (
+        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+          Đã giao thành công
+        </span>
+      );
     case 'CANCELLED':
-      return <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">Đã hủy</span>;
+      return (
+        <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">
+          Đã hủy
+        </span>
+      );
   }
 }
 
 function getPaymentStatusBadge(status: PaymentStatus) {
   switch (status) {
     case 'PENDING':
-      return <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 border border-amber-200">Chưa thanh toán</span>;
+      return (
+        <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 border border-amber-200">
+          Chưa thanh toán
+        </span>
+      );
     case 'PAID':
-      return <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">Đã thanh toán</span>;
+      return (
+        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
+          Đã thanh toán
+        </span>
+      );
     case 'FAILED':
-      return <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 border border-rose-200">Thất bại</span>;
+      return (
+        <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 border border-rose-200">
+          Thất bại
+        </span>
+      );
     case 'REFUNDED':
-      return <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 border border-gray-300">Đã hoàn tiền</span>;
+      return (
+        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 border border-gray-300">
+          Đã hoàn tiền
+        </span>
+      );
   }
 }
 
-export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps) {
+export function AdminOrderDetailView({
+  initialOrder,
+}: AdminOrderDetailViewProps) {
   const [order, setOrder] = useState<Order>(initialOrder);
   const [isUpdating, setIsUpdating] = useState(false);
   const [feeInput, setFeeInput] = useState(
     initialOrder.shippingFeeConfirmed ? String(initialOrder.shippingFee) : ''
   );
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const canEditFee =
     ['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.orderStatus) &&
@@ -60,7 +115,10 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
       setIsUpdating(true);
       setFeedback(null);
       setOrder(await updateAdminShippingFee(order.id, Number(feeInput)));
-      setFeedback({ type: 'success', message: 'Đã lưu phí ship và tính lại tổng tiền.' });
+      setFeedback({
+        type: 'success',
+        message: 'Đã lưu phí ship và tính lại tổng tiền.',
+      });
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
@@ -71,14 +129,25 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
     }
   };
 
-  const handleStatusChange = async (newStatus: OrderStatus, newPaymentStatus?: PaymentStatus) => {
+  const handleStatusChange = async (
+    newStatus: OrderStatus,
+    newPaymentStatus?: PaymentStatus
+  ) => {
     if (newStatus === 'SHIPPED' && !order.shippingFeeConfirmed) {
-      setFeedback({ type: 'error', message: 'Nhập phí ship trước (0 nếu miễn phí), vì sau bước này sẽ không sửa được nữa.' });
+      setFeedback({
+        type: 'error',
+        message:
+          'Nhập phí ship trước (0 nếu miễn phí), vì sau bước này sẽ không sửa được nữa.',
+      });
       return;
     }
 
     if (newStatus === 'CANCELLED') {
-      if (!confirm('Bạn có chắc chắn muốn HỦY đơn hàng này? Toàn bộ số lượng sản phẩm trong đơn sẽ tự động được hoàn trả vào tồn kho kho hàng.')) {
+      if (
+        !confirm(
+          'Bạn có chắc chắn muốn HỦY đơn hàng này? Toàn bộ số lượng sản phẩm trong đơn sẽ tự động được hoàn trả vào tồn kho kho hàng.'
+        )
+      ) {
         return;
       }
     }
@@ -91,11 +160,15 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
         paymentStatus: newPaymentStatus ?? order.paymentStatus,
       });
       setOrder(updated);
-      setFeedback({ type: 'success', message: 'Cập nhật trạng thái đơn hàng thành công!' });
+      setFeedback({
+        type: 'success',
+        message: 'Cập nhật trạng thái đơn hàng thành công!',
+      });
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Không thể cập nhật đơn hàng.',
+        message:
+          err instanceof Error ? err.message : 'Không thể cập nhật đơn hàng.',
       });
     } finally {
       setIsUpdating(false);
@@ -104,7 +177,11 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
 
   const handleMarkAsPaid = async () => {
     if (canEditFee && !order.shippingFeeConfirmed) {
-      setFeedback({ type: 'error', message: 'Nhập phí ship trước (0 nếu miễn phí), vì sau bước này sẽ không sửa được nữa.' });
+      setFeedback({
+        type: 'error',
+        message:
+          'Nhập phí ship trước (0 nếu miễn phí), vì sau bước này sẽ không sửa được nữa.',
+      });
       return;
     }
 
@@ -116,11 +193,17 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
         paymentStatus: 'PAID',
       });
       setOrder(updated);
-      setFeedback({ type: 'success', message: 'Đã đánh dấu đơn hàng là Đã thanh toán!' });
+      setFeedback({
+        type: 'success',
+        message: 'Đã đánh dấu đơn hàng là Đã thanh toán!',
+      });
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Không thể cập nhật trạng thái thanh toán.',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Không thể cập nhật trạng thái thanh toán.',
       });
     } finally {
       setIsUpdating(false);
@@ -140,7 +223,10 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
           </Link>
           <div className="mt-1 flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Đơn hàng <span className="font-mono text-blue-600">{order.orderNumber}</span>
+              Đơn hàng{' '}
+              <span className="font-mono text-blue-600">
+                {order.orderNumber}
+              </span>
             </h1>
             {getOrderStatusBadge(order.orderStatus)}
             {getPaymentStatusBadge(order.paymentStatus)}
@@ -255,20 +341,24 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
             </button>
           )}
 
-          {order.paymentStatus !== 'PAID' && order.orderStatus !== 'CANCELLED' && (
-            <button
-              type="button"
-              disabled={isUpdating}
-              onClick={handleMarkAsPaid}
-              className="inline-flex items-center rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-            >
-              💰 Đánh dấu đã thanh toán
-            </button>
-          )}
+          {order.paymentStatus !== 'PAID' &&
+            order.orderStatus !== 'CANCELLED' && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={handleMarkAsPaid}
+                className="inline-flex items-center rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                💰 Đánh dấu đã thanh toán
+              </button>
+            )}
         </div>
 
         {canEditFee && (
-          <form onSubmit={handleSaveFee} className="mt-4 flex flex-wrap items-end gap-2.5 border-t border-slate-100 pt-4">
+          <form
+            onSubmit={handleSaveFee}
+            className="mt-4 flex flex-wrap items-end gap-2.5 border-t border-slate-100 pt-4"
+          >
             <label className="text-xs font-semibold text-slate-700">
               Phí ship (đồng), nhập 0 nếu miễn phí
               <input
@@ -290,7 +380,9 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
               Lưu phí ship
             </button>
             {!order.shippingFeeConfirmed && (
-              <span className="pb-2.5 text-xs font-semibold text-amber-700">Chưa báo phí ship cho khách</span>
+              <span className="pb-2.5 text-xs font-semibold text-amber-700">
+                Chưa báo phí ship cho khách
+              </span>
             )}
           </form>
         )}
@@ -302,30 +394,56 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
         <div className="space-y-6 lg:col-span-4">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-xs space-y-4">
             <div>
-              <span className="font-bold uppercase tracking-wider text-slate-400">Khách hàng</span>
-              <div className="mt-1 text-sm font-semibold text-slate-800">{order.customerName}</div>
+              <span className="font-bold uppercase tracking-wider text-slate-400">
+                Khách hàng
+              </span>
+              <div className="mt-1 text-sm font-semibold text-slate-800">
+                {order.customerName}
+              </div>
               <div className="text-slate-600">{order.customerPhone}</div>
-              {order.customerEmail && <div className="text-slate-600">{order.customerEmail}</div>}
+              {order.customerEmail && (
+                <div className="text-slate-600">{order.customerEmail}</div>
+              )}
             </div>
 
             <div className="border-t border-slate-100 pt-3">
-              <span className="font-bold uppercase tracking-wider text-slate-400">Địa chỉ nhận hàng</span>
+              <span className="font-bold uppercase tracking-wider text-slate-400">
+                Địa chỉ nhận hàng
+              </span>
               <div className="mt-1 text-slate-800">
                 {formatShippingAddress(order)}
+                {order.deliveryPoint && (
+                  <a
+                    className="mt-1 block font-semibold underline"
+                    href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPoint.latitude}%2C${order.deliveryPoint.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Xem ghim giao hàng
+                  </a>
+                )}
               </div>
             </div>
 
             <div className="border-t border-slate-100 pt-3">
-              <span className="font-bold uppercase tracking-wider text-slate-400">Phương thức thanh toán</span>
+              <span className="font-bold uppercase tracking-wider text-slate-400">
+                Phương thức thanh toán
+              </span>
               <div className="mt-1 font-semibold text-slate-800">
-                {order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Chuyển khoản ngân hàng'}
+                {order.paymentMethod === 'COD'
+                  ? 'Thanh toán khi nhận hàng (COD)'
+                  : 'Chuyển khoản ngân hàng'}
               </div>
             </div>
 
             {order.orderNotes && (
               <div className="border-t border-slate-100 pt-3">
-                <span className="font-bold uppercase tracking-wider text-slate-400">Ghi chú</span>
-                <div className="mt-1 text-slate-700 italic">{order.orderNotes}</div>
+                <span className="font-bold uppercase tracking-wider text-slate-400">
+                  Ghi chú
+                </span>
+                <div className="mt-1 text-slate-700 italic">
+                  {order.orderNotes}
+                </div>
               </div>
             )}
           </div>
@@ -355,15 +473,24 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
                         <div className="aspect-square h-12 w-12 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50">
                           {item.thumbnailUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={pictureAt(item.thumbnailUrl, 200)} alt={item.productName} className="h-full w-full object-cover" />
+                            <img
+                              src={pictureAt(item.thumbnailUrl, 200)}
+                              alt={item.productName}
+                              className="h-full w-full object-cover"
+                            />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-400">No img</div>
+                            <div className="flex h-full w-full items-center justify-center text-[10px] text-slate-400">
+                              No img
+                            </div>
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-800">{item.productName}</div>
+                          <div className="font-semibold text-slate-800">
+                            {item.productName}
+                          </div>
                           <div className="text-[11px] text-slate-500">
-                            {item.variantTitle} • <span className="font-mono">{item.sku}</span>
+                            {item.variantTitle} •{' '}
+                            <span className="font-mono">{item.sku}</span>
                           </div>
                         </div>
                       </div>
@@ -387,17 +514,23 @@ export function AdminOrderDetailView({ initialOrder }: AdminOrderDetailViewProps
               <div className="ml-auto max-w-xs space-y-2">
                 <div className="flex justify-between text-slate-500">
                   <span>Tạm tính</span>
-                  <span className="font-semibold text-slate-800">{formatVND(order.subtotal)}</span>
+                  <span className="font-semibold text-slate-800">
+                    {formatVND(order.subtotal)}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>Phí vận chuyển</span>
                   <span className="font-semibold text-slate-800">
-                    {order.shippingFeeConfirmed ? formatShippingFee(order) : 'Chưa báo'}
+                    {order.shippingFeeConfirmed
+                      ? formatShippingFee(order)
+                      : 'Chưa báo'}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900">
                   <span>Tổng tiền</span>
-                  <span className="text-base text-blue-600">{formatVND(order.totalAmount)}</span>
+                  <span className="text-base text-blue-600">
+                    {formatVND(order.totalAmount)}
+                  </span>
                 </div>
               </div>
             </div>

@@ -19,7 +19,7 @@ export interface StoreSettings {
 const STORAGE_KEY = 'homestore_store_settings';
 
 const defaultSettings: StoreSettings = {
-  storeName: 'Gia Dụng Trâm Anh',
+  storeName: 'Gia Dụng Trâm Ank',
   slogan: 'Nâng tầm không gian sống cho mọi gia đình Việt',
   taxNumber: '0316889999',
   businessLicense: '0316889999 cấp ngày 15/01/2021 tại Sở KH&ĐT TP.HCM',
@@ -35,7 +35,9 @@ const defaultSettings: StoreSettings = {
 export function AdminStoreSettingsForm() {
   const [settings, setSettings] = useState<StoreSettings>(defaultSettings);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [activeTab, setActiveTab] = useState<'GENERAL' | 'CONTACT' | 'SHIPPING'>('GENERAL');
+  const [activeTab, setActiveTab] = useState<
+    'GENERAL' | 'CONTACT' | 'SHIPPING'
+  >('GENERAL');
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -55,17 +57,20 @@ export function AdminStoreSettingsForm() {
     }
   }, []);
 
-  const handleSave = useCallback((e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      setFeedback('Đã lưu cấu hình cửa hàng thành công!');
-      setTimeout(() => setFeedback(null), 3000);
-    } finally {
-      setIsSaving(false);
-    }
-  }, [settings]);
+  const handleSave = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      setIsSaving(true);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        setFeedback('Đã lưu cấu hình cửa hàng thành công!');
+        setTimeout(() => setFeedback(null), 3000);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [settings]
+  );
 
   if (!isLoaded) {
     return (
@@ -120,46 +125,68 @@ export function AdminStoreSettingsForm() {
         </button>
       </div>
 
-      <form onSubmit={handleSave} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5 text-xs">
+      <form
+        onSubmit={handleSave}
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5 text-xs"
+      >
         {activeTab === 'GENERAL' && (
           <div className="space-y-4 max-w-xl">
             <div>
-              <label className="block font-bold text-slate-700">Tên thương hiệu / Cửa hàng *</label>
+              <label className="block font-bold text-slate-700">
+                Tên thương hiệu / Cửa hàng *
+              </label>
               <input
                 type="text"
                 required
                 value={settings.storeName}
-                onChange={(e) => setSettings({ ...settings, storeName: e.target.value })}
+                onChange={(e) =>
+                  setSettings({ ...settings, storeName: e.target.value })
+                }
                 className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700">Slogan / Thông điệp thương hiệu</label>
+              <label className="block font-bold text-slate-700">
+                Slogan / Thông điệp thương hiệu
+              </label>
               <input
                 type="text"
                 value={settings.slogan}
-                onChange={(e) => setSettings({ ...settings, slogan: e.target.value })}
+                onChange={(e) =>
+                  setSettings({ ...settings, slogan: e.target.value })
+                }
                 className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700">Mã số thuế (MST)</label>
+                <label className="block font-bold text-slate-700">
+                  Mã số thuế (MST)
+                </label>
                 <input
                   type="text"
                   value={settings.taxNumber}
-                  onChange={(e) => setSettings({ ...settings, taxNumber: e.target.value })}
+                  onChange={(e) =>
+                    setSettings({ ...settings, taxNumber: e.target.value })
+                  }
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-mono outline-none focus:border-slate-900"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700">Giấy phép ĐKKD</label>
+                <label className="block font-bold text-slate-700">
+                  Giấy phép ĐKKD
+                </label>
                 <input
                   type="text"
                   value={settings.businessLicense}
-                  onChange={(e) => setSettings({ ...settings, businessLicense: e.target.value })}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      businessLicense: e.target.value,
+                    })
+                  }
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
                 />
               </div>
@@ -171,44 +198,60 @@ export function AdminStoreSettingsForm() {
           <div className="space-y-4 max-w-xl">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700">Hotline hỗ trợ *</label>
+                <label className="block font-bold text-slate-700">
+                  Hotline hỗ trợ *
+                </label>
                 <input
                   type="text"
                   required
                   value={settings.hotline}
-                  onChange={(e) => setSettings({ ...settings, hotline: e.target.value })}
+                  onChange={(e) =>
+                    setSettings({ ...settings, hotline: e.target.value })
+                  }
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700">Email chăm sóc khách hàng *</label>
+                <label className="block font-bold text-slate-700">
+                  Email chăm sóc khách hàng *
+                </label>
                 <input
                   type="email"
                   required
                   value={settings.supportEmail}
-                  onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
+                  onChange={(e) =>
+                    setSettings({ ...settings, supportEmail: e.target.value })
+                  }
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700">Địa chỉ Showroom / Trụ sở chính *</label>
+              <label className="block font-bold text-slate-700">
+                Địa chỉ Showroom / Trụ sở chính *
+              </label>
               <input
                 type="text"
                 required
                 value={settings.address}
-                onChange={(e) => setSettings({ ...settings, address: e.target.value })}
+                onChange={(e) =>
+                  setSettings({ ...settings, address: e.target.value })
+                }
                 className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700">Giờ mở cửa đón khách</label>
+              <label className="block font-bold text-slate-700">
+                Giờ mở cửa đón khách
+              </label>
               <input
                 type="text"
                 value={settings.workingHours}
-                onChange={(e) => setSettings({ ...settings, workingHours: e.target.value })}
+                onChange={(e) =>
+                  setSettings({ ...settings, workingHours: e.target.value })
+                }
                 className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-slate-900"
               />
             </div>
@@ -219,45 +262,72 @@ export function AdminStoreSettingsForm() {
           <div className="space-y-4 max-w-xl">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700">Mức miễn phí vận chuyển (VND) *</label>
+                <label className="block font-bold text-slate-700">
+                  Mức miễn phí vận chuyển (VND) *
+                </label>
                 <input
                   type="number"
                   required
                   min={0}
                   step={10000}
                   value={settings.freeShippingThreshold}
-                  onChange={(e) => setSettings({ ...settings, freeShippingThreshold: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      freeShippingThreshold: Number(e.target.value),
+                    })
+                  }
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-mono outline-none focus:border-slate-900"
                 />
-                <span className="text-[10px] text-slate-400">Đơn hàng đạt mức này sẽ tự động được miễn phí ship.</span>
+                <span className="text-[10px] text-slate-400">
+                  Đơn hàng đạt mức này sẽ tự động được miễn phí ship.
+                </span>
               </div>
               <div>
-                <label className="block font-bold text-slate-700">Phí ship tiêu chuẩn (VND) *</label>
+                <label className="block font-bold text-slate-700">
+                  Phí ship tiêu chuẩn (VND) *
+                </label>
                 <input
                   type="number"
                   required
                   min={0}
                   step={5000}
                   value={settings.defaultShippingFee}
-                  onChange={(e) => setSettings({ ...settings, defaultShippingFee: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      defaultShippingFee: Number(e.target.value),
+                    })
+                  }
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-mono outline-none focus:border-slate-900"
                 />
-                <span className="text-[10px] text-slate-400">Áp dụng cho đơn hàng dưới mức miễn phí.</span>
+                <span className="text-[10px] text-slate-400">
+                  Áp dụng cho đơn hàng dưới mức miễn phí.
+                </span>
               </div>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700">Thời hạn đổi trả miễn phí (Số ngày) *</label>
+              <label className="block font-bold text-slate-700">
+                Thời hạn đổi trả miễn phí (Số ngày) *
+              </label>
               <input
                 type="number"
                 required
                 min={1}
                 max={60}
                 value={settings.returnDays}
-                onChange={(e) => setSettings({ ...settings, returnDays: Number(e.target.value) })}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    returnDays: Number(e.target.value),
+                  })
+                }
                 className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-mono outline-none focus:border-slate-900"
               />
-              <span className="text-[10px] text-slate-400">Khách hàng được đổi mới miễn phí nếu lỗi do nhà sản xuất.</span>
+              <span className="text-[10px] text-slate-400">
+                Khách hàng được đổi mới miễn phí nếu lỗi do nhà sản xuất.
+              </span>
             </div>
           </div>
         )}

@@ -57,6 +57,9 @@ public class ShopSettings {
     @Column(length = 1000)
     private String promises;
 
+    @Column(name = "footer_settings", columnDefinition = "NVARCHAR(MAX)")
+    private String footerSettings;
+
     @Column(name = "is_ordering_open", nullable = false)
     private boolean orderingOpen;
 
@@ -93,6 +96,10 @@ public class ShopSettings {
         this.orderingOpen = orderingOpen;
     }
 
+    public void setFooterSettings(String footerSettings) {
+        this.footerSettings = footerSettings;
+    }
+
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
@@ -110,5 +117,6 @@ public class ShopSettings {
     public String getBankAccountName() { return bankAccountName; }
     public String getTransferQrUrl() { return transferQrUrl; }
     public String getPromises() { return promises; }
+    public String getFooterSettings() { return footerSettings; }
     public boolean isOrderingOpen() { return orderingOpen; }
 }

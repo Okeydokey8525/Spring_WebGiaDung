@@ -72,7 +72,7 @@ public class StaffService {
 
     public StaffResponse update(Long id, SaveStaffRequest request, Long ownerId) {
         requireOwner(ownerId);
-        UserAccount account = find(id);
+        UserAccount account = lockStaff(id);
         if (id.equals(ownerId) && !request.owner()) {
             throw new ResourceConflictException("Không tự bỏ chức vụ quản trị viên của mình được. Nhờ quản trị viên khác làm.");
         }
@@ -86,7 +86,7 @@ public class StaffService {
         if (id.equals(ownerId)) {
             throw new ResourceConflictException("Không tự khóa tài khoản của mình được.");
         }
-        UserAccount account = find(id);
+        UserAccount account = lockStaff(id);
         account.setActive(active);
         return StaffResponse.from(accounts.saveAndFlush(account));
     }
@@ -97,7 +97,7 @@ public class StaffService {
         if (id.equals(ownerId)) {
             throw new ResourceConflictException("Đổi mật khẩu của mình ở mục Đổi mật khẩu.");
         }
-        UserAccount account = find(id);
+        UserAccount account = lockStaff(id);
         String password = newPassword();
         account.changePassword(passwordEncoder.encode(password), true);
         accounts.saveAndFlush(account);
@@ -114,6 +114,12 @@ public class StaffService {
 
     private UserAccount find(Long id) {
         return accounts.findById(id)
+                .filter(account -> SHOP_ROLES.contains(account.getRole()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản này."));
+    }
+
+    private UserAccount lockStaff(Long id) {
+        return accounts.lockAccount(id)
                 .filter(account -> SHOP_ROLES.contains(account.getRole()))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản này."));
     }

@@ -2,6 +2,7 @@ package vn.homestore.api.identity;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import jakarta.servlet.http.Cookie;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -24,9 +25,11 @@ import vn.homestore.api.identity.infrastructure.UserAccountRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -59,6 +62,65 @@ class AuthIntegrationTests {
                 .addFilters(correlationFilter)
                 .apply(springSecurity())
                 .build();
+    }
+
+    @Test
+    void shouldRestoreRememberedCustomerAndKeepMessagesPrivate() throws Exception {
+        UserAccount sender = userAccountRepository.saveAndFlush(new UserAccount(
+                "Khách gửi", "feedback-sender@example.com", passwordEncoder.encode("PreviewFeedback123"), UserRole.CUSTOMER));
+        UserAccount other = userAccountRepository.saveAndFlush(new UserAccount(
+                "Khách khác", "feedback-other@example.com", passwordEncoder.encode("PreviewFeedback123"), UserRole.CUSTOMER));
+
+        Cookie remembered = mockMvc.perform(post("/api/v1/auth/login").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(sender.getEmail(), "PreviewFeedback123", true))))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("homestore-remember");
+        assertThat(remembered).isNotNull();
+        assertThat(remembered.isHttpOnly()).isTrue();
+        assertThat(remembered.getMaxAge()).isPositive();
+        mockMvc.perform(get("/api/v1/auth/me").cookie(remembered))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("CUSTOMER"));
+        mockMvc.perform(post("/api/v1/support").cookie(remembered).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Shop giao lúc nào?\"}"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/admin/feedback").cookie(remembered)).andExpect(status().isForbidden());
+
+        String queue = mockMvc.perform(get("/api/v1/admin/feedback").with(user("owner").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].kind").value("SUPPORT"))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(queue).get(0).get("id").asLong();
+        mockMvc.perform(put("/api/v1/admin/feedback/{id}", id).with(user("owner").roles("ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reply\":\"Shop sẽ gọi chốt giờ.\",\"publish\":true}"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/support").cookie(remembered))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].reply").value("Shop sẽ gọi chốt giờ."));
+        mockMvc.perform(get("/api/v1/admin/feedback").param("kind", "SUPPORT").param("handled", "true")
+                        .with(user("owner").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+        mockMvc.perform(get("/api/v1/admin/feedback").param("kind", "QUESTION").param("handled", "true")
+                        .with(user("owner").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+
+        Cookie otherCookie = mockMvc.perform(post("/api/v1/auth/login").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(other.getEmail(), "PreviewFeedback123", true))))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("homestore-remember");
+        mockMvc.perform(get("/api/v1/support").cookie(otherCookie))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        String followUp = objectMapper.writeValueAsString(java.util.Map.of(
+                "body", "Cho mình nhận buổi chiều nhé.", "threadId", id));
+        mockMvc.perform(post("/api/v1/support").cookie(otherCookie).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(followUp))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/support").cookie(remembered).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(followUp))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/admin/feedback/{id}/conversation", id).with(user("owner").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[1].threadId").value(id))
+                .andExpect(jsonPath("$[1].body").value("Cho mình nhận buổi chiều nhé."));
+        mockMvc.perform(get("/api/v1/admin/feedback/pending").with(user("owner").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").isNumber());
     }
 
     @Test

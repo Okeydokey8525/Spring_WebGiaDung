@@ -177,7 +177,7 @@ class OrderConcurrencyTests {
         try {
             List<Future<OrderResponse>> futures = IntStream.range(0, THREADS).mapToObj(i -> pool.submit(() -> {
                 start.await();
-                return orderService.checkout(token.apply(i), null, new CheckoutRequest("Khách", null, "0912345678",
+                return orderService.checkout(token.apply(i), null, "order-concurrency-test", new CheckoutRequest("Khách", null, "0912345678",
                         "Thôn 1", "Xã Thử", null, "Thanh Hóa", null, PaymentMethod.COD, key.apply(i), null, buyNow));
             })).toList();
             start.countDown();

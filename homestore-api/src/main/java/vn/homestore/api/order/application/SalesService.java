@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.homestore.api.catalog.goods.api.GoodsPageResponse;
 import vn.homestore.api.catalog.goods.infrastructure.GoodsListRepository;
+import vn.homestore.api.catalog.product.infrastructure.ProductViewRepository;
 import vn.homestore.api.order.api.SalesResponse;
 import vn.homestore.api.order.infrastructure.SalesRepository;
 import vn.homestore.api.order.infrastructure.SalesRepository.Day;
@@ -24,16 +25,21 @@ public class SalesService {
 
     private final SalesRepository salesRepository;
     private final GoodsListRepository goodsListRepository;
+    private final ProductViewRepository productViewRepository;
 
-    public SalesService(SalesRepository salesRepository, GoodsListRepository goodsListRepository) {
+    public SalesService(SalesRepository salesRepository, GoodsListRepository goodsListRepository,
+                        ProductViewRepository productViewRepository) {
         this.salesRepository = salesRepository;
         this.goodsListRepository = goodsListRepository;
+        this.productViewRepository = productViewRepository;
     }
 
-    /** Days follow the clock of the machine, the same clock that stamps new orders. */
+    /** The server clock follows shop time, the same clock that stamps new orders. */
     public SalesResponse summarize(SalesPeriod period, LocalDate today) {
         SalesPeriod.Range range = period.on(today);
         List<Day> days = salesRepository.daily(range.from(), range.to());
+        List<Day> previousDays = salesRepository.daily(range.previousFrom(), range.previousTo());
+        var viewed = productViewRepository.ranked(range.from(), range.to(), BEST_SELLERS);
 
         return new SalesResponse(
                 range.from(),
@@ -41,14 +47,20 @@ public class SalesService {
                 range.previousFrom(),
                 range.previousTo().minusDays(1),
                 sum(days, Day::sales),
+                sum(days, Day::refunded),
+                sum(days, Day::netSales),
                 sum(days, Day::notPaid),
                 days.stream().mapToLong(Day::orders).sum(),
-                sum(salesRepository.daily(range.previousFrom(), range.previousTo()), Day::sales),
+                sum(previousDays, Day::sales),
+                sum(previousDays, Day::netSales),
                 salesRepository.countCancelled(range.from(), range.to()),
                 salesRepository.waiting(),
                 period.isByMonth(),
                 bars(days, range, period.isByMonth()),
-                bestSellers(range)
+                bestSellers(range),
+                viewed.isEmpty() ? 0 : viewed.get(0).total(),
+                viewed.stream().map(row -> new SalesResponse.ViewedProduct(
+                        row.id(), row.name(), row.slug(), row.views())).toList()
         );
     }
 
@@ -62,7 +74,8 @@ public class SalesService {
                     .filter(day -> !day.date().isBefore(first) && day.date().isBefore(next))
                     .toList();
             bars.add(new SalesResponse.Bar(
-                    first, sum(inside, Day::sales), inside.stream().mapToLong(Day::orders).sum()));
+                    first, sum(inside, Day::sales), sum(inside, Day::refunded), sum(inside, Day::netSales),
+                    inside.stream().mapToLong(Day::orders).sum()));
             start = next;
         }
         return bars;

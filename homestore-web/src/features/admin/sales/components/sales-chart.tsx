@@ -17,11 +17,17 @@ export function SalesChart({
 }) {
   const [picked, setPicked] = useState<number | null>(null);
 
-  const highest = Math.max(...bars.map(({ sales }) => sales));
-  const top = axisTop(highest);
-  const current = picked ?? bars.findIndex(({ sales }) => sales === highest);
+  const highest = Math.max(...bars.map(({ netSales }) => netSales));
+  const lowest = Math.min(...bars.map(({ netSales }) => netSales));
+  const top = highest > 0 || lowest >= 0 ? axisTop(highest) : 0;
+  const bottom = lowest < 0 ? -axisTop(-lowest) : 0;
+  const ticks = [top, top > 0 && bottom < 0 ? 0 : (top + bottom) / 2, bottom];
+  const position = (amount: number) => `${((amount - bottom) / (top - bottom)) * 100}%`;
+  const current = picked ?? bars.findIndex(({ netSales }) =>
+    Math.abs(netSales) === Math.max(Math.abs(highest), Math.abs(lowest))
+  );
   const bar = bars[current];
-  const readout = `${barName(bar.start, byMonth)}: ${formatVND(bar.sales)}, ${bar.orders}\u00a0đơn`;
+  const readout = `${barName(bar.start, byMonth)} · ${formatVND(bar.netSales)} · ${bar.orders}\u00a0đơn`;
 
   const pickAt = (event: React.PointerEvent<HTMLDivElement>) => {
     const { left, width } = event.currentTarget.getBoundingClientRect();
@@ -45,20 +51,18 @@ export function SalesChart({
 
   return (
     <div>
-      <p className="min-h-7 text-[17px]">
-        {picked === null && 'Nhiều nhất: '}
-        <span className="font-bold">{readout}</span>
-      </p>
+      <h2 className="text-lg font-bold">Doanh thu ròng theo {byMonth ? 'tháng' : 'ngày'}</h2>
+      <p className="mt-1 min-h-7 text-sm tabular-nums">{readout}</p>
 
       <div className="mt-4 grid grid-cols-[3.25rem_minmax(0,1fr)] text-[13px] text-[var(--color-muted)]">
         <div className="relative h-44 lg:h-56" aria-hidden="true">
-          {[1, 0.5, 0].map((share) => (
+          {ticks.map((amount) => (
             <span
-              key={share}
-              style={{ bottom: `${share * 100}%` }}
+              key={amount}
+              style={{ bottom: position(amount) }}
               className="absolute right-2 translate-y-1/2 whitespace-nowrap"
             >
-              {compactMoney(top * share)}
+              {compactMoney(amount)}
             </span>
           ))}
         </div>
@@ -66,7 +70,7 @@ export function SalesChart({
         <div
           role="slider"
           tabIndex={0}
-          aria-label={byMonth ? 'Tiền bán từng tháng' : 'Tiền bán từng ngày'}
+          aria-label={byMonth ? 'Doanh thu ròng từng tháng' : 'Doanh thu ròng từng ngày'}
           aria-valuemin={1}
           aria-valuemax={bars.length}
           aria-valuenow={current + 1}
@@ -76,14 +80,14 @@ export function SalesChart({
           onKeyDown={pickByKey}
           className={`relative flex h-44 cursor-pointer touch-pan-y lg:h-56 ${focusRing}`}
         >
-          {[1, 0.5, 0].map((share) => (
+          {ticks.map((amount) => (
             <span
-              key={share}
-              style={{ bottom: `${share * 100}%` }}
+              key={amount}
+              style={{ bottom: position(amount) }}
               className="absolute inset-x-0 h-px bg-[var(--color-border)]"
             />
           ))}
-          {bars.map(({ start, sales }, index) => (
+          {bars.map(({ start, netSales }, index) => (
             <span
               key={start}
               className={cn(
@@ -92,9 +96,17 @@ export function SalesChart({
               )}
             >
               <span
-                data-bar={sales}
-                style={{ height: `${(sales / top) * 100}%` }}
-                className="w-[calc(100%-2px)] max-w-6 rounded-t-[4px] bg-[var(--color-brand)]"
+                data-bar={netSales}
+                style={{
+                  bottom: position(Math.min(0, netSales)),
+                  height: `${(Math.abs(netSales) / (top - bottom)) * 100}%`,
+                }}
+                className={cn(
+                  'absolute w-[calc(100%-2px)] max-w-6',
+                  netSales < 0
+                    ? 'rounded-b-[4px] bg-[var(--color-price)]'
+                    : 'rounded-t-[4px] bg-[var(--color-brand)]'
+                )}
               />
             </span>
           ))}
@@ -118,29 +130,35 @@ export function SalesChart({
         >
           Xem bằng bảng
         </summary>
-        <table className="mt-1 w-full max-w-md text-left">
-          <thead>
-            <tr className="border-b-2 border-[var(--color-brand-soft)]">
-              <th className="py-2 font-bold">{byMonth ? 'Tháng' : 'Ngày'}</th>
-              <th className="py-2 text-right font-bold">Số đơn</th>
-              <th className="py-2 text-right font-bold">Tiền hàng</th>
-            </tr>
-          </thead>
-          <tbody className="tabular-nums">
-            {bars
-              .filter(({ orders }) => orders > 0)
-              .map(({ start, sales, orders }) => (
-                <tr
-                  key={start}
-                  className="border-b border-[var(--color-brand-soft)]"
-                >
-                  <td className="py-2">{barName(start, byMonth)}</td>
-                  <td className="py-2 text-right">{orders}</td>
-                  <td className="py-2 text-right">{formatVND(sales)}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="mt-1 w-full text-left text-sm">
+            <thead>
+              <tr className="border-b-2 border-[var(--color-brand-soft)]">
+                <th scope="col" className="py-2 font-bold">{byMonth ? 'Tháng' : 'Ngày'}</th>
+                <th scope="col" className="py-2 pl-2 text-right font-bold">Đơn</th>
+                <th scope="col" className="py-2 pl-2 text-right font-bold">Tiền hàng</th>
+                <th scope="col" className="py-2 pl-2 text-right font-bold">Tiền hoàn</th>
+                <th scope="col" className="py-2 pl-2 text-right font-bold">Doanh thu ròng</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {bars
+                .filter(({ orders, refunded }) => orders > 0 || refunded > 0)
+                .map(({ start, sales, refunded, netSales, orders }) => (
+                  <tr
+                    key={start}
+                    className="border-b border-[var(--color-brand-soft)]"
+                  >
+                    <th scope="row" className="py-2 font-medium">{barName(start, byMonth)}</th>
+                    <td className="py-2 pl-2 text-right">{orders}</td>
+                    <td className="whitespace-nowrap py-2 pl-2 text-right">{formatVND(sales)}</td>
+                    <td className="whitespace-nowrap py-2 pl-2 text-right">{formatVND(refunded)}</td>
+                    <td className="whitespace-nowrap py-2 pl-2 text-right">{formatVND(netSales)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </div>
   );

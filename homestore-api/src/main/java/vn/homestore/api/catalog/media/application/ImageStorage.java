@@ -63,7 +63,7 @@ public class ImageStorage {
 
     /** @return the address of the largest size; swap the number before ".webp" to get a smaller one */
     public String save(byte[] upload) {
-        BufferedImage picture = read(upload);
+        BufferedImage picture = read(upload, MAX_PIXELS);
         String key = UUID.randomUUID().toString().replace("-", "");
         try {
             Files.createDirectories(directory);
@@ -115,7 +115,7 @@ public class ImageStorage {
         return url.startsWith(URL_PREFIX) && find(url.substring(URL_PREFIX.length())).isPresent();
     }
 
-    private static BufferedImage read(byte[] upload) {
+    public static BufferedImage read(byte[] upload, long maxPixels) {
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(upload))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
@@ -130,7 +130,7 @@ public class ImageStorage {
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 // Checked before decoding: a tiny file can claim a size that would fill the memory.
-                if ((long) width * height > MAX_PIXELS) {
+                if ((long) width * height > maxPixels) {
                     throw new InvalidRequestException("Ảnh quá lớn, chọn ảnh khác giúp shop.");
                 }
                 ImageReadParam param = reader.getDefaultReadParam();

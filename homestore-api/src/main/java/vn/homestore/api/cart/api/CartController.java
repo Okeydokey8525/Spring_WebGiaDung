@@ -117,6 +117,8 @@ public class CartController {
         cartCookie.setPath("/");
         cartCookie.setMaxAge(30 * 24 * 60 * 60); // 30 days
         cartCookie.setHttpOnly(true);
+        cartCookie.setSecure(request.isSecure());
+        cartCookie.setAttribute("SameSite", "Lax");
         response.addCookie(cartCookie);
         return newToken;
     }

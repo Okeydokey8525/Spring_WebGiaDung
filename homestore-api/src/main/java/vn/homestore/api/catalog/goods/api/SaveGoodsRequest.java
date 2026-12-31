@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -92,7 +93,14 @@ public record SaveGoodsRequest(
 
             Integer quantitySeen,
 
-            List<String> images
+            List<String> images,
+
+            @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._/-]{0,79}", message = "SKU chỉ dùng chữ, số và dấu . _ / -.")
+            String sku,
+
+            @Positive(message = "Đường kính phải lớn hơn 0.")
+            @Max(value = 1000, message = "Kiểm tra lại đường kính theo cm.")
+            Integer diameterCm
     ) {
     }
 }

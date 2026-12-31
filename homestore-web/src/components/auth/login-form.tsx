@@ -4,7 +4,8 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthField } from '@/components/auth/auth-field';
-import { AuthApiError, loginUser } from '@/lib/auth/client';
+import { MfaRecoveryCodes, MfaSetupQr } from '@/components/auth/mfa-enrollment';
+import { AuthApiError, beginVerifiedMfaReset, completeVerifiedMfaReset, loginUser, verifyLogin, type MfaSetup } from '@/lib/auth/client';
 import { worksForShop } from '@/lib/auth/types';
 
 interface LoginFormProps {
@@ -23,6 +24,11 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
+  const [mfaMode, setMfaMode] = useState<'app' | 'recovery' | 'reset' | null>(null);
+  const [code, setCode] = useState('');
+  const [resetSetup, setResetSetup] = useState<MfaSetup | null>(null);
+  const [resetCodes, setResetCodes] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [apiError, setApiError] = useState<AuthApiError | null>(null);
 
@@ -32,8 +38,34 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
     setPending(true);
 
     try {
-      const loggedInUser = await loginUser({ email: email.trim(), password });
-      if (worksForShop(loggedInUser) && (!nextPath || nextPath === '/account')) {
+      if (mfaMode === 'reset') {
+        if (resetSetup) {
+          const result = await completeVerifiedMfaReset(resetSetup.id, code.trim());
+          setResetCodes(result.recoveryCodes);
+          setResetSetup(null);
+        } else {
+          setResetSetup(await beginVerifiedMfaReset(code.trim()));
+        }
+        setCode('');
+        return;
+      }
+
+      const loggedInUser = mfaMode ? await verifyLogin(code.trim()) : await loginUser({
+        email: email.trim(),
+        password,
+        remember,
+      });
+      if ('mfaRequired' in loggedInUser) {
+        setPassword('');
+        setMfaMode('app');
+        return;
+      }
+      if (mfaMode === 'recovery') {
+        router.replace('/admin/security');
+      } else if (
+        worksForShop(loggedInUser) &&
+        (!nextPath || nextPath === '/account')
+      ) {
         router.replace('/admin');
       } else {
         router.replace(nextPath);
@@ -55,18 +87,39 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
     }
   }
 
+  function showMode(mode: typeof mfaMode) {
+    setMfaMode(mode);
+    setResetSetup(null);
+    setCode('');
+    setApiError(null);
+  }
+
+  if (resetCodes.length > 0) {
+    return (
+      <section className="grid gap-4" aria-label="Đã đặt lại xác thực hai lớp">
+        <p role="status">Đã cài điện thoại mới. Đăng nhập lại bằng mã 6 chữ số kế tiếp từ ứng dụng.</p>
+        <MfaRecoveryCodes codes={resetCodes} />
+        <button type="button" className="w-fit font-semibold text-[var(--color-brand)] underline" onClick={() => {
+          setResetCodes([]);
+          showMode(null);
+        }}>Đã lưu mã và đăng nhập lại</button>
+      </section>
+    );
+  }
+
   return (
     <form
       className="space-y-5"
       aria-describedby="login-status"
       onSubmit={handleSubmit}
     >
-      {registered ? (
+      {!mfaMode && registered ? (
         <p className="rounded-[var(--radius-control)] bg-[var(--color-brand-soft)] p-3 text-sm leading-6 text-[var(--color-primary)]">
           Tạo tài khoản thành công. Bạn có thể đăng nhập.
         </p>
       ) : null}
 
+      {!mfaMode ? <>
       <AuthField
         id="login-email"
         name="email"
@@ -75,7 +128,7 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="ban@example.com"
-        autoComplete="email"
+        autoComplete="username"
         required
         maxLength={320}
         disabled={pending}
@@ -102,10 +155,12 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
           <input
             type="checkbox"
             name="remember"
-            disabled
+            checked={remember}
+            onChange={(event) => setRemember(event.target.checked)}
+            disabled={pending}
             className="h-4 w-4 accent-[var(--color-brand)]"
           />
-          Ghi nhớ đăng nhập (sắp có)
+          Ghi nhớ đăng nhập khách hàng
         </label>
         <Link
           href="/forgot-password"
@@ -114,13 +169,64 @@ export function LoginForm({ nextPath, registered }: LoginFormProps) {
           Quên mật khẩu?
         </Link>
       </div>
+      </> : mfaMode === 'reset' ? <>
+        {resetSetup ? (
+          <>
+            <p className="text-sm">Quét QR bằng ứng dụng xác thực trên điện thoại mới rồi nhập mã 6 chữ số.</p>
+            <MfaSetupQr setup={resetSetup} />
+          </>
+        ) : (
+          <p className="text-sm">Liên hệ người vận hành cửa hàng để xác minh danh tính. Sau khi được xác minh, nhập mã đặt lại qua kênh đã được xác nhận.</p>
+        )}
+        <AuthField
+          key={resetSetup ? 'new-factor' : 'operator-code'}
+          id="login-mfa-reset-code"
+          name="code"
+          label={resetSetup ? 'Mã 6 chữ số từ điện thoại mới' : 'Mã đặt lại được cấp'}
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          inputMode={resetSetup ? 'numeric' : 'text'}
+          autoComplete={resetSetup ? 'one-time-code' : 'off'}
+          pattern={resetSetup ? '[0-9]{6}' : '[0-9A-Fa-f]{48}'}
+          maxLength={resetSetup ? 6 : 48}
+          required
+          disabled={pending}
+        />
+        <button type="button" className="text-sm font-medium underline" disabled={pending} onClick={() => showMode(null)}>
+          Quay lại đăng nhập
+        </button>
+      </> : <>
+        <p className="text-sm text-[var(--color-muted)]">
+          {mfaMode === 'recovery' ? 'Nhập một mã khôi phục còn chưa dùng.' : 'Mở ứng dụng xác thực và nhập mã 6 chữ số.'}
+        </p>
+        <AuthField
+          id="login-mfa-code"
+          name="code"
+          label={mfaMode === 'recovery' ? 'Mã khôi phục' : 'Mã xác thực'}
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          inputMode={mfaMode === 'recovery' ? 'text' : 'numeric'}
+          autoComplete={mfaMode === 'recovery' ? 'off' : 'one-time-code'}
+          pattern={mfaMode === 'app' ? '[0-9]{6}' : undefined}
+          maxLength={40}
+          required
+          disabled={pending}
+        />
+        <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm font-medium underline">
+          <button type="button" disabled={pending} onClick={() => showMode(mfaMode === 'app' ? 'recovery' : 'app')}>
+            {mfaMode === 'app' ? 'Dùng mã khôi phục' : 'Dùng mã từ ứng dụng'}
+          </button>
+          <button type="button" disabled={pending} onClick={() => showMode('reset')}>Mất điện thoại và mã dự phòng</button>
+          <button type="button" disabled={pending} onClick={() => showMode(null)}>Quay lại đăng nhập</button>
+        </div>
+      </>}
 
       <button
         type="submit"
         className="inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-brand)] px-5 font-semibold text-white transition-colors hover:bg-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
         disabled={pending}
       >
-        {pending ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        {pending ? 'Đang xác minh…' : resetSetup ? 'Xác nhận điện thoại mới' : mfaMode ? 'Xác thực' : 'Đăng nhập'}
       </button>
 
       <div id="login-status" aria-live="polite">

@@ -2,16 +2,25 @@ package vn.homestore.api.shop.application;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import vn.homestore.api.catalog.media.application.ImageStorage;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.text.PhoneNumbers;
 import vn.homestore.api.shop.api.PublicShopResponse;
 import vn.homestore.api.shop.api.SaveShopSettingsRequest;
+import vn.homestore.api.shop.api.ShopFooter;
 import vn.homestore.api.shop.api.ShopSettingsResponse;
 import vn.homestore.api.shop.api.TransferTarget;
 import vn.homestore.api.shop.domain.ShopSettings;
 import vn.homestore.api.shop.infrastructure.ShopSettingsRepository;
+import vn.homestore.api.shop.infrastructure.ShopChangeLog;
+import vn.homestore.api.shop.infrastructure.TransferQrStorage;
+import vn.homestore.api.common.web.PublicRequestLimits;
+import tools.jackson.databind.ObjectMapper;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,18 +38,27 @@ public class ShopSettingsService {
             Pattern.CASE_INSENSITIVE);
 
     private final ShopSettingsRepository repository;
-    private final ImageStorage imageStorage;
+    private final TransferQrStorage qrStorage;
+    private final ShopChangeLog changeLog;
+    private final AuthenticationManager authenticationManager;
+    private final PublicRequestLimits limits;
+    private final ObjectMapper json;
 
-    public ShopSettingsService(ShopSettingsRepository repository, ImageStorage imageStorage) {
+    public ShopSettingsService(ShopSettingsRepository repository, TransferQrStorage qrStorage, ShopChangeLog changeLog,
+                               AuthenticationManager authenticationManager, PublicRequestLimits limits, ObjectMapper json) {
         this.repository = repository;
-        this.imageStorage = imageStorage;
+        this.qrStorage = qrStorage;
+        this.changeLog = changeLog;
+        this.authenticationManager = authenticationManager;
+        this.limits = limits;
+        this.json = json;
     }
 
     public PublicShopResponse publicInfo() {
         ShopSettings shop = find();
         return new PublicShopResponse(shop.getPhone(), shop.getZalo(), shop.getMessengerUrl(),
                 shop.getAddress(), shop.getOpeningHours(),
-                shop.getOwnerName(), shop.getTaxCode(), promisesOf(shop), shop.isOrderingOpen());
+                shop.getOwnerName(), shop.getTaxCode(), promisesOf(shop), shop.isOrderingOpen(), footerOf(shop));
     }
 
     public ShopSettingsResponse get() {
@@ -49,6 +67,10 @@ public class ShopSettingsService {
 
     public boolean isOrderingOpen() {
         return find().isOrderingOpen();
+    }
+
+    public boolean usesQr(String url) {
+        return url.equals(find().getTransferQrUrl());
     }
 
     /** Empty while the shop has given neither a QR picture nor an account. */
@@ -77,25 +99,49 @@ public class ShopSettingsService {
             }
         }
         String qrUrl = trimToNull(request.transferQrUrl());
-        if (qrUrl != null && !imageStorage.holds(qrUrl)) {
-            throw new InvalidRequestException("Ảnh mã QR chưa tải lên xong. Chọn lại ảnh đó.");
+        ShopSettings shop = lockSettings();
+        if (!Objects.equals(bankName, shop.getBankName()) || !Objects.equals(accountNumber, shop.getBankAccountNumber())
+                || !Objects.equals(accountName, shop.getBankAccountName()) || !Objects.equals(qrUrl, shop.getTransferQrUrl())) {
+            if (qrUrl != null && (accountNumber == null || !qrStorage.account(qrUrl).equalsIgnoreCase(accountNumber))) {
+                throw new InvalidRequestException("Số tài khoản trong ảnh VietQR phải trùng số tài khoản nhận tiền đã nhập.");
+            }
+            verifyPaymentPassword(request.paymentPassword());
+            shop.updateBank(bankName, accountNumber, accountName, qrUrl);
+            changeLog.paymentDetailsChanged();
         }
-
-        ShopSettings shop = find();
         shop.updateContact(phone(request.phone(), "Số điện thoại"), phone(request.zalo(), "Số Zalo"),
                 messengerUrl(request.messengerUrl()),
                 trimToNull(request.address()), trimToNull(request.openingHours()),
                 trimToNull(request.ownerName()), trimToNull(request.taxCode()));
-        shop.updateBank(bankName, accountNumber, accountName, qrUrl);
         shop.setPromises(promises(request.promises()));
+        if (request.footer() != null) {
+            shop.setFooterSettings(json.writeValueAsString(normalizeFooter(request.footer())));
+        }
         return toResponse(repository.saveAndFlush(shop));
     }
 
     @Transactional
     public ShopSettingsResponse switchOrdering(boolean isOpen) {
-        ShopSettings shop = find();
+        ShopSettings shop = lockSettings();
         shop.setOrderingOpen(isOpen);
         return toResponse(repository.saveAndFlush(shop));
+    }
+
+    private void verifyPaymentPassword(String password) {
+        var actor = SecurityContextHolder.getContext().getAuthentication();
+        if (actor == null || password == null || password.isBlank()) {
+            throw new InvalidRequestException("Nhập mật khẩu hiện tại của chủ shop để lưu thông tin nhận tiền.");
+        }
+        limits.use("payment-settings", actor.getName(), 8);
+        try {
+            authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(actor.getName(), password));
+        } catch (AuthenticationException ex) {
+            throw new InvalidRequestException("Mật khẩu xác nhận thông tin nhận tiền chưa đúng.");
+        }
+    }
+
+    private ShopSettings lockSettings() {
+        return repository.lockSettings().orElseThrow(() -> new IllegalStateException("The row of shop_settings is missing"));
     }
 
     private ShopSettings find() {
@@ -143,10 +189,48 @@ public class ShopSettingsService {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static ShopSettingsResponse toResponse(ShopSettings shop) {
+    private ShopFooter footerOf(ShopSettings shop) {
+        return shop.getFooterSettings() == null ? null : json.readValue(shop.getFooterSettings(), ShopFooter.class);
+    }
+
+    private static ShopFooter normalizeFooter(ShopFooter footer) {
+        String facebook = trimToNull(footer.facebookUrl());
+        if (facebook != null) {
+            Matcher match = FACEBOOK_LINK.matcher(facebook);
+            if (!match.matches() || !facebook.matches("(?i)(?:https?://)?(?:(?:www|m|web)\\.)?facebook\\.com/.*")) {
+                throw new InvalidRequestException("Nhập link trang Facebook dạng https://www.facebook.com/ten-trang.");
+            }
+            facebook = "https://www.facebook.com/" + (match.group("id") == null ? match.group("name")
+                    : "profile.php?id=" + match.group("id"));
+        }
+        String email = trimToNull(footer.supportEmail());
+        if (email != null && !email.matches("[A-Za-z0-9.!#$%&'*+/=_^~|-]+@[A-Za-z0-9.-]+")) {
+            throw new InvalidRequestException("Nhập một địa chỉ email hỗ trợ công khai.");
+        }
+        List<ShopFooter.Link> links = footer.links() == null ? List.of() : footer.links().stream()
+                .map(link -> new ShopFooter.Link(link.label().strip(), footerUrl(link.url().strip()))).toList();
+        return new ShopFooter(trimToNull(footer.tagline()), email, facebook, trimToNull(footer.exploreTitle()),
+                trimToNull(footer.helpTitle()), trimToNull(footer.contactTitle()), links);
+    }
+
+    private static String footerUrl(String url) {
+        try {
+            URI parsed = URI.create(url);
+            boolean internal = url.startsWith("/") && !url.startsWith("//") && parsed.getRawAuthority() == null
+                    && !parsed.getPath().startsWith("//") && parsed.getPath().indexOf('\\') == -1;
+            boolean secure = "https".equalsIgnoreCase(parsed.getScheme()) && parsed.getHost() != null
+                    && parsed.getUserInfo() == null;
+            if (internal || secure) return url;
+        } catch (IllegalArgumentException malformed) {
+            // Report invalid or unsupported addresses consistently.
+        }
+        throw new InvalidRequestException("Link chân trang cần là đường dẫn nội bộ bắt đầu bằng / hoặc địa chỉ https://.");
+    }
+
+    private ShopSettingsResponse toResponse(ShopSettings shop) {
         return new ShopSettingsResponse(shop.getPhone(), shop.getZalo(), shop.getMessengerUrl(),
                 shop.getAddress(), shop.getOpeningHours(),
                 shop.getOwnerName(), shop.getTaxCode(), shop.getBankName(), shop.getBankAccountNumber(),
-                shop.getBankAccountName(), shop.getTransferQrUrl(), promisesOf(shop), shop.isOrderingOpen());
+                shop.getBankAccountName(), shop.getTransferQrUrl(), promisesOf(shop), shop.isOrderingOpen(), footerOf(shop));
     }
 }

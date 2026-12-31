@@ -130,7 +130,7 @@ export function SupportButton({ contact }: { contact: ShopContact }) {
   return (
     <div
       ref={box}
-      className="fixed bottom-[calc(98px+env(safe-area-inset-bottom))] right-3 z-30 w-[58px] lg:bottom-6 lg:right-5 lg:w-[68px]"
+      className="nut-ho-tro fixed bottom-[calc(98px+env(safe-area-inset-bottom))] right-3 z-30 w-[58px] lg:bottom-6 lg:right-5 lg:w-[68px]"
     >
       <ul ref={list} className="invisible absolute bottom-full right-0 pb-3">
         {ways.map(({ href, label, note, icon }) => (

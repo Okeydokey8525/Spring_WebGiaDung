@@ -18,6 +18,7 @@ export interface RegisterInput {
 export interface LoginInput {
   email: string;
   password: string;
+  remember?: boolean;
 }
 
 export class AuthApiError extends Error {
@@ -171,13 +172,78 @@ export function registerUser(input: RegisterInput): Promise<AuthUser> {
   );
 }
 
-export function loginUser(input: LoginInput): Promise<AuthUser> {
-  return postJsonWithCsrf<AuthUser>(
+export interface MfaOverview {
+  available: boolean;
+  enabled: boolean;
+  remainingRecoveryCodes: number;
+  needsCurrentCode: boolean;
+  resetHistory: MfaResetEvent[];
+}
+
+export interface MfaResetEvent {
+  reference: string;
+  state: 'PENDING' | 'EXPIRED' | 'REVOKED' | 'COMPLETED';
+  issuedAt: string;
+  completedAt: string | null;
+}
+
+export interface MfaSetup {
+  id: string;
+  manualKey: string;
+  qrDataUrl: string;
+}
+
+export interface SecurityEmailStatus {
+  email: string;
+  verifiedAt: string | null;
+  available: boolean;
+  needsRecentMfa: boolean;
+}
+
+export async function fetchSecurityEmail(): Promise<SecurityEmailStatus> {
+  const response = await fetch(`${AUTH_API_ROOT}/mfa/email`, { credentials: 'include', cache: 'no-store' });
+  if (!response.ok) throw await toApiError(response, 'Không tải được trạng thái email bảo mật.');
+  return (await response.json()) as SecurityEmailStatus;
+}
+
+export const startSecurityEmailVerification = () =>
+  postJsonWithCsrf<SecurityEmailStatus>('/mfa/email/start', {}, 'Chưa gửi được thư xác minh.');
+
+export const confirmSecurityEmail = (code: string) =>
+  postJsonWithCsrf<SecurityEmailStatus>('/mfa/email/confirm', { code }, 'Chưa xác minh được email bảo mật.');
+
+export const sendSecurityTestEmail = () =>
+  postJsonWithCsrf<{ queued: boolean }>('/mfa/email/test', {}, 'Chưa gửi được thư thử.');
+
+export function loginUser(input: LoginInput): Promise<AuthUser | { mfaRequired: true }> {
+  return postJsonWithCsrf<AuthUser | { mfaRequired: true }>(
     '/login',
     input,
     'Không thể đăng nhập. Vui lòng thử lại.'
   );
 }
+
+export function verifyLogin(code: string): Promise<AuthUser> {
+  return postJsonWithCsrf<AuthUser>('/login/verify', { code }, 'Không xác thực được mã.');
+}
+
+export const beginVerifiedMfaReset = (code: string) =>
+  postJsonWithCsrf<MfaSetup>('/login/mfa-reset/setup', { code }, 'Không mở được cài đặt điện thoại mới.');
+
+export const completeVerifiedMfaReset = (id: string, code: string) =>
+  postJsonWithCsrf<{ recoveryCodes: string[] }>('/login/mfa-reset/confirm', { id, code }, 'Chưa đặt lại được xác thực hai lớp.');
+
+export async function fetchMfaOverview(): Promise<MfaOverview> {
+  const response = await fetch(`${AUTH_API_ROOT}/mfa`, { credentials: 'include', cache: 'no-store' });
+  if (!response.ok) throw await toApiError(response, 'Không tải được cấu hình xác thực hai lớp.');
+  return (await response.json()) as MfaOverview;
+}
+
+export const beginMfaSetup = (password: string, currentCode?: string) =>
+  postJsonWithCsrf<MfaSetup>('/mfa/setup', { password, currentCode }, 'Không tạo được mã cài đặt.');
+
+export const enableMfa = (id: string, code: string) =>
+  postJsonWithCsrf<{ recoveryCodes: string[] }>('/mfa/enable', { id, code }, 'Chưa bật được xác thực hai lớp.');
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {

@@ -15,6 +15,7 @@ import { fetchOrderBoard } from '@/features/admin/orders/data/order-board-api';
 import { SalesChart } from '@/features/admin/sales/components/sales-chart';
 import { fetchSales } from '@/features/admin/sales/data/sales-api';
 import { adminOtherNavigation, mayOpen } from '@/lib/config/admin-navigation';
+import { adminRequest } from '@/features/admin/request';
 import { formatVND } from '@/lib/format-currency';
 import { cn } from '@/lib/utils/cn';
 
@@ -25,6 +26,7 @@ const heading =
 const textLink = `inline-flex min-h-11 items-center rounded-[var(--radius-control)] text-[17px] font-medium text-[var(--color-brand)] underline ${focusRing}`;
 
 const loadOrders = () => fetchOrderBoard('todo', '', 0, WAITING_ROWS);
+const loadPending = () => adminRequest<{ count: number }>('/feedback/pending');
 const loadGoods = () => fetchGoods('all', '', 0, 1);
 const loadSales = async () => {
   const [week, month] = await Promise.all([
@@ -41,7 +43,9 @@ export function TodayBoard() {
   const hasGoods = mayOpen(user, { part: 'GOODS' });
   const hasSales = mayOpen(user, { part: 'SALES' });
 
-  if (!hasOrders && !hasGoods && !hasSales)
+  const hasCustomers = mayOpen(user, { part: 'CUSTOMERS' });
+
+  if (!hasOrders && !hasGoods && !hasSales && !hasCustomers)
     return (
       <ul className="grid max-w-2xl gap-2.5">
         {adminOtherNavigation
@@ -59,8 +63,14 @@ export function TodayBoard() {
   return (
     <div className="grid gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       {hasOrders && <Orders />}
-      {(hasGoods || hasSales) && (
+      {(hasGoods || hasSales || hasCustomers) && (
         <div className="grid content-start gap-10">
+          {hasCustomers && <section>
+            <h2 className={heading}>Hộp thư khách</h2>
+            <LoadGate load={loadPending}>{({ count }) => <Counts>
+              <Count count={count} label="Chờ xử lý" href="/admin/feedback?waiting=1" isUrgent />
+            </Counts>}</LoadGate>
+          </section>}
           {hasSales && <Money />}
           {hasGoods && <Goods />}
         </div>
@@ -86,12 +96,17 @@ function Orders() {
               <Count
                 count={counts.send}
                 label="Chờ gói và gửi"
-                href="/admin/orders"
+                href="/admin/orders?tab=send"
               />
               <Count
                 count={counts.shipping}
                 label="Đang giao"
                 href="/admin/orders?tab=shipping"
+              />
+              <Count
+                count={counts.returning}
+                label="Hàng hoàn"
+                href="/admin/orders?tab=returning"
               />
               <Count
                 count={counts.done}
@@ -181,13 +196,13 @@ function Goods() {
             <Count
               count={counts.out}
               label="Đã hết hàng"
-              href="/admin/products?tab=out"
+              href="/admin/products/warehouse"
               isUrgent
             />
             <Count
               count={counts.low}
               label="Sắp hết"
-              href="/admin/products?tab=low"
+              href="/admin/products/warehouse?low=1"
             />
             <Count
               count={counts.selling}

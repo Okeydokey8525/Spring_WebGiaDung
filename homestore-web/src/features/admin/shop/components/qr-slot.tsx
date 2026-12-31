@@ -44,7 +44,7 @@ export function QrSlot({
         <input
           id="shop-qr"
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg"
           aria-labelledby="shop-qr-ten"
           className="sr-only"
           onChange={({ currentTarget: input }) => {
@@ -64,8 +64,8 @@ export function QrSlot({
         </button>
       )}
       <p className="mt-1.5 text-[15px] text-[var(--color-muted)]">
-        Mở app ngân hàng, vào mã QR nhận tiền, lưu ảnh rồi chọn ở đây. Đăng xong
-        lấy điện thoại khác quét thử, thấy đúng tên mình là được.
+        Tải ảnh VietQR nhận tiền theo số tài khoản, chưa điền số tiền. Dùng JPG hoặc PNG tối đa 2 MB.
+        Sau khi lưu, quét thử trong ứng dụng ngân hàng để kiểm tra tên chủ tài khoản và ngân hàng.
       </p>
     </div>
   );

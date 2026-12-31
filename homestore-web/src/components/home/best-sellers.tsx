@@ -7,15 +7,22 @@ const tab =
 
 /** Món được đặt nhiều nhất, theo đơn thật. Khoảng nào chưa đủ món thì là null và không có nút. */
 export function BestSellers({
+  day,
   week,
   month,
 }: {
+  day: React.ReactNode;
   week: React.ReactNode;
   month: React.ReactNode;
 }) {
-  const [shown, setShown] = useState<'week' | 'month'>(week ? 'week' : 'month');
-  if (!week && !month) return null;
-  const hasBoth = Boolean(week && month);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const available = [
+    { key: 'day', label: 'Hôm nay', content: day },
+    { key: 'week', label: '7 ngày qua', content: week },
+    { key: 'month', label: '30 ngày qua', content: month },
+  ].filter(({ content }) => Boolean(content));
+  const shown = available.find(({ key }) => key === chosen) ?? available[0];
+  if (!shown) return null;
 
   return (
     <section aria-labelledby="ban-chay">
@@ -24,30 +31,27 @@ export function BestSellers({
           id="ban-chay"
           className="font-editorial text-[34px] font-extrabold leading-[1.05] text-[var(--color-brand)] lg:text-[50px]"
         >
-          {hasBoth
-            ? 'Bán chạy'
-            : week
-              ? 'Bán chạy tuần qua'
-              : 'Bán chạy tháng qua'}
+          {available.length > 1 ? 'Bán chạy' : `Bán chạy ${shown.label.toLowerCase()}`}
         </h2>
-        {hasBoth && (
-          <div className="flex gap-2.5">
-            {(['week', 'month'] as const).map((period) => (
+        {available.length > 1 && (
+          <div className="flex flex-wrap gap-2.5">
+            {available.map(({ key, label }) => (
               <button
-                key={period}
+                key={key}
                 type="button"
-                aria-pressed={shown === period}
-                onClick={() => setShown(period)}
+                aria-pressed={shown.key === key}
+                onClick={() => setChosen(key)}
                 className={tab}
               >
-                {period === 'week' ? 'Tuần qua' : 'Tháng qua'}
+                {label}
               </button>
             ))}
           </div>
         )}
       </div>
-      <div hidden={shown !== 'week'}>{week}</div>
-      <div hidden={shown !== 'month'}>{month}</div>
+      {available.map(({ key, content }) => (
+        <div key={key} hidden={shown.key !== key}>{content}</div>
+      ))}
     </section>
   );
 }

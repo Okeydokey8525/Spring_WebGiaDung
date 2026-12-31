@@ -9,9 +9,12 @@ import { NewsFront } from '@/features/articles/components/news-front';
 import {
   fetchArticles,
   fetchNews,
+  fetchTopArticles,
 } from '@/features/articles/data/public-articles';
 import {
   type NewsFilter,
+  NEWS_VIEW_PERIODS,
+  type NewsViewPeriod,
   newsHref,
   topicList,
   TOPICS,
@@ -31,7 +34,7 @@ const linkStyle = `inline-flex min-h-11 items-center rounded-[var(--radius-contr
 type Param = string | string[] | undefined;
 
 interface NewsPageProps {
-  searchParams: Promise<Record<'topic' | 'tag' | 'q' | 'page', Param>>;
+  searchParams: Promise<Record<'topic' | 'tag' | 'q' | 'page' | 'rank', Param>>;
 }
 
 const one = (value: Param) => (Array.isArray(value) ? value[0] : value);
@@ -50,6 +53,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
     Math.min(Math.max(1, Number(one(query.page)) || 1), 1000) - 1
   );
   const isFront = !topic && !tag && !q && page === 0;
+  const rank = NEWS_VIEW_PERIODS.find(({ value }) => value === one(query.rank))?.value ?? 'week';
 
   return (
     <Container className="pb-12 pt-1.5 lg:pb-16 lg:pt-4">
@@ -110,7 +114,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
         </ul>
       </nav>
 
-      {isFront ? <Front /> : <Found filter={filter} page={page} />}
+      {isFront ? <Front rank={rank} /> : <Found filter={filter} page={page} />}
     </Container>
   );
 }
@@ -119,8 +123,8 @@ const Failed = () => (
   <p className="text-lg">Chưa tải được tin. Mở lại trang sau ít phút.</p>
 );
 
-async function Front() {
-  const news = await fetchNews();
+async function Front({ rank }: { rank: NewsViewPeriod }) {
+  const [news, ranked] = await Promise.all([fetchNews(), fetchTopArticles(rank)]);
   if (!news) return <Failed />;
   if (news.featured.length === 0 && news.latest.length === 0)
     return (
@@ -134,6 +138,8 @@ async function Front() {
   return (
     <NewsFront
       news={news}
+      ranked={ranked}
+      rank={rank}
       pages={<Pages filter={{}} page={0} total={news.totalPages} />}
     />
   );

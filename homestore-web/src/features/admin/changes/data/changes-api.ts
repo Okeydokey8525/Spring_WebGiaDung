@@ -1,7 +1,7 @@
 import { adminRequest } from '@/features/admin/request';
 import type { Page } from '@/features/admin/use-paged-list';
 
-export type ChangeKind = 'PRICE' | 'STOCK' | 'ORDER_CANCELLED' | 'PROMOTION';
+export type ChangeKind = 'PRICE' | 'STOCK' | 'ORDER_CANCELLED' | 'PROMOTION' | 'PAYMENT_SETTINGS';
 
 export interface ShopChange {
   id: number;

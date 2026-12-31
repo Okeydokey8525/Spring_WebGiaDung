@@ -68,7 +68,7 @@ export function CategoryBlock({
         </span>
       </Link>
 
-      {children.length > 1 && (
+      {children.length > 0 && (
         <ul className="-mx-4 mt-4 flex gap-2.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 lg:mt-5">
           {children.map((child) => (
             <li key={child.id} className="shrink-0">

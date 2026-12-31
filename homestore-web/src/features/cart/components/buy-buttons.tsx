@@ -44,10 +44,14 @@ async function findKinds(slug: string): Promise<PublicProductDetail> {
 export function BuyButtons({
   slug,
   productName,
+  variantIds,
+  detailsHref,
   className,
 }: {
   slug: string;
   productName: string;
+  variantIds?: number[];
+  detailsHref?: string;
   className?: string;
 }) {
   const router = useRouter();
@@ -102,15 +106,21 @@ export function BuyButtons({
   const start = (action: Action) =>
     run(async () => {
       const product = await findKinds(slug);
-      const variants = product.variants ?? [];
-      if (variants.length > 1) setAsking({ product, action });
+      const all = product.variants ?? [];
+      const variants = variantIds?.length
+        ? variantIds.flatMap((id) => all.filter((variant) => variant.id === id))
+        : all;
+      if (!variants.some(({ inStock, price }) => inStock && price > 0)) {
+        throw new Error('Loại đang lọc vừa hết hàng. Tải lại để chọn loại khác.');
+      }
+      if (variants.length > 1) setAsking({ product: { ...product, variants }, action });
       else await finish(variants[0], action);
     });
 
   if (!isOrderingOpen)
     return (
       <Link
-        href={`/products/${slug}`}
+        href={detailsHref ?? `/products/${slug}`}
         aria-label={`Xem ${productName}`}
         className={cn(seeButton, className)}
       >

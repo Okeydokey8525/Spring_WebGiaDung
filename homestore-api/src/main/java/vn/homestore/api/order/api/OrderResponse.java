@@ -1,6 +1,7 @@
 package vn.homestore.api.order.api;
 
 import vn.homestore.api.order.domain.OrderStatus;
+import vn.homestore.api.order.domain.OrderSource;
 import vn.homestore.api.order.domain.PaymentMethod;
 import vn.homestore.api.order.domain.PaymentStatus;
 import vn.homestore.api.shop.api.TransferTarget;
@@ -22,6 +23,7 @@ public record OrderResponse(
         String shippingDistrict,
         String shippingProvince,
         String shippingCountry,
+        DeliveryPoint deliveryPoint,
         String orderNotes,
         PaymentMethod paymentMethod,
         PaymentStatus paymentStatus,
@@ -35,6 +37,7 @@ public record OrderResponse(
         List<OrderItemResponse> items,
         TransferTarget transferTo,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        OrderSource source
 ) {
 }

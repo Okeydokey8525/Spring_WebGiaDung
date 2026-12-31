@@ -25,6 +25,7 @@ import { SHOP_NAME } from '@/lib/config/shop';
 import { cn } from '@/lib/utils/cn';
 import { AdminUserProvider } from './admin-user';
 import { ChangePasswordForm } from './change-password-form';
+import { OrderAlerts } from './order-alerts';
 
 const dailyIcons = {
   '/admin': HomeIcon,
@@ -113,6 +114,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               Xem web
             </Link>
           </header>
+          {(user.role === 'ADMIN' || user.parts.includes('ORDERS')) && <OrderAlerts />}
           <main className="px-4 pb-44 pt-5 lg:px-8 lg:pb-32 lg:pt-8">
             {mayOpenPath(user, pathname) ? children : <NotYourPart />}
           </main>

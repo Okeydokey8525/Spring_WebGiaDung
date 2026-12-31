@@ -39,6 +39,14 @@ export interface NewsFilter {
   q?: string;
 }
 
+export const NEWS_VIEW_PERIODS = [
+  { value: 'day', label: 'Hôm nay' },
+  { value: 'week', label: '7 ngày' },
+  { value: 'month', label: '30 ngày' },
+] as const;
+
+export type NewsViewPeriod = (typeof NEWS_VIEW_PERIODS)[number]['value'];
+
 export const newsHref = ({
   topic,
   tag,
@@ -89,4 +97,19 @@ export function paragraphsOf(body: string): string[] {
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
+}
+
+export function articleHeading(text: string): string | undefined {
+  return text.match(/^(?:#{2,3}\s+)([^\n]+)$/)?.[1].trim();
+}
+
+export function articleOutline(body: string) {
+  return readBody(body).flatMap((part, index) =>
+    'text' in part
+      ? paragraphsOf(part.text).flatMap((paragraph, line) => {
+          const title = articleHeading(paragraph);
+          return title ? [{ title, id: `muc-${index}-${line}` }] : [];
+        })
+      : []
+  );
 }

@@ -111,6 +111,7 @@ class StaffIntegrationTests {
     @CsvSource({
             "GET, /orders/board, ORDERS", "PUT, /orders/0/status, ORDERS", "PUT, /orders/0/shipping-fee, ORDERS",
             "GET, /customers, CUSTOMERS", "GET, /customers/buyers, CUSTOMERS", "PUT, /customers/0/status, CUSTOMERS",
+            "GET, /feedback, CUSTOMERS", "PUT, /feedback/0, CUSTOMERS",
             "POST, /goods, GOODS", "PUT, /goods/0, GOODS", "PUT, /goods/0/on-sale, GOODS",
             "GET, /products, GOODS", "POST, /products, GOODS", "GET, /attributes, GOODS", "POST, /brands, GOODS",
             "GET, /inventory/variants/0, GOODS", "POST, /inventory/variants/0/adjust, GOODS",

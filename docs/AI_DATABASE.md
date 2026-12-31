@@ -30,6 +30,42 @@ url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=HomeStoreDb;encrypt=t
 
 ## 2. Schema hiện tại
 
+### Bổ sung V47
+
+- `shop_settings.footer_settings` lưu JSON cấu hình công khai của chân trang. Giá trị null dùng giao diện mặc định, và lần lưu từ client cũ không có trường `footer` giữ nguyên cấu hình. Nguồn `V47__add_shop_footer_settings.sql`.
+
+### Bổ sung V46
+
+- `staff_security_mail` hỗ trợ `ORDER_RECEIVED` cho thư khách khi checkout web. Ràng buộc yêu cầu mã đơn và ID đơn, không gắn tài khoản nhân viên. Index duy nhất theo đơn, loại sự kiện và tài khoản giữ thư khách tách khỏi thư báo shop. Nguồn `V46__add_customer_order_receipt.sql`.
+
+### Bổ sung V45
+
+- `staff_security_mail.user_id` chỉ có thể để trống với sự kiện `ORDER_PLACED` gửi về hộp thư SMTP. Index duy nhất theo đơn và người nhận vẫn đảm bảo tối đa một thư theo chế độ này cho mỗi đơn. Các thư bảo mật tiếp tục tham chiếu tài khoản quản trị hoặc nhân viên. Nguồn `V45__allow_order_notice_to_smtp_mailbox.sql`.
+
+### Bổ sung V44
+
+- `staff_security_mail` dùng lại cho thư thử và thư đơn web, có số đơn và FK đơn. Index lọc theo đơn và người nhận đảm bảo một mục thư cho mỗi cặp, cùng thời điểm quá trình checkout tạo mới. Thêm index cho đơn web chờ nhận và lượt xem bài theo ngày. Nguồn `V44__add_order_alerts_and_article_rank_index.sql`.
+
+### Bổ sung V43
+
+- `staff_security_email` giữ email đã xác minh và mốc xác minh theo tài khoản. `staff_security_mail` giữ bản chụp người nhận, sự kiện và trạng thái gửi. Index duy nhất theo lượt đặt lại và sự kiện giữ một mục thư cho mỗi mốc. Trigger trên `staff_mfa_reset` lấy hai mốc của quy trình hiện có. Nguồn `V43__add_staff_security_email.sql:1`.
+
+### Bổ sung V42
+
+- `dbo.staff_mfa_reset` lưu từng lượt đã xác minh, giá trị băm mã cấp, phiên bản thông tin xác thực, các mốc UTC và nguồn phê duyệt. Khoá ngoại giữ tài khoản tham chiếu để tra nhật ký. Index theo tài khoản và ID hỗ trợ lịch sử gần nhất. Nguồn `V42__add_verified_staff_mfa_recovery.sql:1`.
+
+### Bổ sung V39
+
+- `articles.is_hidden` mặc định 0, độc lập với `published_on`.
+- `shop_policies` có một dòng mỗi loại `SHIPPING` và `RETURNS`. `draft_body` và `published_body` độc lập. `published_body` rỗng theo nghĩa SQL NULL khi chưa công bố hoặc đã ẩn. Nguồn `V39__add_shop_policies_and_article_visibility.sql`.
+
+### Bổ sung V38
+
+- `dbo.order_failed_deliveries` có một hàng mỗi đơn, ghi mốc báo giao thất bại, hàng về và chốt kiểm. Mỗi mốc lưu người thao tác. Ràng buộc yêu cầu ghi nhận hàng về trước khi chốt kiểm. Nguồn `V38__record_failed_delivery_inspections.sql:1`.
+- `dbo.order_failed_delivery_items` lưu số còn bán được và số hỏng theo dòng đơn. Số còn thiếu lấy từ số đã gửi trên `order_items`. Nguồn `V38__record_failed_delivery_inspections.sql:20`.
+
+### Mốc V26
+
 **29 bảng**, tất cả trong `dbo`. Tổng: **34 FK**, **36 `CREATE INDEX`**, đếm trong `HomeStoreDb` sau V26 ngày 2026-12-26.
 
 | # | Bảng | Migration | Nhóm nghiệp vụ | Dòng SQL |

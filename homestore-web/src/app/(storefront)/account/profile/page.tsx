@@ -3,7 +3,8 @@ import { CustomerProfileForm } from '@/features/account/components/customer-prof
 
 export const metadata: Metadata = {
   title: 'Thông tin tài khoản',
-  description: 'Quản lý thông tin hồ sơ cá nhân và bảo mật tài khoản tại Gia Dụng Trâm Anh.',
+  description:
+    'Quản lý thông tin hồ sơ cá nhân và bảo mật tài khoản tại Gia Dụng Trâm Ank.',
 };
 
 export default function AccountProfilePage() {

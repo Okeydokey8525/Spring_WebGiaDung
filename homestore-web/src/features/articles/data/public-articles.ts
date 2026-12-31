@@ -6,6 +6,7 @@ import type {
   ArticleSummary,
   ArticleTopic,
   NewsFilter,
+  NewsViewPeriod,
 } from '../model/article';
 
 const apiOrigin = (
@@ -47,6 +48,9 @@ async function read<Answer>(path: string): Promise<Answer | null> {
 }
 
 export const fetchNews = () => read<News>('news');
+
+export const fetchTopArticles = (period: NewsViewPeriod) =>
+  read<ArticleSummary[]>(`news/top?period=${period}`);
 
 export function fetchArticles({
   topic,

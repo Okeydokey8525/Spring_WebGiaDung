@@ -1,5 +1,6 @@
 package vn.homestore.api.shop.api;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -39,6 +40,12 @@ public record SaveShopSettingsRequest(
         String transferQrUrl,
 
         @Size(max = 6, message = "Ghi nhiều nhất 6 dòng cam kết.")
-        List<@Size(max = 120, message = "Mỗi dòng cam kết dài nhất 120 chữ cái.") String> promises
+        List<@Size(max = 120, message = "Mỗi dòng cam kết dài nhất 120 chữ cái.") String> promises,
+
+        @Size(max = 72)
+        @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+        String paymentPassword,
+
+        @Valid ShopFooter footer
 ) {
 }

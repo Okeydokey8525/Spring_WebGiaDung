@@ -15,6 +15,7 @@ public record ShopSettingsResponse(
         String bankAccountName,
         String transferQrUrl,
         List<String> promises,
-        boolean isOrderingOpen
+        boolean isOrderingOpen,
+        ShopFooter footer
 ) {
 }

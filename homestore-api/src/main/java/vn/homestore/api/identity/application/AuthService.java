@@ -77,7 +77,7 @@ public class AuthService {
 
     @Transactional
     public void changePassword(String email, ChangePasswordRequest request) {
-        UserAccount account = userAccountRepository.findByEmail(normalizeEmail(email))
+        UserAccount account = userAccountRepository.lockAccountByEmail(normalizeEmail(email))
                 .orElseThrow(() -> new ResourceNotFoundException("User account was not found"));
 
         if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {

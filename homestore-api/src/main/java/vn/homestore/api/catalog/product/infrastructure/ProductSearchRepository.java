@@ -3,13 +3,18 @@ package vn.homestore.api.catalog.product.infrastructure;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import vn.homestore.api.catalog.product.api.MerchantProductResponse;
+import vn.homestore.api.catalog.product.api.PublicProductPageResponse.FacetValue;
 import vn.homestore.api.catalog.product.application.ProductFilter;
 import vn.homestore.api.catalog.product.application.ProductSort;
 import vn.homestore.api.catalog.product.application.SearchTerm;
 import vn.homestore.api.common.text.SearchText;
+import vn.homestore.api.common.web.ViewWindow;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -19,48 +24,92 @@ import java.util.stream.Collectors;
 @Repository
 public class ProductSearchRepository {
 
-    public record Result(List<Long> productIds, long total) {
+    public record Result(List<Long> productIds, long total, List<FacetValue> facets,
+                         Map<Long, List<Long>> matchingVariants) {
+        public Result(List<Long> productIds, long total) {
+            this(productIds, total, List.of(), Map.of());
+        }
     }
+
+    private static final String CAN_BUY =
+            "(i.id IS NULL OR i.allow_backorder = 1 OR i.quantity_on_hand > i.reserved_quantity)";
+
+    private static final String VARIANT_PRICES = """
+            FROM dbo.product_variants v
+            LEFT JOIN dbo.inventory_items i ON i.variant_id = v.id
+            OUTER APPLY (
+                SELECT MIN(pp.price) AS price
+                FROM dbo.promotion_prices pp JOIN dbo.promotions pr ON pr.id = pp.promotion_id
+                WHERE pp.variant_id = v.id AND pp.price < v.price AND pr.starts_on <= :today AND pr.ends_on >= :today
+            ) promotion
+            CROSS APPLY (
+                SELECT COALESCE(promotion.price, v.price) AS price,
+                       CASE WHEN promotion.price IS NULL THEN v.compare_at_price ELSE v.price END AS old_price
+            ) shown
+            """;
+
+    private static final String ATTRIBUTE_VALUES = """
+            JOIN dbo.attributes a ON a.id = pa.attribute_id AND a.is_active = 1
+            JOIN dbo.product_attribute_values pav ON pav.product_attribute_id = pa.id
+            JOIN dbo.attribute_values av ON av.id = pav.attribute_value_id AND av.is_active = 1
+            LEFT JOIN dbo.variant_attribute_values own
+                ON own.variant_id = v.id AND own.product_attribute_id = pa.id
+            """;
+
+    private static final String FACET_VALUES =
+            " JOIN dbo.product_attributes pa ON pa.product_id = v.product_id\n" + ATTRIBUTE_VALUES;
+
+    // A product specification applies to every variant unless this attribute distinguishes its variants.
+    private static final String VALUE_APPLIES = """
+            (own.attribute_value_id = av.id OR (own.variant_id IS NULL AND NOT EXISTS (
+                SELECT 1 FROM dbo.variant_attribute_values other
+                JOIN dbo.product_variants member ON member.id = other.variant_id
+                WHERE other.product_attribute_id = pa.id AND member.status = 'ACTIVE'
+            )))
+            """;
 
     /**
      * min_price is the price shown on the product card ("Từ ..."), promotions included; discount is the largest share
      * taken off a variant. Same rule as {@code PriceService}. A variant without a stock row counts as in stock.
      */
-    private static final String OFFER = """
+    private static final String OFFER_SQL = """
             OUTER APPLY (
                 SELECT NULLIF(MIN(shown.price), 0) AS min_price,
                        MAX(CASE WHEN shown.price > 0 AND shown.old_price > shown.price
                                 THEN (shown.old_price - shown.price) / shown.old_price ELSE 0 END) AS discount,
-                       MAX(CASE WHEN i.id IS NULL OR i.allow_backorder = 1
-                                  OR i.quantity_on_hand > i.reserved_quantity THEN 1 ELSE 0 END) AS in_stock
-                FROM dbo.product_variants v
-                LEFT JOIN dbo.inventory_items i ON i.variant_id = v.id
-                OUTER APPLY (
-                    SELECT MIN(pp.price) AS price
-                    FROM dbo.promotion_prices pp JOIN dbo.promotions pr ON pr.id = pp.promotion_id
-                    WHERE pp.variant_id = v.id AND pp.price < v.price AND pr.starts_on <= :today AND pr.ends_on >= :today
-                ) promotion
-                CROSS APPLY (
-                    SELECT COALESCE(promotion.price, v.price) AS price,
-                           CASE WHEN promotion.price IS NULL THEN v.compare_at_price ELSE v.price END AS old_price
-                ) shown
-                WHERE v.product_id = p.id AND v.status = 'ACTIVE'
+                       MAX(CASE WHEN %s THEN 1 ELSE 0 END) AS in_stock%s
+                %s
+                WHERE v.product_id = p.id AND v.status = 'ACTIVE'%s
             ) offer
             """;
+    private static final String OFFER = OFFER_SQL.formatted(CAN_BUY, "", VARIANT_PRICES, "");
 
-    private static final String FROM_ACTIVE_PRODUCTS = """
+    private static final String PRODUCT_TABLES = """
             FROM dbo.products p
             JOIN dbo.categories c ON c.id = p.category_id
             LEFT JOIN dbo.categories parent ON parent.id = c.parent_id
             LEFT JOIN dbo.brands b ON b.id = p.brand_id
-            """ + OFFER;
+            """;
+    private static final String FROM_ACTIVE_PRODUCTS = PRODUCT_TABLES + OFFER;
 
     /** The folded columns have no diacritics to compare: the collation ignores them, except that it keeps đ apart from d. */
     private static final String SEARCH_TEXTS = """
+            OUTER APPLY (
+                SELECT STRING_AGG(CAST(CONCAT(v.title, N' ', TRANSLATE(v.sku, N'-_./', N'    ')) AS nvarchar(max)), N' | ') AS text
+                FROM dbo.product_variants v WHERE v.product_id = p.id AND v.status = 'ACTIVE'
+            ) variant_text
+            OUTER APPLY (
+                SELECT STRING_AGG(CAST(CONCAT(a.name, N' ', av.value) AS nvarchar(max)), N' | ') AS text
+                FROM dbo.product_attributes pa
+                JOIN dbo.attributes a ON a.id = pa.attribute_id AND a.is_active = 1
+                JOIN dbo.product_attribute_values pav ON pav.product_attribute_id = pa.id
+                JOIN dbo.attribute_values av ON av.id = pav.attribute_value_id AND av.is_active = 1
+                WHERE pa.product_id = p.id
+            ) spec_text
             CROSS APPLY (
                 SELECT CONCAT(N' ', p.name, N' ') AS name_text,
                        CONCAT(N' ', p.name, N' | ', c.name, N' | ', parent.name, N' | ', b.name, N' | ',
-                              p.short_description, N' ') AS all_text
+                              p.short_description, N' | ', variant_text.text, N' | ', spec_text.text, N' ') AS all_text
             ) t
             CROSS APPLY (
                 SELECT REPLACE(REPLACE(t.name_text COLLATE Latin1_General_100_BIN2, N'đ', N'd'), N'Đ', N'D') AS name_folded,
@@ -120,6 +169,45 @@ public class ProductSearchRepository {
         return terms.size() < 2 ? new Result(List.of(), 0) : search(filter, terms, Match.FIRST_WORD, page, size);
     }
 
+    public Result searchSku(ProductFilter filter, int page, int size) {
+        return search(filter, List.of(), Match.SKU, page, size);
+    }
+
+    /** Seek by variant id so batches do not need to re-read previous pages. */
+    public List<MerchantProductResponse> merchantProducts(long after, int size) {
+        return merchantProducts(after, size, false);
+    }
+
+    public List<MerchantProductResponse> merchantProducts(long after, int size, boolean includeIncomplete) {
+        String sql = """
+                SELECT TOP (:size) v.id, v.sku, p.slug,
+                    CASE WHEN EXISTS (SELECT 1 FROM dbo.product_variants other
+                                        WHERE other.product_id = p.id AND other.status = 'ACTIVE' AND other.id <> v.id)
+                         THEN CONCAT(p.name, N' - ', v.title) ELSE p.name END AS title,
+                    COALESCE(NULLIF(TRIM(p.short_description), N''), p.description) AS description,
+                    picture.url, b.name AS brand, shown.price, v.currency,
+                    CAST(CASE WHEN %s THEN 1 ELSE 0 END AS bit) AS in_stock
+                %s
+                JOIN dbo.products p ON p.id = v.product_id AND p.status = 'ACTIVE'
+                LEFT JOIN dbo.brands b ON b.id = p.brand_id AND b.is_active = 1
+                OUTER APPLY (
+                    SELECT TOP (1) m.url FROM dbo.product_media m
+                    WHERE m.product_id = p.id AND m.media_type = 'IMAGE' AND (m.variant_id = v.id OR m.variant_id IS NULL)
+                    ORDER BY CASE WHEN m.variant_id = v.id THEN 0 ELSE 1 END, m.is_primary DESC, m.sort_order, m.id
+                ) picture
+                WHERE v.id > :after AND v.status = 'ACTIVE'
+                    AND (:audit = 1 OR (picture.url IS NOT NULL AND shown.price > 0
+                        AND (NULLIF(TRIM(p.short_description), N'') IS NOT NULL OR NULLIF(TRIM(p.description), N'') IS NOT NULL)))
+                ORDER BY v.id
+                """.formatted(CAN_BUY, VARIANT_PRICES);
+        return jdbc.query(sql, new MapSqlParameterSource("after", after).addValue("size", size).addValue("audit", includeIncomplete ? 1 : 0)
+                        .addValue("today", LocalDate.now()),
+                (row, index) -> new MerchantProductResponse(row.getLong("id"), row.getString("sku"),
+                        row.getString("slug"), row.getString("title"), row.getString("description"),
+                        row.getString("url"), row.getString("brand"), row.getBigDecimal("price"),
+                        row.getString("currency"), row.getBoolean("in_stock")));
+    }
+
     /** The different words in the names customers can search for. */
     public List<String> findNameWords() {
         return jdbc.getJdbcOperations().queryForList("""
@@ -134,15 +222,22 @@ public class ProductSearchRepository {
                 """, String.class);
     }
 
-    private enum Match { TYPED, NO_ACCENTS, FIRST_WORD }
+    private enum Match { TYPED, NO_ACCENTS, FIRST_WORD, SKU }
 
     private Result search(ProductFilter filter, List<SearchTerm> terms, Match match, int page, int size) {
         MapSqlParameterSource params = new MapSqlParameterSource("today", LocalDate.now());
         List<String> conditions = new ArrayList<>(List.of("p.status = 'ACTIVE'"));
         String with = "";
-        String from = FROM_ACTIVE_PRODUCTS;
+        String from = PRODUCT_TABLES;
         String order = "";
 
+        if (match == Match.SKU) {
+            params.addValue("sku", filter.query().strip());
+            conditions.add("""
+                    EXISTS (SELECT 1 FROM dbo.product_variants numbered WHERE numbered.product_id = p.id
+                            AND numbered.status = 'ACTIVE' AND numbered.sku = :sku)
+                    """);
+        }
         if (!terms.isEmpty()) {
             from += SEARCH_TEXTS;
             List<TermSql> termSql = new ArrayList<>();
@@ -168,44 +263,127 @@ public class ProductSearchRepository {
             params.addValue("brand", filter.brandSlug());
             conditions.add("b.slug = :brand");
         }
+        String facetWhere = " WHERE " + String.join(" AND ", conditions);
+        List<String> variantConditions = new ArrayList<>(List.of("v.status = 'ACTIVE'"));
         if (filter.minPrice() != null) {
             params.addValue("minPrice", filter.minPrice());
             conditions.add("offer.min_price >= :minPrice");
+            variantConditions.add("shown.price > 0 AND shown.price >= :minPrice");
         }
         if (filter.maxPrice() != null) {
             params.addValue("maxPrice", filter.maxPrice());
             conditions.add("offer.min_price <= :maxPrice");
+            variantConditions.add("shown.price > 0 AND shown.price <= :maxPrice");
         }
         if (filter.inStockOnly()) {
             conditions.add("offer.in_stock = 1");
+            variantConditions.add(CAN_BUY);
         }
         if (filter.discountedOnly()) {
             conditions.add("offer.discount > 0");
+            variantConditions.add("shown.price > 0 AND shown.old_price > shown.price");
+        }
+        String eligibleVariant = String.join(" AND ", variantConditions);
+        String where = " WHERE " + String.join(" AND ", conditions);
+        boolean hasAttributes = !filter.attributeValues().isEmpty();
+        if (hasAttributes) {
+            params.addValue("values", filter.attributeValues()).addValue("valueCount", filter.attributeValues().size());
+            String matches = """
+                    AND %s AND EXISTS (
+                        SELECT 1 FROM dbo.product_attributes pa
+                        %s
+                        WHERE pa.product_id = v.product_id AND %s AND av.id IN (:values)
+                        HAVING COUNT(DISTINCT a.id) = (
+                            SELECT CASE WHEN COUNT(*) = :valueCount THEN COUNT(DISTINCT chosen_value.attribute_id)
+                                        ELSE -1 END
+                            FROM dbo.attribute_values chosen_value
+                            JOIN dbo.attributes chosen_attribute ON chosen_attribute.id = chosen_value.attribute_id
+                            WHERE chosen_value.id IN (:values) AND chosen_value.is_active = 1
+                                AND chosen_attribute.is_active = 1
+                        )
+                    )
+                    """.formatted(eligibleVariant, ATTRIBUTE_VALUES, VALUE_APPLIES);
+            from += OFFER_SQL.formatted(CAN_BUY,
+                    ", STRING_AGG(CAST(v.id AS VARCHAR(MAX)), ',') AS matching_ids", VARIANT_PRICES, "\n" + matches);
+            where = facetWhere + " AND offer.matching_ids IS NOT NULL";
+        } else {
+            from += OFFER;
         }
 
-        String where = " WHERE " + String.join(" AND ", conditions);
         Long total = jdbc.queryForObject(with + "SELECT COUNT(*) " + from + where, params, Long.class);
+        List<FacetValue> facets = filter.includeFacets()
+                ? facets(with, facetWhere, eligibleVariant, !terms.isEmpty(), filter.categorySlug(), params) : List.of();
         if (total == null || total == 0) {
-            return new Result(List.of(), 0);
+            return new Result(List.of(), 0, facets, Map.of());
         }
 
         if (filter.sort() == ProductSort.BEST_SELLING) {
             from += SOLD_LAST_30_DAYS;
         }
+        ViewWindow viewWindow = filter.sort().viewWindow();
+        if (viewWindow != null) {
+            LocalDate day = ViewWindow.today();
+            params.addValue("viewsFrom", viewWindow.firstDay(day)).addValue("viewsTo", day);
+            from += """
+                     OUTER APPLY (SELECT SUM(CAST(views AS bigint)) AS total FROM dbo.product_views
+                         WHERE product_id = p.id AND viewed_on BETWEEN :viewsFrom AND :viewsTo) seen
+                    """;
+        }
         order = switch (filter.sort()) {
             case DEFAULT -> order + IN_STOCK_FIRST;
             case BEST_SELLING -> "COALESCE(sold.quantity, 0) DESC, " + IN_STOCK_FIRST;
+            case VIEWS_DAY, VIEWS_WEEK, VIEWS_MONTH -> IN_STOCK_FIRST + "COALESCE(seen.total, 0) DESC, ";
             case BIGGEST_DISCOUNT -> IN_STOCK_FIRST + "offer.discount DESC, ";
             case PRICE_ASC -> NO_PRICE_LAST + "offer.min_price ASC, ";
             case PRICE_DESC -> NO_PRICE_LAST + "offer.min_price DESC, ";
             case NAME_ASC -> "p.name COLLATE Vietnamese_100_CI_AS ASC, ";
         };
         params.addValue("offset", (long) page * size).addValue("size", size);
-        List<Long> ids = jdbc.queryForList(
-                with + "SELECT p.id " + from + where + " ORDER BY " + order + NEWEST_FIRST
+        Map<Long, List<Long>> matchingVariants = new HashMap<>();
+        String columns = hasAttributes ? "p.id, offer.matching_ids " : "p.id ";
+        List<Long> ids = jdbc.query(
+                with + "SELECT " + columns + from + where + " ORDER BY " + order + NEWEST_FIRST
                         + " OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY",
-                params, Long.class);
-        return new Result(ids, total);
+                params, (row, index) -> {
+                    long id = row.getLong("id");
+                    if (hasAttributes) {
+                        matchingVariants.put(id, Arrays.stream(row.getString("matching_ids").split(","))
+                                .map(Long::valueOf).toList());
+                    }
+                    return id;
+                });
+        return new Result(ids, total, facets, matchingVariants);
+    }
+
+    /** Counts each value in the base search, before the chosen attributes narrow it. */
+    private List<FacetValue> facets(String with, String where, String eligibleVariant, boolean searching,
+                                    String category, MapSqlParameterSource params) {
+        String separator = with.isEmpty() ? "WITH " : ", ";
+        boolean cookware = "noi".equals(category) || "chao".equals(category);
+        String scope = cookware ? "AND a.slug IN ('chat-lieu', 'duong-kinh', 'dung-bep')" : "";
+        String sql = with + separator + "matching AS (SELECT p.id " + PRODUCT_TABLES
+                + (searching ? SEARCH_TEXTS : "") + where + ") "
+                + """
+                SELECT TOP (160) a.id AS attribute_id, a.name, a.slug, av.id AS value_id, av.value,
+                       COUNT_BIG(DISTINCT v.product_id) AS product_count
+                %s
+                JOIN matching ON matching.id = v.product_id
+                %s
+                WHERE %s AND %s %s
+                GROUP BY a.id, a.name, a.slug, av.id, av.value, a.sort_order, av.sort_order
+                ORDER BY CASE a.slug WHEN 'chat-lieu' THEN 0 WHEN 'duong-kinh' THEN 1 WHEN 'dung-bep' THEN 2 ELSE 3 END,
+                         a.sort_order, a.name, a.id,
+                         CASE WHEN a.slug = 'duong-kinh'
+                              THEN COALESCE(TRY_CONVERT(int, REPLACE(av.value, N' cm', N'')), 2147483647) END,
+                         av.sort_order, av.value, av.id
+                """.formatted(VARIANT_PRICES, FACET_VALUES, eligibleVariant, VALUE_APPLIES, scope);
+        return jdbc.query(sql, params, (row, index) -> new FacetValue(
+                row.getLong("attribute_id"), cookware ? switch (row.getString("slug")) {
+                    case "duong-kinh" -> "Kích thước";
+                    case "dung-bep" -> "Loại bếp";
+                    default -> row.getString("name");
+                } : row.getString("name"), row.getLong("value_id"),
+                row.getString("value"), row.getLong("product_count")));
     }
 
     /**

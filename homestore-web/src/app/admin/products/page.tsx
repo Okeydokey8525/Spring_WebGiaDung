@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { GoodsList } from '@/features/admin/goods/components/goods-list';
 import {
   mainButton,
+  outlineButton,
   pageTitle,
 } from '@/features/admin/goods/components/styles';
 import type { GoodsTab } from '@/features/admin/goods/data/goods-api';
@@ -22,9 +23,12 @@ export default async function AdminProductsPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={pageTitle}>Hàng hóa</h1>
-        <Link href="/admin/products/new" className={mainButton}>
-          Đăng món mới
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/products/google" className={outlineButton}>Dữ liệu Google</Link>
+          <Link href="/admin/products/warehouse" className={outlineButton}>Kho theo SKU</Link>
+          <Link href="/admin/products/import" className={outlineButton}>Nhập hàng loạt</Link>
+          <Link href="/admin/products/new" className={mainButton}>Đăng món mới</Link>
+        </div>
       </div>
       <GoodsList
         tab={TABS.find((name) => name === tab) ?? 'all'}

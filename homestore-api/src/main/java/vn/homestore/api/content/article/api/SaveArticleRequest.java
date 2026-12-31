@@ -31,6 +31,11 @@ public record SaveArticleRequest(
              @Size(max = 50, message = "Hashtag dài quá 50 chữ cái.") String> tags,
 
         @NotNull(message = "Chọn ngày đăng.")
-        LocalDate publishedOn
+        LocalDate publishedOn,
+
+        @Size(max = 8)
+        List<@NotNull @jakarta.validation.constraints.Positive Long> productIds,
+
+        Boolean hidden
 ) {
 }

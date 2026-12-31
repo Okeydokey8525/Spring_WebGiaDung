@@ -10,6 +10,8 @@ interface AuthFieldProps {
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
   autoComplete?: string;
+  inputMode?: React.InputHTMLAttributes<HTMLInputElement>['inputMode'];
+  pattern?: string;
   hint?: string;
   error?: string;
   required?: boolean;
@@ -28,6 +30,8 @@ export function AuthField({
   onChange,
   placeholder,
   autoComplete,
+  inputMode,
+  pattern,
   hint,
   error,
   required,
@@ -56,6 +60,8 @@ export function AuthField({
         onChange={onChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        inputMode={inputMode}
+        pattern={pattern}
         aria-describedby={describedBy}
         aria-invalid={error ? true : undefined}
         required={required}

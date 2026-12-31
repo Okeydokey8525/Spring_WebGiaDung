@@ -1,6 +1,8 @@
 package vn.homestore.api.catalog.goods.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.catalog.goods.application.GoodsService;
 import vn.homestore.api.catalog.goods.application.GoodsTab;
+import vn.homestore.api.catalog.goods.application.StockReceiptService;
 
 /** One call per screen: product, kinds, stock and pictures are saved together or not at all. */
 @RestController
@@ -22,9 +25,11 @@ public class AdminGoodsController {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final GoodsService goodsService;
+    private final StockReceiptService stockReceipts;
 
-    public AdminGoodsController(GoodsService goodsService) {
+    public AdminGoodsController(GoodsService goodsService, StockReceiptService stockReceipts) {
         this.goodsService = goodsService;
+        this.stockReceipts = stockReceipts;
     }
 
     @GetMapping
@@ -53,6 +58,16 @@ public class AdminGoodsController {
     @ResponseStatus(HttpStatus.CREATED)
     public GoodsResponse create(@Valid @RequestBody SaveGoodsRequest request) {
         return goodsService.create(request);
+    }
+
+    @GetMapping("/receipts/sku")
+    public StockReceiptResult.Item sku(@RequestParam @NotBlank @Size(max = 80) String sku) {
+        return stockReceipts.find(sku);
+    }
+
+    @PostMapping("/receipts")
+    public StockReceiptResult receive(@Valid @RequestBody StockReceiptRequest request) {
+        return stockReceipts.receive(request);
     }
 
     @PutMapping("/{id}")

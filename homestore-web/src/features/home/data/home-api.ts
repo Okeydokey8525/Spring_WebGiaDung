@@ -7,7 +7,7 @@ const apiOrigin = (
 ).replace(/\/+$/, '');
 
 /** Khớp với HomeSection ở máy chủ. */
-const SECTIONS = [
+export const HOME_SECTIONS = [
   'QUICK_CATEGORIES',
   'DISCOUNTS',
   'BEST_SELLERS',
@@ -16,7 +16,7 @@ const SECTIONS = [
   'VIEWED',
   'NEWS',
 ] as const;
-export type HomeSection = (typeof SECTIONS)[number];
+export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 export interface HomeLayout {
   /** Các phần đang bật, từ trên xuống. */
@@ -24,6 +24,7 @@ export interface HomeLayout {
   /** Nhóm hàng có khối riêng, đã xếp thứ tự. */
   blockCategoryIds: number[];
   /** Rỗng khi chưa đủ số món được đặt. */
+  soldToday: PublicProductSummary[];
   soldThisWeek: PublicProductSummary[];
   soldThisMonth: PublicProductSummary[];
 }
@@ -38,8 +39,9 @@ export async function fetchHomeLayout(): Promise<HomeLayout> {
     if (response.ok) return (await response.json()) as HomeLayout;
   } catch {}
   return {
-    sections: SECTIONS,
+    sections: HOME_SECTIONS,
     blockCategoryIds: [],
+    soldToday: [],
     soldThisWeek: [],
     soldThisMonth: [],
   };

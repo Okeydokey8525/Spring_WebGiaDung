@@ -13,6 +13,7 @@ public record AdminHomeResponse(
         List<Section> sections,
         List<Group> groups,
         int bestSellerMinimum,
+        int goodsSoldToday,
         int goodsSoldThisWeek,
         int goodsSoldThisMonth
 ) {

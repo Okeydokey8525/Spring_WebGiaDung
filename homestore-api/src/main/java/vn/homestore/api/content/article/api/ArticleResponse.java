@@ -15,6 +15,8 @@ public record ArticleResponse(
         String coverImageUrl,
         List<String> tags,
         LocalDate publishedOn,
-        boolean isWaiting
+        List<Long> productIds,
+        boolean isWaiting,
+        boolean hidden
 ) {
 }

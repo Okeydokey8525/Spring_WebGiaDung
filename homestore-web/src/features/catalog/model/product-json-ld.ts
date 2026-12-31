@@ -14,7 +14,7 @@ export function productJsonLd(
     .filter(({ price }) => price > 0)
     .map((variant) => ({
       '@type': 'Offer',
-      url,
+      url: absoluteUrl(`/products/${product.slug}?loai=${variant.id}`),
       sku: variant.sku,
       price: variant.price,
       priceCurrency: variant.currency,

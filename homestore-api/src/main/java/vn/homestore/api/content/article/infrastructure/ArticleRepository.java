@@ -17,7 +17,7 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
 
     boolean existsBySlug(String slug);
 
-    Optional<Article> findBySlugAndPublishedOnLessThanEqual(String slug, LocalDate today);
+    Optional<Article> findBySlugAndHiddenFalseAndPublishedOnLessThanEqual(String slug, LocalDate today);
 
     Page<Article> findAllByOrderByPublishedOnDescIdDesc(Pageable pageable);
 
@@ -27,7 +27,7 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
      */
     @Query("""
             SELECT a FROM Article a
-            WHERE a.publishedOn <= :today AND (:topic IS NULL OR a.topic = :topic)
+            WHERE a.hidden = false AND a.publishedOn <= :today AND (:topic IS NULL OR a.topic = :topic)
                 AND (:tag IS NULL OR :tag MEMBER OF a.tags)
             ORDER BY a.publishedOn DESC, a.id DESC
             """)
@@ -36,7 +36,7 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     /** Articles that share the most hashtags first, then the same topic, then the newest. */
     @Query("""
             SELECT a FROM Article a
-            WHERE a.publishedOn <= :today AND a.id <> :id
+            WHERE a.hidden = false AND a.publishedOn <= :today AND a.id <> :id
             ORDER BY (SELECT COUNT(t) FROM Article same JOIN same.tags t WHERE same.id = a.id AND t IN :tags) DESC,
                 CASE WHEN a.topic = :topic THEN 0 ELSE 1 END, a.publishedOn DESC, a.id DESC
             """)

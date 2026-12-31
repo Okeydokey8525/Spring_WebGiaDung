@@ -1,5 +1,6 @@
 package vn.homestore.api.catalog.product;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,7 @@ class ProductSearchIntegrationTests {
     @Autowired private ProductVariantRepository variantRepository;
     @Autowired private InventoryRepository inventoryRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private EntityManager entityManager;
 
     private MockMvc mockMvc;
     private Category kitchen;
@@ -144,6 +146,62 @@ class ProductSearchIntegrationTests {
     }
 
     @Test
+    void shouldCountAttributesAcrossPagesAndMatchTheSameSellableVariant() throws Exception {
+        Product first = product(pans, "Chảo nhiều cỡ", 90_000, 3);
+        Product second = product(pans, "Chảo gang", 180_000, 3);
+        long size = insertId("INSERT INTO dbo.attributes(name, slug) OUTPUT INSERTED.id VALUES (N'Cỡ chảo', 's-co')");
+        long material = insertId("INSERT INTO dbo.attributes(name, slug) OUTPUT INSERTED.id VALUES (N'Chất liệu thử', 's-lieu')");
+        long small = attributeValue(size, "24 cm", "24-cm");
+        long large = attributeValue(size, "28 cm", "28-cm");
+        long iron = attributeValue(material, "Gang", "gang");
+        long firstSmall = jdbcTemplate.queryForObject("SELECT id FROM dbo.product_variants WHERE product_id = ?",
+                Long.class, first.getId());
+        ProductVariant firstLarge = variantRepository.saveAndFlush(new ProductVariant(
+                first.getId(), "S-SKU-28", null, "28 cm", BigDecimal.valueOf(170_000), null, null, "VND",
+                VariantStatus.ACTIVE, 1));
+        inventoryRepository.saveAndFlush(new InventoryItem(firstLarge.getId(), firstLarge.getSku(), 0, 2, false));
+        long firstSize = assignAttribute(first, size, small, large);
+        jdbcTemplate.update("""
+                INSERT INTO dbo.variant_attribute_values(variant_id, product_attribute_id, attribute_value_id)
+                VALUES (?, ?, ?), (?, ?, ?)
+                """, firstSmall, firstSize, small, firstLarge.getId(), firstSize, large);
+        assignAttribute(second, size, large);
+        assignAttribute(second, material, iron);
+
+        mockMvc.perform(get("/api/v1/products").param("category", "s-chao").param("includeFacets", "true").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.facets[?(@.value == '28 cm')].count").value(contains(2)))
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mockMvc.perform(get("/api/v1/products").param("attribute", "" + large).param("inStock", "true")
+                        .param("minPrice", "160000").param("maxPrice", "200000").param("includeFacets", "true"))
+                .andExpect(status().isOk())
+                .andExpect(names("Chảo gang"))
+                .andExpect(jsonPath("$.facets[?(@.value == '28 cm')].count").value(contains(1)));
+        mockMvc.perform(get("/api/v1/products").param("category", "s-chao")
+                        .param("attribute", "" + large).param("sort", "price-asc"))
+                .andExpect(status().isOk())
+                .andExpect(names("Chảo nhiều cỡ", "Chảo gang"))
+                .andExpect(jsonPath("$.items[0].matchingVariantIds", contains(firstLarge.getId().intValue())))
+                .andExpect(jsonPath("$.items[0].priceRange.minPrice").value(170_000))
+                .andExpect(jsonPath("$.items[0].priceRange.maxPrice").value(170_000))
+                .andExpect(jsonPath("$.items[0].inStock").value(false));
+        mockMvc.perform(get("/api/v1/products").param("category", "s-chao")
+                        .param("attribute", "" + small))
+                .andExpect(status().isOk()).andExpect(names("Chảo nhiều cỡ"))
+                .andExpect(jsonPath("$.items[0].matchingVariantIds", contains(Math.toIntExact(firstSmall))))
+                .andExpect(jsonPath("$.items[0].priceRange.minPrice").value(90_000));
+        mockMvc.perform(get("/api/v1/products").param("category", "s-chao")
+                        .param("attribute", "" + small, "" + large))
+                .andExpect(status().isOk())
+                .andExpect(names("Chảo gang", "Chảo nhiều cỡ"));
+        mockMvc.perform(get("/api/v1/products").param("category", "s-chao")
+                        .param("attribute", "" + small, "" + iron))
+                .andExpect(status().isOk()).andExpect(names());
+        list("attribute", "99999999").andExpect(status().isOk()).andExpect(names());
+        search("S-SKU-28").andExpect(names("Chảo nhiều cỡ"));
+    }
+
+    @Test
     void shouldUnderstandThePriceInTheText() throws Exception {
         product(pans, "Chảo gang", 350_000, 5);
         product(pans, "Chảo chống dính", 145_000, 5);
@@ -159,6 +217,29 @@ class ProductSearchIntegrationTests {
         mockMvc.perform(get("/api/v1/products").param("q", "chảo trên 100k").param("maxPrice", "200000"))
                 .andExpect(names("Chảo chống dính"));
         list("sort", "default").andExpect(jsonPath("$.reading").doesNotExist());
+    }
+
+    @Test
+    void shouldExportOnlyPurchasableCatalogDataForMerchantCenter() throws Exception {
+        Product next = product(pans, "Chảo có ảnh", 125_000, 0);
+        Product hidden = product(pans, "Chảo không công bố", 130_000, 3);
+        for (Product item : new Product[]{next, hidden}) {
+            jdbcTemplate.update("UPDATE dbo.products SET short_description = N'Chảo có tay cầm' WHERE id = ?", item.getId());
+            jdbcTemplate.update("INSERT INTO dbo.product_media(product_id, url) VALUES (?, '/chao.jpg')", item.getId());
+        }
+        jdbcTemplate.update("UPDATE dbo.products SET status = 'INACTIVE' WHERE id = ?", hidden.getId());
+        jdbcTemplate.update("UPDATE dbo.shop_settings SET is_ordering_open = 1 WHERE id = 1");
+        Long variantId = jdbcTemplate.queryForObject("SELECT id FROM dbo.product_variants WHERE product_id = ?",
+                Long.class, next.getId());
+
+        mockMvc.perform(get("/api/v1/merchant/products").param("after", "" + (variantId - 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].title", contains("Chảo có ảnh")))
+                .andExpect(jsonPath("$[0].price").value(125_000))
+                .andExpect(jsonPath("$[0].inStock").value(false));
+        jdbcTemplate.update("UPDATE dbo.shop_settings SET is_ordering_open = 0 WHERE id = 1");
+        entityManager.clear();
+        mockMvc.perform(get("/api/v1/merchant/products")).andExpect(status().isServiceUnavailable());
     }
 
     @Test
@@ -285,6 +366,28 @@ class ProductSearchIntegrationTests {
                 VariantStatus.ACTIVE, 0));
         inventoryRepository.saveAndFlush(new InventoryItem(variant.getId(), variant.getSku(), stock, 2, false));
         return product;
+    }
+
+    private long insertId(String sql, Object... args) {
+        return jdbcTemplate.queryForObject(sql, Long.class, args);
+    }
+
+    private long attributeValue(long attribute, String value, String slug) {
+        return insertId("""
+                INSERT INTO dbo.attribute_values(attribute_id, value, slug) OUTPUT INSERTED.id VALUES (?, ?, ?)
+                """, attribute, value, slug);
+    }
+
+    private long assignAttribute(Product product, long attribute, long... values) {
+        long assignment = insertId("""
+                INSERT INTO dbo.product_attributes(product_id, attribute_id) OUTPUT INSERTED.id VALUES (?, ?)
+                """, product.getId(), attribute);
+        for (long value : values) {
+            jdbcTemplate.update("""
+                    INSERT INTO dbo.product_attribute_values(product_attribute_id, attribute_value_id) VALUES (?, ?)
+                    """, assignment, value);
+        }
+        return assignment;
     }
 
     private void order(String number, String status, int quantity, Product... products) {

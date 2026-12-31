@@ -18,6 +18,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findBySlug(String slug);
 
+    List<Product> findAllByIdInAndStatus(Collection<Long> ids, ProductStatus status);
+
     Page<Product> findAllByStatus(ProductStatus status, Pageable pageable);
 
     Optional<Product> findBySlugAndStatus(String slug, ProductStatus status);

@@ -1,6 +1,7 @@
 package vn.homestore.api.order.api;
 
 import vn.homestore.api.order.domain.PaymentMethod;
+import vn.homestore.api.order.domain.OrderSource;
 import vn.homestore.api.order.domain.PaymentStatus;
 
 import java.math.BigDecimal;
@@ -12,7 +13,7 @@ public record OrderBoardResponse(List<Row> items, long total, Counts counts) {
 
     /** What the shop has to do next. REFUND: the order was cancelled after the customer had paid. */
     public enum Stage {
-        CALL, SEND, REFUND, SHIPPING, DONE, CANCELLED
+        CALL, SEND, REFUND, SHIPPING, RETURNING, DONE, CANCELLED
     }
 
     public record Row(
@@ -29,10 +30,12 @@ public record OrderBoardResponse(List<Row> items, long total, Counts counts) {
             boolean shippingFeeConfirmed,
             LocalDateTime createdAt,
             String goods,
-            String imageUrl
+            String imageUrl,
+            ShipmentDetails shipment,
+            OrderSource source
     ) {
     }
 
-    public record Counts(long call, long send, long refund, long shipping, long done, long cancelled) {
+    public record Counts(long call, long send, long refund, long shipping, long returning, long done, long cancelled) {
     }
 }

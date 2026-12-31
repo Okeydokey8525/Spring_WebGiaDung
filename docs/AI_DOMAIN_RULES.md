@@ -222,7 +222,7 @@ stateDiagram-v2
     PENDING --> CANCELLED: admin (hoàn kho)
     CONFIRMED --> CANCELLED: admin (hoàn kho)
     PROCESSING --> CANCELLED: admin (hoàn kho)
-    SHIPPED --> CANCELLED: admin (hoàn kho)
+    SHIPPED --> CANCELLED: báo giao thất bại, chờ hàng hoàn
     DELIVERED --> [*]
     CANCELLED --> [*]
 ```
@@ -242,14 +242,14 @@ stateDiagram-v2
 | O9 | `attributes_json` serialize từ variant attributes | `:103-109` |
 | O10 | Checkout **không yêu cầu đăng nhập** | `SecurityConfig.java:122` `permitAll` |
 | O11 | Xoá cart sau khi tạo order | `:129` |
-| O12 | Trạng thái chỉ đi tới (được bỏ bước); `CANCELLED` từ mọi trạng thái trừ `DELIVERED`; `DELIVERED`, `CANCELLED` là cuối | `OrderStatus.canTransitionTo()` |
-| O13 | Hủy từ trạng thái khác ⇒ **hoàn kho** | `OrderService.java:172-177` |
+| O12 | Trạng thái đi tới. `DELIVERED` và `CANCELLED` là cuối. Đơn `SHIPPED` đóng bằng luồng giao thất bại | `OrderStatus.canTransitionTo()`, `FailedDeliveryService` |
+| O13 | Hủy trước bàn giao hoàn đủ lượng theo đơn. Báo giao thất bại đóng đơn, đưa vào Hàng hoàn để xác nhận hàng về và kiểm từng dòng. Chỉ số còn bán được cộng lại theo biến thể gốc. Số hỏng được lưu và số thiếu tính từ số đã gửi trừ số đã kiểm | `OrderService`, `FailedDeliveryService`, V38 |
 | O14 | Hủy lần 2 ⇒ **không** hoàn kho lần nữa | `OrderService.adminUpdateOrderStatus()` |
 | O15 | Cùng `checkoutKey` ⇒ trả lại đơn đã tạo, không tạo đơn mới | `UX_orders_checkout_key` (V14) |
 | O16 | Khóa dòng tồn kho khi trừ, theo thứ tự `variantId` | `InventoryService.lockInventoryItem()` |
 | O18 | Nhận đơn và phí ship lưu cùng lúc; chỉ từ `PENDING`; gọi lại với cùng phí thì không đổi gì, khác phí thì 409 | `OrderService.adminConfirmOrder()` |
-| O19 | `CANCELLED` + `PAID` = shop còn nợ khách tiền, nằm trong mục Cần làm tới khi thành `REFUNDED`; bước này không hoàn kho lần nữa | `OrderBoardRepository` |
-| O20 | Doanh thu = tiền hàng của đơn `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, theo ngày đặt; không gồm phí ship, đơn `PENDING`, đơn `CANCELLED` | `SalesRepository` |
+| O19 | `CANCELLED` + `PAID` = shop còn nợ khách tiền. Đơn giao thất bại hiện ở Hàng hoàn tới lúc chốt kiểm, sau đó vào nhóm trả lại tiền nếu vẫn còn nợ. Ghi đã trả tiền không cộng tồn | `OrderBoardRepository` |
+| O20 | Báo cáo lấy tiền hàng sau giảm giá của đơn `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED` theo ngày đặt. Doanh thu ròng trừ tiền hàng đã hoàn theo ngày chốt phiếu giờ Việt Nam. Báo cáo loại phí giao và đơn hủy, chỉ cộng phiếu `REFUND` ở trạng thái `COMPLETED` | `SalesRepository`, `SalesService` |
 | O21 | Banner hiện từ ngày đầu tới hết ngày cuối (trống = tới khi gỡ), tối đa 3 cái bắt đầu gần nhất; món đã ẩn hoặc danh mục đã tắt thì banner mở tất cả các món | `BannerService`, `BannerRepository.findShowing()` |
 | O22 | Bài viết hiện từ `published_on`; ngày ở tương lai là hẹn đăng. Món dưới bài tính lại mỗi lần mở (tối đa 8), bài khác lấy theo hashtag chung (tối đa 3) | `ArticleService`, `ArticleReader` |
 | O23 | Tắt nhận đơn thì `checkout` trả 409; bấm lại với `checkoutKey` của đơn đã tạo vẫn nhận lại đơn đó. Đơn cũ vẫn xem và xử lý bình thường | `OrderService.checkout()`, `ShopSettingsService.isOrderingOpen()` |
@@ -260,7 +260,7 @@ stateDiagram-v2
 
 ### 6.2 Hoàn kho đúng một lần
 
-Vì `CANCELLED` là trạng thái cuối và dòng đơn bị khóa khi đổi trạng thái, một đơn chỉ hoàn kho tối đa một lần.
+Hủy trước bàn giao khóa dòng đơn và hoàn đủ trong cùng giao dịch đổi trạng thái. Với hàng hoàn sau giao thất bại, chốt kiểm khóa dòng đơn và ghi kết quả cùng lần cộng tồn. Gửi lại cùng kết quả trả phiếu đã lưu.
 Lỗi hoàn kho 2 lần (KI-08) đã sửa 2026-12-23.
 
 ### 6.3 O9 nuốt lỗi serialize

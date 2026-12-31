@@ -3,7 +3,8 @@ import { CustomerAddressManager } from '@/features/account/components/customer-a
 
 export const metadata: Metadata = {
   title: 'Sổ địa chỉ nhận hàng',
-  description: 'Quản lý danh sách địa chỉ nhận hàng của bạn tại Gia Dụng Trâm Anh.',
+  description:
+    'Quản lý danh sách địa chỉ nhận hàng của bạn tại Gia Dụng Trâm Ank.',
 };
 
 export default function AccountAddressesPage() {

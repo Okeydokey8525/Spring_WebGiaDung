@@ -8,6 +8,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import vn.homestore.api.identity.domain.UserAccount;
+import vn.homestore.api.identity.domain.UserRole;
+import vn.homestore.api.identity.infrastructure.UserAccountRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -39,6 +43,8 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,6 +68,8 @@ class HomeIntegrationTests {
     @Autowired private ProductRepository productRepository;
     @Autowired private ProductVariantRepository variantRepository;
     @Autowired private InventoryRepository inventoryRepository;
+    @Autowired private UserAccountRepository accounts;
+    @Autowired private UserDetailsService userDetails;
 
     private MockMvc mockMvc;
     private Category kitchen;
@@ -178,6 +186,59 @@ class HomeIntegrationTests {
     }
 
     @Test
+    void shouldKeepTheLayoutThatWasLiveBeforeEditing() throws Exception {
+        save(allSections(), List.of(kitchen.getId()), List.of(bedroom.getId()), 5)
+                .andExpect(status().isOk());
+        save(allSections(), List.of(bedroom.getId()), List.of(), 6).andExpect(status().isOk());
+
+        var mapper = JsonMapper.builder().build();
+        String versions = mockMvc.perform(get(ADMIN + "/versions")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long id = mapper.readTree(versions).get(0).get("id").asLong();
+        mockMvc.perform(get(ADMIN + "/versions/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout.bestSellerMinimum").value(5))
+                .andExpect(jsonPath("$.layout.pinnedCategoryIds[0]").value(kitchen.getId()))
+                .andExpect(jsonPath("$.layout.hiddenCategoryIds[0]").value(bedroom.getId()));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void shouldAggregateSanitizedSearchesWithoutReportingContactDetails() throws Exception {
+        var session = new org.springframework.mock.web.MockHttpSession();
+        for (var term : List.of("Thố gốm tìm thử", "thố gốm tìm thử", "khach@example.com", "khach@example.com")) {
+            String event = JsonMapper.builder().build().writeValueAsString(Map.of("term", term, "event", "NO_RESULTS"));
+            mockMvc.perform(post("/api/v1/search/events").session(session).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content(event))
+                    .andExpect(status().isNoContent());
+        }
+        mockMvc.perform(get("/api/v1/admin/sales/search").with(
+                        user("owner").roles("ADMIN"))
+                        .param("missesOnly", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.term == 'thố gốm tìm thử')].misses", contains(2)))
+                .andExpect(jsonPath("$[?(@.term == 'khach@example.com')]").isEmpty());
+    }
+
+    @Test
+    void shouldReadTheSameDraftForTheSameAccountInAnotherSession() throws Exception {
+        var owner = accounts.saveAndFlush(new UserAccount("Chủ thử", "draft-owner@example.com", "fixture", UserRole.ADMIN));
+        var other = accounts.saveAndFlush(new UserAccount("Chủ khác", "draft-other@example.com", "fixture", UserRole.ADMIN));
+        String draft = JsonMapper.builder().build().writeValueAsString(Map.of("sections", allSections(),
+                "pinnedCategoryIds", List.of(kitchen.getId()), "hiddenCategoryIds", List.of(bedroom.getId()),
+                "bestSellerMinimum", 7));
+
+        mockMvc.perform(put(ADMIN + "/draft").with(user(userDetails.loadUserByUsername(owner.getEmail())))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(draft))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.layout.bestSellerMinimum").value(7));
+        mockMvc.perform(get(ADMIN + "/draft").with(user(userDetails.loadUserByUsername(owner.getEmail()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.layout.pinnedCategoryIds[0]").value(kitchen.getId()));
+        mockMvc.perform(get(ADMIN + "/draft").with(user(userDetails.loadUserByUsername(other.getEmail()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.layout").isEmpty());
+        assertThat(homeService.edit(TODAY).bestSellerMinimum()).isNotEqualTo(7);
+    }
+
+    @Test
     void shouldRefuseWhatDoesNotFit() throws Exception {
         save(allSections().subList(0, 3), List.of(), List.of(), 5).andExpect(status().isBadRequest());
         save(allSections(), List.of(), List.of(), 2).andExpect(status().isBadRequest())
@@ -206,6 +267,22 @@ class HomeIntegrationTests {
         view("h-noi-1").andExpect(status().isNoContent());
 
         assertThat(viewsOf(pots.get(0))).isZero();
+    }
+
+    @Test
+    @WithAnonymousUser
+    void shouldRankSearchOpensAheadOfGeneralViews() throws Exception {
+        LocalDate today = LocalDate.now();
+        views(pots.get(0), today, 25);
+        views(pots.get(2), today.minusDays(7), 100);
+        mockMvc.perform(post("/api/v1/products/h-noi-2/views").param("fromSearch", "true").with(csrf()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/search/trending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ranked").value(true))
+                .andExpect(jsonPath("$.items[0].slug").value("h-noi-2"))
+                .andExpect(jsonPath("$.items[1].slug").value("h-noi-1"))
+                .andExpect(jsonPath("$.items[?(@.slug == 'h-noi-3')]").isEmpty());
     }
 
     @Test

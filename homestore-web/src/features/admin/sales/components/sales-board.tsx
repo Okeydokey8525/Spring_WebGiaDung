@@ -21,7 +21,9 @@ import { rangeText } from '../model/sales-words';
 import { SalesChart } from './sales-chart';
 
 const periods: { key: SalesPeriod; label: string }[] = [
+  { key: 'day', label: 'Hôm nay' },
   { key: 'week', label: '7 ngày qua' },
+  { key: 'last-30-days', label: '30 ngày qua' },
   { key: 'month', label: 'Tháng này' },
   { key: 'last-month', label: 'Tháng trước' },
   { key: 'year', label: 'Năm nay' },
@@ -45,6 +47,7 @@ export function SalesBoard({ period }: { period: SalesPeriod }) {
 
   return (
     <div className="mt-5">
+      <Link href="/admin/sales/search" className={textLink}>Xem từ khóa khách tìm</Link>
       <nav
         aria-label="Chọn khoảng thời gian"
         className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
@@ -79,9 +82,9 @@ export function SalesBoard({ period }: { period: SalesPeriod }) {
               shown !== period && 'opacity-50'
             )}
           >
-            <div className="grid content-start gap-7">
+            <div className="grid min-w-0 content-start gap-7">
               <Total sales={sales} />
-              {sales.orders > 0 && sales.bars.length > 1 && (
+              {(sales.orders > 0 || sales.refunded > 0) && sales.bars.length > 1 && (
                 <SalesChart
                   key={sales.from + sales.to}
                   bars={sales.bars}
@@ -93,6 +96,7 @@ export function SalesBoard({ period }: { period: SalesPeriod }) {
               {sales.bestSellers.length > 0 && (
                 <BestSellers goods={sales.bestSellers} />
               )}
+              <MostViewed sales={sales} />
               <Restock out={out} low={low} />
             </div>
           </div>
@@ -102,19 +106,53 @@ export function SalesBoard({ period }: { period: SalesPeriod }) {
   );
 }
 
+function MostViewed({ sales }: { sales: Sales }) {
+  return (
+    <section>
+      <h2 className={heading}>Món được xem nhiều</h2>
+      <p className="mt-1 text-sm">
+        {(sales.totalProductViews ?? 0).toLocaleString('vi-VN')} lượt mở trang chi tiết các món đang bán.
+        Một khách có thể mở nhiều lần.
+      </p>
+      <ol className="mt-2">
+        {sales.mostViewed?.map((item) => (
+          <li key={item.id} className="flex items-center justify-between gap-2 border-b border-[var(--color-border)]">
+            <Link href={`/products/${item.slug}`} className={textLink}>{item.name}</Link>
+            <span className="shrink-0">{item.views.toLocaleString('vi-VN')} lượt</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function Total({ sales }: { sales: Sales }) {
-  const difference = sales.sales - sales.previousSales;
+  const difference = sales.netSales - sales.previousNetSales;
   const range =
     (sales.from === sales.to ? '' : 'từ ') + rangeText(sales.from, sales.to);
 
   return (
     <section>
-      <h2 className="text-lg font-medium">Tiền hàng bán được {range}</h2>
-      <p className="mt-1 font-editorial text-[44px] font-extrabold leading-none text-[var(--color-brand)] lg:text-[64px]">
-        {formatVND(sales.sales)}
+      <h2 className="text-lg font-medium">Doanh thu ròng {range}</h2>
+      <p className={cn(
+        'mt-1 break-words font-editorial text-[44px] font-extrabold leading-none lg:text-[64px]',
+        sales.netSales < 0 ? 'text-[var(--color-price)]' : 'text-[var(--color-brand)]'
+      )}>
+        {formatVND(sales.netSales)}
       </p>
-      <p className="mt-2 text-[15px] text-[var(--color-muted)]">
-        Tính các đơn shop đã nhận. Không tính phí ship và đơn hủy.
+      <dl className="mt-4 grid grid-cols-2 gap-3">
+        <div className="min-w-0 rounded-[var(--radius-surface)] bg-[var(--color-brand-soft)] px-3 py-2.5 sm:px-4">
+          <dt className="text-sm font-medium">Tiền hàng</dt>
+          <dd className="mt-0.5 break-words text-xl font-bold tabular-nums">{formatVND(sales.sales)}</dd>
+        </div>
+        <div className="min-w-0 rounded-[var(--radius-surface)] border border-[var(--color-border)] px-3 py-2.5 sm:px-4">
+          <dt className="text-sm font-medium">Tiền đã hoàn</dt>
+          <dd className="mt-0.5 break-words text-xl font-bold tabular-nums">{formatVND(sales.refunded)}</dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-sm text-[var(--color-muted)]">
+        Doanh thu ròng bằng tiền hàng sau giảm giá trừ tiền đã hoàn. Các số liệu đã loại phí giao hàng và đơn hủy.
+        Tiền hàng tính theo ngày đặt, tiền hoàn tính theo ngày chốt phiếu hoàn tiền.
       </p>
 
       <ul className="mt-4 grid gap-1.5 text-[17px]">
@@ -124,13 +162,13 @@ function Total({ sales }: { sales: Sales }) {
         </li>
         {sales.notPaid > 0 && (
           <li>
-            Khách chưa trả{' '}
+            Tiền hàng của đơn chưa thu đủ{' '}
             <strong className="text-[var(--color-price)]">
               {formatVND(sales.notPaid)}
             </strong>
           </li>
         )}
-        {sales.previousSales > 0 && (
+        {(sales.previousSales > 0 || sales.previousNetSales !== 0) && (
           <li>
             <strong>
               {difference === 0

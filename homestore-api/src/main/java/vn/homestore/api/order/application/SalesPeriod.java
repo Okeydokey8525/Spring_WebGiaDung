@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.Locale;
 
 public enum SalesPeriod {
-    WEEK, MONTH, LAST_MONTH, YEAR;
+    DAY, WEEK, LAST_30_DAYS, MONTH, LAST_MONTH, YEAR;
 
     /** Dates run from the first to just before the second. The previous range covers the same stretch of time. */
     public record Range(LocalDate from, LocalDate to, LocalDate previousFrom, LocalDate previousTo) {
@@ -25,7 +25,10 @@ public enum SalesPeriod {
         LocalDate month = today.withDayOfMonth(1);
         LocalDate lastMonth = month.minusMonths(1);
         return switch (this) {
+            case DAY -> new Range(today, tomorrow, today.minusDays(1), today);
             case WEEK -> new Range(tomorrow.minusDays(7), tomorrow, tomorrow.minusDays(14), tomorrow.minusDays(7));
+            case LAST_30_DAYS -> new Range(tomorrow.minusDays(30), tomorrow,
+                    tomorrow.minusDays(60), tomorrow.minusDays(30));
             case MONTH -> {
                 // On 31 March the whole of February is compared, never a part of March.
                 LocalDate sameDay = lastMonth.plusDays(today.getDayOfMonth());

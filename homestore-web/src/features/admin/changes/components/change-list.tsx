@@ -22,6 +22,7 @@ const KINDS: { kind?: ChangeKind; label: string }[] = [
   { kind: 'STOCK', label: 'Sửa số lượng' },
   { kind: 'ORDER_CANCELLED', label: 'Hủy đơn' },
   { kind: 'PROMOTION', label: 'Giảm giá' },
+  { kind: 'PAYMENT_SETTINGS', label: 'Nhận tiền' },
 ];
 
 const idOf = ({ id }: ShopChange) => id;
@@ -76,6 +77,7 @@ const words: Record<ChangeKind, string> = {
   STOCK: 'Sửa số lượng ',
   ORDER_CANCELLED: 'Hủy đơn ',
   PROMOTION: '',
+  PAYMENT_SETTINGS: '',
 };
 
 const pages: Record<ChangeKind, string> = {
@@ -83,6 +85,7 @@ const pages: Record<ChangeKind, string> = {
   STOCK: '/admin/products',
   ORDER_CANCELLED: '/admin/orders',
   PROMOTION: '/admin/promotions',
+  PAYMENT_SETTINGS: '/admin/shop',
 };
 
 function Subject({

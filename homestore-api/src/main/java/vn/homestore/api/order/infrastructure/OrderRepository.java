@@ -10,12 +10,15 @@ import org.springframework.data.repository.query.Param;
 import vn.homestore.api.order.domain.Order;
 import vn.homestore.api.order.domain.OrderStatus;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findByOrderNumber(String orderNumber);
 
     Optional<Order> findByCheckoutKey(String checkoutKey);
+
+    List<Order> findTop31ByShipmentBatchOrderByIdAsc(String shipmentBatch);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :id")

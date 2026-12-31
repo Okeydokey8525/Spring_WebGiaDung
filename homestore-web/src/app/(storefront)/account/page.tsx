@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Tài khoản',
-  description: 'Khu vực tài khoản khách hàng Gia Dụng Trâm Anh.',
+  description: 'Khu vực tài khoản khách hàng Gia Dụng Trâm Ank.',
 };
 
 const accountAreas = [

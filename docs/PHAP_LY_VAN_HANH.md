@@ -1,5 +1,7 @@
 # Pháp lý và vận hành
 
+> Xem [Rà soát mở bán Gia Dụng Trâm Ank](RA_SOAT_MO_BAN.md) để đối chiếu tình trạng hiện tại và nguồn chính thức. Các ghi chú bên dưới là bản tổng hợp cũ.
+
 > **Chưa đối chiếu văn bản gốc.** Tổng hợp ngày 2026-12-23 từ các nguồn cuối file, không phải tư vấn pháp lý.
 > Trước khi mở đặt hàng, hỏi Sở Công Thương tỉnh nơi đặt shop.
 

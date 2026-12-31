@@ -76,8 +76,31 @@ export interface SaveGoods extends GoodsBase {
     /** Số lượng lúc mở trang; máy chủ chỉ cộng trừ phần chênh để không đè lên đơn vừa đặt. */
     quantitySeen: number | null;
     images: string[];
+    sku?: string;
+    diameterCm?: number;
   }[];
 }
+
+export interface StockReceiptItem {
+  productId: number;
+  sku: string;
+  product: string;
+  kind: string;
+  quantity: number;
+}
+
+export interface StockReceiptResult {
+  productId: number;
+  sku: string;
+  quantityAfter: number;
+  alreadyReceived: boolean;
+}
+
+export const findReceiptSku = (sku: string) =>
+  request<StockReceiptItem>(`/goods/receipts/sku?${new URLSearchParams({ sku })}`);
+
+export const receiveStock = (receiptCode: string, sku: string, quantity: number) =>
+  request<StockReceiptResult>('/goods/receipts', { method: 'POST', body: { receiptCode, sku, quantity } });
 
 export interface GoodsChoice {
   id: number;

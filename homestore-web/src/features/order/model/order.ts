@@ -6,17 +6,10 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
-export type PaymentStatus =
-  | 'PENDING'
-  | 'PAID'
-  | 'FAILED'
-  | 'REFUNDED';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
 
-export type PaymentMethod =
-  | 'COD'
-  | 'BANK_TRANSFER'
-  | 'VNPAY'
-  | 'MOMO';
+export type PaymentMethod = 'COD' | 'BANK_TRANSFER' | 'VNPAY' | 'MOMO';
+export type OrderSource = 'WEB' | 'PHONE' | 'ZALO';
 
 export interface OrderItem {
   id: number;
@@ -53,10 +46,12 @@ export interface Order {
   shippingDistrict?: string | null;
   shippingProvince: string;
   shippingCountry: string;
+  deliveryPoint?: DeliveryPoint | null;
   orderNotes?: string | null;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
+  source?: OrderSource;
   currency: string;
   subtotal: number;
   shippingFee: number;
@@ -77,8 +72,15 @@ export interface BuyNow {
   quantity: number;
 }
 
+export interface DeliveryPoint {
+  latitude: number;
+  longitude: number;
+}
+
 export interface CheckoutPayload {
   buyNow?: BuyNow;
+  cartItemIds?: number[];
+  deliveryPoint?: DeliveryPoint;
   customerName: string;
   customerEmail?: string;
   customerPhone: string;

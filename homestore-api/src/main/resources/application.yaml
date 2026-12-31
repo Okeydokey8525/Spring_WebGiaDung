@@ -1,5 +1,19 @@
 server:
   port: ${SERVER_PORT:18080}
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${HOMESTORE_COOKIE_SECURE:false}
+
+management:
+  health:
+    mail:
+      # SMTP delivery is retried separately from the storefront's availability check.
+      enabled: false
 
 spring:
   application:
@@ -7,6 +21,19 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  mail:
+    host: ${HOMESTORE_SMTP_HOST:}
+    port: ${HOMESTORE_SMTP_PORT:587}
+    username: ${HOMESTORE_SMTP_USERNAME:}
+    password: ${HOMESTORE_SMTP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${HOMESTORE_SMTP_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${HOMESTORE_SMTP_STARTTLS:true}
+      "[mail.smtp.starttls.required]": ${HOMESTORE_SMTP_STARTTLS:true}
+      "[mail.smtp.ssl.checkserveridentity]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
   servlet:
     multipart:
       max-file-size: 10MB
@@ -34,6 +61,16 @@ spring:
 
 # Uploaded product photos. Back this folder up together with the database.
 homestore:
+  order-notice:
+    recipient: ${HOMESTORE_ORDER_NOTICE_RECIPIENT:}
+    smtp-mailbox: ${HOMESTORE_ORDER_NOTICE_SMTP_MAILBOX:false}
+    customer-email: ${HOMESTORE_ORDER_CUSTOMER_EMAIL_ENABLED:false}
+    site-url: ${HOMESTORE_SITE_URL:}
+  security-mail:
+    enabled: ${HOMESTORE_SECURITY_MAIL_ENABLED:false}
+    from: ${HOMESTORE_SECURITY_MAIL_FROM:}
+  mfa:
+    key: ${HOMESTORE_MFA_KEY:}
   media:
     directory: ${MEDIA_DIRECTORY:uploads}
   admin:

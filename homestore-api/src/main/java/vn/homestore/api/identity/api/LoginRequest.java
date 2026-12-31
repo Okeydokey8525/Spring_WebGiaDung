@@ -12,6 +12,10 @@ public record LoginRequest(
 
         @NotBlank
         @Size(min = 8, max = 72)
-        String password
+        String password,
+        Boolean remember
 ) {
+    public LoginRequest(String email, String password) {
+        this(email, password, false);
+    }
 }

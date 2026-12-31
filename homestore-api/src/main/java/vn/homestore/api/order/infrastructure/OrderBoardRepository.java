@@ -8,9 +8,12 @@ import vn.homestore.api.common.text.SearchText;
 import vn.homestore.api.order.api.OrderBoardResponse;
 import vn.homestore.api.order.api.OrderBoardResponse.Stage;
 import vn.homestore.api.order.api.PackageWeightResponse;
+import vn.homestore.api.order.api.ShipmentDetails;
 import vn.homestore.api.order.application.OrderTab;
 import vn.homestore.api.order.domain.PaymentMethod;
+import vn.homestore.api.order.domain.OrderSource;
 import vn.homestore.api.order.domain.PaymentStatus;
+import vn.homestore.api.order.domain.ShippingCarrier;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -25,14 +28,17 @@ public class OrderBoardRepository {
     private static final String FOUND = """
             WITH found AS (
                 SELECT o.id, o.order_number, o.customer_name, o.customer_phone, o.shipping_ward, o.shipping_province,
-                       o.payment_method, o.payment_status, o.total_amount, o.shipping_fee_confirmed, o.created_at,
+                       o.payment_method, o.payment_status, o.total_amount, o.shipping_fee_confirmed, o.created_at, o.source,
+                       o.shipping_carrier, o.shipping_carrier_name, o.tracking_code, o.shipment_revision, o.shipment_batch,
                        CASE WHEN o.order_status = 'PENDING' THEN 'CALL'
                             WHEN o.order_status IN ('CONFIRMED', 'PROCESSING') THEN 'SEND'
                             WHEN o.order_status = 'SHIPPED' THEN 'SHIPPING'
                             WHEN o.order_status = 'DELIVERED' THEN 'DONE'
+                            WHEN f.order_id IS NOT NULL AND f.inspected_at IS NULL THEN 'RETURNING'
                             WHEN o.payment_status = 'PAID' THEN 'REFUND'
                             ELSE 'CANCELLED' END AS stage
                 FROM dbo.orders o
+                LEFT JOIN dbo.order_failed_deliveries f ON f.order_id = o.id
                 WHERE 1 = 1
             """;
 
@@ -41,7 +47,8 @@ public class OrderBoardRepository {
              AND (REPLACE(REPLACE(o.customer_name COLLATE Latin1_General_100_BIN2, N'đ', N'd'), N'Đ', N'D')
                       COLLATE Latin1_General_100_CI_AI LIKE :%1$s
                   OR o.customer_phone LIKE :%1$s
-                  OR o.order_number LIKE :%1$s)
+                  OR o.order_number LIKE :%1$s
+                  OR o.tracking_code LIKE :%1$s)
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -59,32 +66,37 @@ public class OrderBoardRepository {
                        COUNT(CASE WHEN stage = 'SEND' THEN 1 END) AS send,
                        COUNT(CASE WHEN stage = 'REFUND' THEN 1 END) AS refund,
                        COUNT(CASE WHEN stage = 'SHIPPING' THEN 1 END) AS shipping,
+                       COUNT(CASE WHEN stage = 'RETURNING' THEN 1 END) AS returning,
                        COUNT(CASE WHEN stage = 'DONE' THEN 1 END) AS done,
                        COUNT(CASE WHEN stage = 'CANCELLED' THEN 1 END) AS cancelled
                 FROM found
                 """, params, (row, index) -> new OrderBoardResponse.Counts(
                 row.getLong("call_back"), row.getLong("send"), row.getLong("refund"),
-                row.getLong("shipping"), row.getLong("done"), row.getLong("cancelled")));
+                row.getLong("shipping"), row.getLong("returning"), row.getLong("done"), row.getLong("cancelled")));
 
         String chosen = switch (tab) {
-            case TODO -> " WHERE stage IN ('CALL', 'SEND', 'REFUND')";
+            case TODO -> " WHERE stage IN ('CALL', 'SEND', 'RETURNING', 'REFUND')";
+            case SEND -> " WHERE stage = 'SEND'";
             case SHIPPING -> " WHERE stage = 'SHIPPING'";
+            case RETURNING -> " WHERE stage = 'RETURNING'";
             case DONE -> " WHERE stage = 'DONE'";
             case CANCELLED -> " WHERE stage IN ('CANCELLED', 'REFUND')";
             case ALL -> "";
         };
         long total = switch (tab) {
-            case TODO -> counts.call() + counts.send() + counts.refund();
+            case TODO -> counts.call() + counts.send() + counts.returning() + counts.refund();
+            case SEND -> counts.send();
             case SHIPPING -> counts.shipping();
+            case RETURNING -> counts.returning();
             case DONE -> counts.done();
             case CANCELLED -> counts.cancelled() + counts.refund();
             case ALL -> counts.call() + counts.send() + counts.refund() + counts.shipping() + counts.done()
-                    + counts.cancelled();
+                    + counts.cancelled() + counts.returning();
         };
         // Unfinished work: whoever has waited longest comes first. Everything else: newest first.
         String order = switch (tab) {
-            case TODO -> "CASE stage WHEN 'CALL' THEN 1 WHEN 'SEND' THEN 2 ELSE 3 END, created_at, id";
-            case SHIPPING -> "created_at, id";
+            case TODO -> "CASE stage WHEN 'CALL' THEN 1 WHEN 'SEND' THEN 2 WHEN 'RETURNING' THEN 3 ELSE 4 END, created_at, id";
+            case SEND, SHIPPING, RETURNING -> "created_at, id";
             default -> "created_at DESC, id DESC";
         };
 
@@ -114,7 +126,12 @@ public class OrderBoardRepository {
                 PaymentStatus.valueOf(row.getString("payment_status")),
                 row.getBigDecimal("total_amount"), row.getBoolean("shipping_fee_confirmed"),
                 row.getObject("created_at", Timestamp.class).toLocalDateTime(),
-                row.getString("names"), row.getString("thumbnail_url")));
+                row.getString("names"), row.getString("thumbnail_url"),
+                new ShipmentDetails(row.getString("shipping_carrier") == null ? null
+                        : ShippingCarrier.valueOf(row.getString("shipping_carrier")),
+                        row.getString("shipping_carrier_name"), row.getString("tracking_code"),
+                        row.getInt("shipment_revision"), row.getString("shipment_batch")),
+                OrderSource.valueOf(row.getString("source"))));
         return new OrderBoardResponse(rows, total, counts);
     }
 

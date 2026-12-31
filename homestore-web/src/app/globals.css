@@ -52,6 +52,24 @@ body:has(.thanh-mua) .thanh-duoi {
   display: none;
 }
 
+@media (max-width: 1023px) {
+  body:has(.thanh-gio-hang) .nut-ho-tro {
+    bottom: calc(164px + env(safe-area-inset-bottom));
+  }
+
+  body:has(.thanh-gio-hang) footer {
+    padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
+  }
+
+  body:has(.gia-thanh-mua) .nut-ho-tro {
+    bottom: calc(138px + env(safe-area-inset-bottom));
+  }
+
+  body:has(.gia-thanh-mua) footer {
+    padding-bottom: calc(8.75rem + env(safe-area-inset-bottom));
+  }
+}
+
 /*
  * Banner của khối nhóm hàng ở trang chủ. Máy tính: ảnh dạt sang trái, chữ nằm trên nền xanh bên phải.
  * Điện thoại: ảnh ở trên, chữ ở dưới. Chưa có ảnh thì chỉ còn nền xanh và chữ.

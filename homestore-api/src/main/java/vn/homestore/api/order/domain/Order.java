@@ -50,6 +50,41 @@ public class Order {
     @Column(name = "shipping_country", nullable = false, length = 2)
     private String shippingCountry;
 
+    @Column(name = "delivery_latitude", precision = 9, scale = 6, updatable = false)
+    private BigDecimal deliveryLatitude;
+
+    @Column(name = "delivery_longitude", precision = 9, scale = 6, updatable = false)
+    private BigDecimal deliveryLongitude;
+
+    public void recordDeliveryPoint(BigDecimal latitude, BigDecimal longitude) {
+        this.deliveryLatitude = latitude;
+        this.deliveryLongitude = longitude;
+    }
+
+    public BigDecimal getDeliveryLatitude() {
+        return deliveryLatitude;
+    }
+
+    public BigDecimal getDeliveryLongitude() {
+        return deliveryLongitude;
+    }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "shipping_carrier", length = 24)
+    private ShippingCarrier shippingCarrier;
+
+    @Column(name = "shipping_carrier_name", length = 80)
+    private String shippingCarrierName;
+
+    @Column(name = "tracking_code", length = 64)
+    private String trackingCode;
+
+    @Column(name = "shipment_revision", nullable = false)
+    private int shipmentRevision;
+
+    @Column(name = "shipment_batch", length = 36)
+    private String shipmentBatch;
+
     @Column(name = "order_notes", length = 500)
     private String orderNotes;
 
@@ -64,6 +99,10 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status", nullable = false, length = 30)
     private OrderStatus orderStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source", nullable = false, length = 10, updatable = false)
+    private OrderSource source = OrderSource.WEB;
 
     @Column(nullable = false, length = 3)
     private String currency;
@@ -80,6 +119,18 @@ public class Order {
 
     @Column(name = "checkout_key", length = 64, updatable = false)
     private String checkoutKey;
+
+    @Column(name = "checkout_session", length = 36, updatable = false)
+    private String checkoutSession;
+
+    public void bindCheckoutSession(String checkoutSession) {
+        this.checkoutSession = checkoutSession;
+    }
+
+    public boolean belongsToCheckout(Long userId, String checkoutSession) {
+        if (this.userId != null) return this.userId.equals(userId);
+        return userId == null && this.checkoutSession != null && this.checkoutSession.equals(checkoutSession);
+    }
 
     @Column(name = "discount_amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal discountAmount;
@@ -151,6 +202,37 @@ public class Order {
         }
         this.updatedAt = LocalDateTime.now();
     }
+
+    public void recordShipment(ShippingCarrier carrier, String carrierName, String trackingCode) {
+        this.shippingCarrier = carrier;
+        this.shippingCarrierName = carrierName;
+        this.trackingCode = trackingCode;
+        this.shipmentRevision++;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void handOver(String batch) {
+        this.shipmentBatch = batch;
+        updateStatus(OrderStatus.SHIPPED, null);
+    }
+
+    public void identifyManualSource(OrderSource source) {
+        this.source = source;
+    }
+
+    public OrderSource getSource() {
+        return source;
+    }
+
+    public ShippingCarrier getShippingCarrier() { return shippingCarrier; }
+
+    public String getShippingCarrierName() { return shippingCarrierName; }
+
+    public String getTrackingCode() { return trackingCode; }
+
+    public int getShipmentRevision() { return shipmentRevision; }
+
+    public String getShipmentBatch() { return shipmentBatch; }
 
     public void confirmShippingFee(BigDecimal fee) {
         this.shippingFee = fee;
@@ -234,7 +316,7 @@ public class Order {
     /** Before the shop quotes the shipping fee the total is not final, so the customer must not pay yet. */
     public boolean isWaitingForTransfer() {
         return paymentMethod == PaymentMethod.BANK_TRANSFER && paymentStatus == PaymentStatus.PENDING
-                && orderStatus != OrderStatus.CANCELLED && shippingFeeConfirmed;
+                && orderStatus != OrderStatus.PENDING && orderStatus != OrderStatus.CANCELLED && shippingFeeConfirmed;
     }
 
     public boolean isShippingFeeConfirmed() {

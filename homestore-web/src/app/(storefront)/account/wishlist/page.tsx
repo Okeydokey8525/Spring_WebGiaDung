@@ -3,7 +3,8 @@ import { WishlistView } from '@/features/wishlist/components/wishlist-view';
 
 export const metadata: Metadata = {
   title: 'Sản phẩm yêu thích',
-  description: 'Quản lý danh sách sản phẩm yêu thích đã lưu tại Gia Dụng Trâm Anh.',
+  description:
+    'Quản lý danh sách sản phẩm yêu thích đã lưu tại Gia Dụng Trâm Ank.',
 };
 
 export default function AccountWishlistPage() {

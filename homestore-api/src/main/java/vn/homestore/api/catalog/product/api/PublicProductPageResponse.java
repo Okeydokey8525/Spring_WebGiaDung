@@ -9,6 +9,9 @@ public record PublicProductPageResponse(
         int size,
         long totalElements,
         int totalPages,
-        SearchReadingResponse reading
+        SearchReadingResponse reading,
+        List<FacetValue> facets
 ) {
+    public record FacetValue(long attributeId, String attributeName, long valueId, String value, long count) {
+    }
 }

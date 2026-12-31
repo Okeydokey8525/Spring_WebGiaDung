@@ -7,6 +7,8 @@ import {
 import { categoryHref } from '@/features/catalog/model/product-filter';
 import type { PublicCategoryTreeItem } from '@/features/catalog/model/public-product';
 import { absoluteUrl } from '@/lib/seo';
+import { fetchPublicPolicies } from '@/features/shop/data/public-policies';
+import { shopPolicies } from '@/features/shop/model/shop-policies';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,16 +38,18 @@ const withChildren = (
   ]);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categories, products, articles] = await Promise.all([
+  const [categories, products, articles, policies] = await Promise.all([
     fetchPublicCategories(),
     everyPage((page) =>
       fetchPublicProducts({ page, size: PRODUCTS_PER_REQUEST })
     ),
     everyPage((page) => fetchArticles({ page, size: ARTICLES_PER_REQUEST })),
+    fetchPublicPolicies(),
   ]);
 
   return [
     ...['/', '/products', '/news'].map((path) => ({ url: absoluteUrl(path) })),
+    ...policies.map(({ kind }) => ({ url: absoluteUrl(shopPolicies[kind].href) })),
     ...withChildren(categories).map(({ slug }) => ({
       url: absoluteUrl(categoryHref(slug)),
     })),

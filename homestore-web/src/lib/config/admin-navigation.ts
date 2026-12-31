@@ -28,10 +28,12 @@ export const adminOtherNavigation: readonly AdminNavItem[] = [
   { href: '/admin/categories', label: 'Danh mục', part: 'CATEGORIES' },
   { href: '/admin/brands', label: 'Hãng', part: 'GOODS' },
   { href: '/admin/customers', label: 'Khách hàng', part: 'CUSTOMERS' },
+  { href: '/admin/feedback', label: 'Phản hồi khách hàng', part: 'CUSTOMERS' },
   { href: '/admin/shop', label: 'Thông tin shop', part: 'OWNER' },
   { href: '/admin/staff', label: 'Tài khoản', part: 'OWNER' },
   { href: '/admin/changes', label: 'Nhật ký', part: 'OWNER' },
   { href: '/admin/password', label: 'Đổi mật khẩu' },
+  { href: '/admin/security', label: 'Xác thực hai lớp' },
 ];
 
 export function isCurrentAdminPath(pathname: string, href: string): boolean {

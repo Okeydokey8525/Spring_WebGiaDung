@@ -5,7 +5,7 @@ import type { SalesPeriod } from '@/features/admin/sales/data/sales-api';
 
 export const metadata: Metadata = { title: 'Số liệu' };
 
-const PERIODS: readonly SalesPeriod[] = ['week', 'month', 'last-month', 'year'];
+const PERIODS: readonly SalesPeriod[] = ['day', 'week', 'last-30-days', 'month', 'last-month', 'year'];
 
 export default async function AdminSalesPage({
   searchParams,

@@ -34,15 +34,25 @@ export interface HomeSettings {
   /** Đúng thứ tự khách thấy: nhóm ghim, nhóm tự xếp, rồi nhóm không làm khối. */
   groups: HomeGroup[];
   bestSellerMinimum: number;
+  goodsSoldToday: number;
   goodsSoldThisWeek: number;
   goodsSoldThisMonth: number;
 }
 
 export const fetchHomeSettings = () => adminRequest<HomeSettings>('/home');
 
-export const saveHomeSettings = (settings: {
+export interface HomeLayout {
   sections: SectionSetting[];
   pinnedCategoryIds: number[];
   hiddenCategoryIds: number[];
   bestSellerMinimum: number;
-}) => adminRequest<HomeSettings>('/home', { method: 'PUT', body: settings });
+}
+
+export interface HomeVersion { id: number; savedAt: string }
+export const saveHomeSettings = (settings: HomeLayout) =>
+  adminRequest<HomeSettings>('/home', { method: 'PUT', body: settings });
+export const saveHomeDraft = (layout: HomeLayout) =>
+  adminRequest<{ layout: HomeLayout }>('/home/draft', { method: 'PUT', body: layout });
+export const fetchHomeDraft = () => adminRequest<{ layout: HomeLayout | null }>('/home/draft');
+export const fetchHomeVersions = () => adminRequest<HomeVersion[]>('/home/versions');
+export const fetchHomeVersion = (id: number) => adminRequest<{ layout: HomeLayout }>('/home/versions/' + id);

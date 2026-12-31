@@ -1,9 +1,150 @@
 # AI_CHANGELOG
 
+## 2026-12-30 — Cột số lượng và liên kết trong thư đơn hàng
+
+- Hai mẫu thư tách số lượng ra cột giữa. Chân thư có khối liên hệ và khối liên kết, dùng cài đặt công khai của shop và origin HTTPS cho đường dẫn nội bộ. Tài khoản hiển thị chữ cái đầu của họ tên, không phát sinh tệp hoặc cột ảnh đại diện.
+
+## 2026-12-30 — Chi tiết đơn trong thư và thiết lập chân trang
+
+- Email cho shop và khách thêm dòng hàng theo bản chụp lúc đặt, gồm biến thể, SKU, số lượng và đơn giá. Phần tổng hợp tách tiền hàng, giảm giá và phí giao chưa chốt. Thư dùng thông tin liên hệ công khai trong cài đặt shop.
+- V47 lưu phần chân trang trong `shop_settings`. Admin có thể sửa giới thiệu, tiêu đề cột, Facebook, email hỗ trợ và liên kết bổ sung. Các chính sách chỉ được đưa vào thư khi đã công bố và có tên miền HTTPS.
+
+## 2026-12-30 — Mẫu thư HTML cho đơn web
+
+- V46 ghi thêm thư đã nhận đơn cho email khách nhập khi checkout, sau khi lưu đơn. Bật bằng `HOMESTORE_ORDER_CUSTOMER_EMAIL_ENABLED=true`. Hai mẫu riêng có bản HTML và văn bản UTF-8. Nút tra cứu hoặc mở quản trị chỉ hiện khi `HOMESTORE_SITE_URL` có origin HTTPS hợp lệ.
+
+## 2026-12-30 — Báo đơn mới về Gmail đang gửi SMTP
+
+- V45 cho phép thư đơn mới gửi về chính địa chỉ Gmail xác thực với SMTP, tách đích này khỏi tài khoản đăng nhập quản trị. Bật bằng `HOMESTORE_ORDER_NOTICE_SMTP_MAILBOX=true` và để trống `HOMESTORE_ORDER_NOTICE_RECIPIENT`. Đổi Gmail gửi thư cần đổi đồng thời tài khoản SMTP và địa chỉ gửi. Thư cũ chờ gửi chỉ được phát khi địa chỉ lúc tạo vẫn khớp cấu hình.
+
+## 2026-12-30 — Báo đơn mới và xếp hạng lượt xem
+
+- V44 ghi đơn web mới vào hàng đợi SMTP khi giao dịch checkout thành công. Đích mặc định là chủ shop đã xác minh. Có thể chọn email của tài khoản đã xác minh và có quyền Đơn hàng. Gửi lại checkout cùng mã chỉ dùng lại đơn và sự kiện đã tạo. Admin đọc số đơn web chờ xác nhận từ endpoint phân quyền Đơn hàng.
+- Mục bảo mật có thao tác gửi thư thử tới chính email đã xác minh. Thư đơn mới có mã đơn và giờ, bỏ thông tin cá nhân khách. Hàng đợi dùng lại cơ chế gửi lại SMTP từ V43.
+- `/api/v1/news/top` và ba kiểu sắp xếp lượt xem danh mục sản phẩm dùng hôm nay, 7 ngày hoặc 30 ngày theo giờ Việt Nam. Thêm ngưỡng ghi lượt đọc, lượt xem và bỏ lượt nhân viên. Trang chi tiết bài gọi bảng xếp hạng nhẹ. Trang chi tiết sản phẩm để phần món và tin liên quan tải riêng.
+
+## 2026-12-30 — Thông báo email cho sự kiện khôi phục quản trị
+
+- V43 thêm bằng chứng sở hữu email đăng nhập của tài khoản cửa hàng và hàng đợi email bền trong SQL. Hai mốc V42 phát sinh thư qua trigger. Đăng nhập bằng mã dự phòng ghi thư trong cùng giao dịch tiêu thụ mã.
+- `/api/v1/auth/mfa/email` phục vụ mục xác minh email ở `/admin/security`. Mã xác minh hộp thư dùng riêng, hết hạn sau 10 phút và chỉ lưu bản băm trong phiên. Bắt đầu xác minh cần MFA gần đây. Chỉ dùng đúng email đã xác minh trước sự kiện.
+- Trình gửi SMTP giữ giới hạn thời gian, cần STARTTLS cho máy chủ bên ngoài, đánh dấu sau khi relay nhận và gửi lại có giãn cách khi lỗi. Cấu hình và kiểm tra qua [hướng dẫn vận hành](KHOI_PHUC_TAI_KHOAN_QUAN_TRI.md).
+
+## 2026-12-30 — Khôi phục MFA sau xác minh danh tính
+
+- V42 ghi phê duyệt và hoàn tất vào `staff_mfa_reset`. `issue_staff_mfa_reset` dành cho người vận hành SQL, thu hồi mã còn hiệu lực và phiên cũ khi cấp mã mới. Mã dùng một lần trong 15 phút được trả riêng và chỉ lưu giá trị băm.
+- Sau mật khẩu đúng, hai thao tác dưới `/api/v1/auth/login/mfa-reset` nhận mã đã phê duyệt và xác nhận TOTP mới. Kết quả thay khóa, cấp lại tám mã dự phòng và hoàn tất nhật ký cùng giao dịch. Người dùng đăng nhập lại bằng thiết bị mới.
+- Màn `/admin/security` hiển thị mười lượt gần nhất của chính tài khoản. Người vận hành dùng [quy trình xác minh và cấp mã](KHOI_PHUC_TAI_KHOAN_QUAN_TRI.md).
+
+## 2026-12-29 — Xác thực hai lớp cho tài khoản cửa hàng
+
+- Chủ shop và nhân viên bật theo từng tài khoản tại `/admin/security`. API trả 202 sau mật khẩu nếu đã bật và chỉ tạo phiên đăng nhập sau bước xác thực mã.
+- V41 lưu khóa TOTP đã mã hóa, bước mã đã dùng và giá trị băm của mã khôi phục. QR được tạo trong API và trả riêng cho phiên cài đặt. Ghi lại sự kiện cài và dùng mã khôi phục theo ID tài khoản, không ghi khóa hoặc mã.
+- Mỗi bộ có tám mã khôi phục dùng một lần. Dùng một mã có thể cài điện thoại mới sau khi nhập lại mật khẩu. Cài lại thay khóa, cấp bộ mã mới và thu hồi phiên khác. Cấp lại mật khẩu tạm giữ lớp xác thực này.
+
+## 2026-12-29 — Bảo vệ đơn hàng và thông tin nhận tiền
+
+- Nâng Next.js lên 16.5.3 và Spring Boot lên 4.1.4. Kiểm tra lại phụ thuộc runtime bằng npm audit và OSV.
+- V40 ràng buộc lần thử lại checkout với đúng tài khoản hoặc phiên khách, giữ tra cứu đơn cũ. Tra cứu khách trả bản đơn đã bỏ thông tin cá nhân. Thêm ngưỡng yêu cầu nội bộ và số đếm khi API chặn.
+- Tách tải ảnh VietQR cho chủ shop, kiểm tra khả năng đọc và số tài khoản, phục vụ PNG đang dùng với `no-store`. Đổi thông tin nhận tiền cần mật khẩu hiện tại và ghi nhật ký.
+- Bỏ màn giả lập gửi email và lưu cấu hình thanh toán trong trình duyệt. Bổ sung cấu hình mạng nội bộ, cookie và tiêu đề phản hồi. Rà thủ tục mở bán và các bước kiểm tra hosting thật trong `RA_SOAT_MO_BAN.md`.
+
+## 2026-12-29 — Chuẩn bị dữ liệu và chính sách mở bán
+
+- V39 thêm trạng thái ẩn bài viết. Bài ẩn còn trong admin và được loại khỏi chi tiết công khai, danh sách, tìm kiếm, gợi ý, xếp hạng và sitemap.
+- Thêm hai chính sách giao hàng và đổi trả với nội dung nháp tách khỏi bản công bố. Chủ shop quản lý ở `/admin/shop/policies`. Trang khách, các liên kết và sitemap chỉ dùng bản đã công bố.
+- Local tắt nhận đơn, ẩn 11 món mẫu (12 SKU) và 12 bài mang dòng “Bài mẫu để xem giao diện”.
+
+## 2026-12-29 — Nhận và kiểm hàng hoàn sau giao thất bại
+
+- Mục Hàng hoàn giữ các đơn đã báo giao thất bại đang chờ nhận hàng hoặc chờ kiểm. Giữ vận đơn để tra kiện hàng.
+- V38 lưu người và giờ báo, nhận và kiểm, cùng số còn bán được và số hỏng theo dòng đơn. Chỉ nhập kho số còn bán được theo SKU gốc khi chốt và ghi riêng hàng thiếu.
+- Đơn đã bàn giao đi qua luồng Hàng hoàn để đóng đơn, còn hủy trước bàn giao tiếp tục hoàn kho theo số lượng đơn.
+
+## 2026-12-29 — Tách tiền hàng, tiền hoàn và doanh thu ròng
+
+- Báo cáo Số liệu giữ tiền hàng sau giảm giá theo ngày đặt, tính tiền hoàn một phần hoặc toàn phần theo ngày chốt phiếu ở giờ Việt Nam. Doanh thu ròng bằng chênh lệch hai khoản và loại phí giao hàng.
+- Dùng lại bảng phiếu đổi trả V34. Biểu đồ, bảng và so sánh kỳ dùng doanh thu ròng, có thể âm trong kỳ có tiền hoàn nhiều hơn tiền hàng.
+
+## 2026-12-29 — Tách giao hàng và nhận tiền COD
+
+- Xác nhận giao COD chỉ chuyển đơn sang Đã giao. Đối soát ghi số hãng đã chuyển và cập nhật thanh toán khi đủ, vẫn báo nhận thiếu hoặc thừa.
+- Thêm bộ lọc Đã giao, chờ tiền COD. Phiếu đóng gói in lại sau giao hiện trạng thái chờ đối soát. Phiếu hoàn có thể kiểm hàng trước và chờ COD để chốt tiền.
+
+## 2026-12-29 — Tạo đơn ngoài website
+
+- Đơn hàng thêm màn lập đơn Điện thoại hoặc Zalo. Tìm SKU đang bán, nhập số lượng, chốt phí giao và chọn COD hoặc Chuyển khoản.
+- V37 lưu nguồn đơn và mã gửi lại riêng cho admin. Đơn vào Chờ gửi, dùng cùng bảng đơn và dòng hàng với checkout web, đi qua kho, báo cáo và đối soát hiện có.
+
+## 2026-12-29 — Nhập theo lô và kiểm kê
+
+- Thêm quản lý nhà cung cấp, phiếu nhập có giá riêng theo SKU và tra giá theo lô. V36 giữ dữ liệu phiếu nhập cũ và lưu tên nhà cung cấp tại lần nhập.
+- Kiểm kê có bước xem chênh lệch, kiểm lại tồn và số lượng giữ lúc xác nhận, lưu phiếu và ghi điều chỉnh qua sổ kho.
+
+## 2026-12-29 — Đối soát COD và chuyển khoản
+
+- Thêm màn tra theo mã đơn, lọc theo phương thức, ngày đặt và kết quả. Màn và tệp .xlsx dùng cùng phép tính số thực nhận sau hoàn và chênh lệch.
+- Flyway V35 lưu số thực nhận lũy kế, mã tham chiếu, người và thời điểm ghi. Bản cập nhật mới giữ dấu vết của lần trước và kiểm tra phiên bản trước khi ghi.
+
+## 2026-12-29 — Đổi trả theo món
+
+- Thêm lập phiếu, kiểm hàng, đổi SKU, ghi hoàn một phần và hủy phiếu chờ kiểm trong chi tiết đơn đã giao.
+- Flyway V34 thêm `order_returns` và `order_return_items`. Việc kiểm và đổi đi qua sổ kho hiện có trong cùng transaction với thao tác trên phiếu.
+
+## 2026-12-29 — Nhãn ghim và giá đang chọn
+
+- Đổi nhãn mở bản đồ thành “Ghim vị trí giao hàng”. Thanh mua trên điện thoại hiển thị giá và loại từ biến thể đang chọn.
+
+## 2026-12-29 — Sửa luồng mua theo phản hồi rà giao diện
+
+- Kết quả lọc thuộc tính tính giá và tồn theo biến thể khớp. Liên kết mở sẵn loại ưu tiên và nút mua dùng cùng nhóm loại.
+- Giỏ giữ lựa chọn khi quay lại trong cùng tab và có thanh đặt hàng bám trên màn nhỏ.
+- Kiểm tra và báo lỗi số điện thoại tại trường Người nhận trước khi gửi checkout.
+
+## 2026-12-29 — Vận đơn và bàn giao
+
+- Thêm danh sách Chờ gửi, chỉnh hãng và mã từng đơn, gán hãng cả lô, lưu vận đơn và xác nhận bàn giao tối đa 30 đơn.
+- V33 lưu thông tin giao trên đơn và dùng mã đợt để mở lại phiếu. Thao tác bàn giao kiểm tra cả lô trước khi ghi.
+- Phiếu nội bộ có chế độ in A4, đọc từ các đơn đã nhận bằng quyền xử lý đơn.
+
+## 2026-12-29 — Bàn làm việc người bán
+
+- Thêm kho theo SKU, dự tính nhập, xuất TSV, tra phiếu và cập nhật giá lô với kiểm tra giá cũ.
+- Nâng khay việc cần xử lý, thêm nhắn tiếp và báo cáo từ khóa tổng hợp trong admin.
+- Lưu nháp trang chủ trên máy chủ, lưu bố cục trước mỗi lần công bố, thêm xem trước bài viết và quyền tự chọn món trong bài.
+- Thêm kiểm tra sitemap và dữ liệu Shopping từ hàng đang đăng. V32 bổ sung dữ liệu cho năm luồng.
+
+## 2026-12-29 — Bộ lọc Nồi, Chảo và nhập thêm hàng
+
+- Chuẩn bị thông số Nồi, Chảo bằng Flyway V30, hỗ trợ kích thước theo biến thể và tách lựa chọn loại bếp.
+- Nhập lô ghép nhiều dòng thành một món mới, lưu ảnh, SKU, giá và tồn riêng cho từng loại.
+- Thêm phiếu nhập cộng tồn theo SKU với nhật ký và khóa duy nhất chống cộng lặp trong Flyway V31.
+
+## 2026-12-28 — Gợi ý Hot và món đã lưu
+
+- Giữ mô hình một cửa hàng. Thêm gợi ý trước khi gõ, nhãn Hot từ lượt mở trang món trong 7 ngày và nút lưu ngay bên cạnh gợi ý.
+- Flyway `V29__count_product_search_opens.sql` bổ sung tổng lượt mở từ kết quả tìm kiếm theo món/ngày. Không lưu từ khóa gốc, danh tính hoặc danh sách yêu thích vào sitemap.
+
+## 2026-12-28 — Danh mục, nhập hàng và SEO
+
+- Lọc thuộc tính từ dữ liệu SQL, hỗ trợ tổ hợp theo biến thể; mở rộng tìm kiếm theo mã SKU và thông số, lưu lịch sử cục bộ.
+- Thêm nhập hàng loạt theo bảng Excel và tệp ảnh, lưu nháp cục bộ và xem trước trang chủ trong admin, thêm bộ lọc hộp thư.
+- Bổ sung kỳ hôm nay và 30 ngày ở số liệu, xếp hạng lượt mở trang chi tiết. Thêm nguồn XML Google Merchant và giữ trang lọc tùy biến ngoài chỉ mục.
+
 > Lịch sử thay đổi **dành cho AI tiếp quản**. KHÔNG ghi từng commit — Git đã làm việc đó.
 > Chỉ ghi thay đổi ảnh hưởng kiến trúc / business rule / security / schema / tài liệu.
 >
 > **Cập nhật:** ghi entry mới **đầu file** mỗi khi thay đổi đáng kể.
+
+---
+
+## 2026-12-27 — Bản xem thử Gia Dụng Trâm Ank
+
+- Trang danh sách lấy đúng một trang 12 món bằng `catalog-api.ts`, giữ bộ lọc trong URL. Cột lọc bám màn hình trên máy tính và mở trong hộp thoại trên điện thoại.
+- `seed-storefront-preview.ps1` sao lưu và nạp qua API quản trị local. Có ba banner chính, hai banner bên, banner nhóm Dụng cụ, hai ảnh món và ba bài mẫu từ dữ liệu của shop. Mục lục bài dùng các dòng `##` hoặc `###` đứng riêng thành đoạn.
+- Checkout nhận `cartItemIds` tùy chọn. Giao diện giỏ gửi danh sách đã tích. Đơn và tồn kho chỉ tính các dòng đó, chỉ xóa các dòng đã mua. `buyNow` vẫn dùng lối riêng. `V28` lưu tọa độ giao hàng khi khách ghim.
+- `V27` thêm bảng `customer_feedback`. Khách đăng nhập gửi tin riêng hoặc hỏi về món. Đánh giá cần có đơn đã giao. Phần Khách hàng trong quản trị có quyền trả lời và duyệt hiển thị câu hỏi, đánh giá.
+- Ghi nhớ đăng nhập dùng cookie Spring Security cho khách hàng khi họ chọn. `HOMESTORE_AUTH_REMEMBER_KEY` cho phép duy trì qua lần khởi động lại API.
+- Trang món có thêm gợi ý từ các mã hàng trong giỏ, dùng bộ xếp hạng tương đồng hiện có. Hàng cũ đánh dấu đang ẩn trong phần quản trị trang chủ.
 
 ---
 

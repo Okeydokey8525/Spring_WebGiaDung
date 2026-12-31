@@ -34,6 +34,7 @@ import vn.homestore.api.shop.infrastructure.ShopChangeLog;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -139,10 +140,12 @@ public class GoodsService {
 
     private GoodsResponse saveDetails(Product product, SaveGoodsRequest request) {
         savePackage(product, request);
-        savePictures(product, request.images(), saveKinds(product, request.kinds()));
+        SavedKinds kinds = saveKinds(product, request.kinds());
+        savePictures(product, request.images(), kinds.pictures());
         if (request.specs() != null) {
             specService.save(product.getId(), request.specs());
         }
+        specService.assignDiameters(product.getId(), kinds.diameters());
         return toResponse(product);
     }
 
@@ -172,7 +175,14 @@ public class GoodsService {
 
     private static void validateKinds(List<SaveGoodsRequest.Kind> kinds) {
         Set<String> titles = new HashSet<>();
+        Set<String> skus = new HashSet<>();
         for (SaveGoodsRequest.Kind kind : kinds) {
+            if (kind.sku() != null && (kind.id() != null || !skus.add(kind.sku().toUpperCase(Locale.ROOT)))) {
+                throw new InvalidRequestException("SKU trùng hoặc đang được dùng để sửa loại đã có.");
+            }
+            if (kind.diameterCm() != null && kind.id() != null) {
+                throw new InvalidRequestException("Đường kính theo loại chỉ nhập khi tạo loại mới.");
+            }
             if (kind.compareAtPrice() != null && kind.compareAtPrice().compareTo(kind.price()) <= 0) {
                 throw new InvalidRequestException("Giá cũ phải cao hơn giá bán. Không giảm giá thì để trống giá cũ.");
             }
@@ -202,31 +212,39 @@ public class GoodsService {
         productRepository.save(product);
     }
 
-    /** @return the kind each picture belongs to; pictures of the goods as a whole are missing */
-    private Map<String, Long> saveKinds(Product product, List<SaveGoodsRequest.Kind> kinds) {
+    private record SavedKinds(Map<String, Long> pictures, Map<Long, Integer> diameters) {}
+
+    private SavedKinds saveKinds(Product product, List<SaveGoodsRequest.Kind> kinds) {
         List<ProductVariant> stored = variantRepository.findAllByProductIdOrderBySortOrderAscIdAsc(product.getId());
         Map<Long, ProductVariant> open = stored.stream()
                 .filter(variant -> variant.getStatus() != VariantStatus.ARCHIVED)
                 .collect(Collectors.toMap(ProductVariant::getId, Function.identity()));
 
         Map<String, Long> kindOfPicture = new HashMap<>();
+        Map<Long, Integer> diameters = new LinkedHashMap<>();
         int position = 0;
         int number = stored.size();
         for (SaveGoodsRequest.Kind kind : kinds) {
             String title = kind.title() == null || kind.title().isBlank() ? product.getName() : kind.title().trim();
             Long kindId = kind.id();
             if (kind.id() == null) {
-                String sku;
-                do {
-                    number++;
-                    sku = "TA-" + product.getId() + "-" + number;
-                } while (variantRepository.existsBySku(sku));
+                String sku = kind.sku();
+                if (sku != null && variantRepository.existsBySku(sku)) {
+                    throw new ResourceConflictException("SKU \"" + sku + "\" đã có. Dùng Nhập thêm theo SKU để cộng tồn.");
+                }
+                if (sku == null) {
+                    do {
+                        number++;
+                        sku = "TA-" + product.getId() + "-" + number;
+                    } while (variantRepository.existsBySku(sku));
+                }
                 ProductVariant added = variantRepository.saveAndFlush(new ProductVariant(
                         product.getId(), sku, null, title, kind.price(), kind.compareAtPrice(), null, null,
                         VariantStatus.ACTIVE, position));
                 inventoryService.updateInventory(
                         added.getId(), new UpdateInventoryRequest(kind.quantity(), LOW_STOCK_THRESHOLD, false));
                 kindId = added.getId();
+                if (kind.diameterCm() != null) diameters.put(kindId, kind.diameterCm());
             } else {
                 ProductVariant variant = open.remove(kind.id());
                 if (variant == null) {
@@ -250,7 +268,7 @@ public class GoodsService {
 
         open.values().forEach(ProductVariant::archive);
         variantRepository.saveAll(open.values());
-        return kindOfPicture;
+        return new SavedKinds(kindOfPicture, diameters);
     }
 
     private void changeStock(ProductVariant variant, SaveGoodsRequest.Kind kind) {

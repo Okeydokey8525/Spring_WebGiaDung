@@ -13,6 +13,7 @@ import vn.homestore.api.content.home.api.HomeResponse;
 import vn.homestore.api.content.home.api.SaveHomeRequest;
 import vn.homestore.api.content.home.domain.HomeSection;
 import vn.homestore.api.content.home.infrastructure.HomeRepository;
+import vn.homestore.api.content.home.infrastructure.HomeVersions;
 import vn.homestore.api.content.home.infrastructure.HomeRepository.Interest;
 
 import java.time.LocalDate;
@@ -38,12 +39,15 @@ public class HomeService {
     private static final int MONTH = 30;
 
     private final HomeRepository homeRepository;
+    private final HomeVersions versions;
     private final CategoryService categoryService;
     private final PublicProductService publicProductService;
 
     public HomeService(
-            HomeRepository homeRepository, CategoryService categoryService, PublicProductService publicProductService) {
+            HomeRepository homeRepository, CategoryService categoryService, PublicProductService publicProductService,
+            HomeVersions versions) {
         this.homeRepository = homeRepository;
+        this.versions = versions;
         this.categoryService = categoryService;
         this.publicProductService = publicProductService;
     }
@@ -57,6 +61,7 @@ public class HomeService {
                 : List.of();
         boolean showsBestSellers = shown.contains(HomeSection.BEST_SELLERS);
         return new HomeResponse(shown, blocks,
+                showsBestSellers ? bestSellers(today, 1) : List.of(),
                 showsBestSellers ? bestSellers(today, WEEK) : List.of(),
                 showsBestSellers ? bestSellers(today, MONTH) : List.of());
     }
@@ -67,12 +72,39 @@ public class HomeService {
                         .map(section -> new AdminHomeResponse.Section(section.getKey(), section.getValue())).toList(),
                 groups(today),
                 homeRepository.bestSellerMinimum(),
+                homeRepository.bestSellers(today, 1).size(),
                 homeRepository.bestSellers(today, WEEK).size(),
                 homeRepository.bestSellers(today, MONTH).size());
     }
 
     @Transactional
     public AdminHomeResponse save(SaveHomeRequest request, LocalDate today) {
+        validate(request);
+        versions.lockPublication();
+        SaveHomeRequest before = currentSettings();
+        if (!before.equals(request)) {
+            versions.record(before);
+            homeRepository.save(
+                    request.sections().stream().map(section -> Map.entry(section.key(), section.shown())).toList(),
+                    request.pinnedCategoryIds(), request.hiddenCategoryIds(), request.bestSellerMinimum());
+        }
+        return edit(today);
+    }
+
+    private SaveHomeRequest currentSettings() {
+        List<SaveHomeRequest.Section> order = sections().entrySet().stream()
+                .map(section -> new SaveHomeRequest.Section(section.getKey(), section.getValue())).toList();
+        Map<Long, Integer> groups = homeRepository.groups();
+        Set<Long> known = categoryService.getPublicCategoryTree().stream().map(CategoryTreeResponse::id)
+                .collect(Collectors.toSet());
+        List<Long> pinned = groups.entrySet().stream().filter(entry -> entry.getValue() != null && known.contains(entry.getKey()))
+                .sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList();
+        List<Long> hidden = groups.entrySet().stream().filter(entry -> entry.getValue() == null && known.contains(entry.getKey()))
+                .map(Map.Entry::getKey).sorted().toList();
+        return new SaveHomeRequest(order, pinned, hidden, homeRepository.bestSellerMinimum());
+    }
+
+    public void validate(SaveHomeRequest request) {
         Set<HomeSection> keys = request.sections().stream().map(SaveHomeRequest.Section::key).collect(Collectors.toSet());
         if (request.sections().size() != keys.size() || !keys.equals(EnumSet.allOf(HomeSection.class))) {
             throw new InvalidRequestException("Danh sách các phần không đủ. Tải lại trang rồi sửa lại.");
@@ -87,10 +119,6 @@ public class HomeService {
         if (request.pinnedCategoryIds().size() > BLOCKS) {
             throw new InvalidRequestException("Chỉ ghim được nhiều nhất " + BLOCKS + " nhóm.");
         }
-        homeRepository.save(
-                request.sections().stream().map(section -> Map.entry(section.key(), section.shown())).toList(),
-                request.pinnedCategoryIds(), request.hiddenCategoryIds(), request.bestSellerMinimum());
-        return edit(today);
     }
 
     /** A section added in a later version has no row yet and is shown at the end. */

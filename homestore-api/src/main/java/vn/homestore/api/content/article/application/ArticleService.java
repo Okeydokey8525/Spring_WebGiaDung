@@ -87,14 +87,15 @@ public class ArticleService {
     }
 
     public PublicArticleResponse read(String slug, LocalDate today) {
-        Article article = articleRepository.findBySlugAndPublishedOnLessThanEqual(slug, today)
+        Article article = articleRepository.findBySlugAndHiddenFalseAndPublishedOnLessThanEqual(slug, today)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài này"));
         // An empty list would make "IN ()"; no hashtag is ever blank.
         List<String> tags = article.getTags().isEmpty() ? List.of("") : article.getTags();
         return new PublicArticleResponse(
                 toSummary(article), article.getBody(),
-                productsIn(article.getTitle(), PictureText.text(article.getBody()), article.getTags(),
-                        MAX_PRODUCTS),
+                article.getSelectedProductIds() == null
+                        ? productsIn(article.getTitle(), PictureText.text(article.getBody()), article.getTags(), MAX_PRODUCTS)
+                        : publicProductService.listProducts(article.getSelectedProductIds()),
                 articleRepository.findOthers(article.getId(), tags, article.getTopic(), today, Limit.of(MAX_OTHERS))
                         .stream().map(ArticleService::toSummary).toList());
     }
@@ -154,6 +155,13 @@ public class ArticleService {
     }
 
     @Transactional
+    public ArticleResponse updateVisibility(Long id, boolean hidden, LocalDate today) {
+        Article article = find(id);
+        article.setHidden(hidden);
+        return toResponse(article, today);
+    }
+
+    @Transactional
     public void delete(Long id) {
         articleRepository.delete(find(id));
     }
@@ -174,6 +182,8 @@ public class ArticleService {
         ArticleTopic topic = request.topic() != null ? request.topic() : articleReader.topicOf(request.title(), text);
         article.update(request.title().strip(), request.body().strip(), topic, request.coverImageUrl(), tags,
                 request.publishedOn());
+        article.selectProducts(request.productIds());
+        if (request.hidden() != null) article.setHidden(request.hidden());
         return toResponse(articleRepository.saveAndFlush(article), today);
     }
 
@@ -201,8 +211,8 @@ public class ArticleService {
     private static ArticleResponse toResponse(Article article, LocalDate today) {
         return new ArticleResponse(
                 article.getId(), article.getTitle(), article.getSlug(), article.getBody(), article.getTopic(),
-                article.getCoverImageUrl(), article.getTags(), article.getPublishedOn(),
-                article.getPublishedOn().isAfter(today));
+                article.getCoverImageUrl(), article.getTags(), article.getPublishedOn(), article.getSelectedProductIds(),
+                article.getPublishedOn().isAfter(today), article.isHidden());
     }
 
     static PublicArticleSummaryResponse toSummary(Article article) {

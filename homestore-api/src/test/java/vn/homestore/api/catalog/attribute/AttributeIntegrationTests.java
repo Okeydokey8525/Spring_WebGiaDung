@@ -22,8 +22,6 @@ import vn.homestore.api.catalog.attribute.infrastructure.AttributeRepository;
 import vn.homestore.api.catalog.attribute.infrastructure.AttributeValueRepository;
 import vn.homestore.api.common.web.RequestCorrelationFilter;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -60,6 +58,7 @@ class AttributeIntegrationTests {
     @Test
     @WithMockUser(roles = "ADMIN")
     void shouldCreateAttribute() throws Exception {
+        long originalCount = attributeRepository.count();
         CreateAttributeRequest request = new CreateAttributeRequest(" Màu  sắc ", null, "Attribute for color", null, null);
 
         mockMvc.perform(post("/api/v1/admin/attributes").with(csrf())
@@ -71,9 +70,9 @@ class AttributeIntegrationTests {
                 .andExpect(jsonPath("$.sortOrder").value(0))
                 .andExpect(jsonPath("$.active").value(true));
                 
-        List<Attribute> attributes = attributeRepository.findAll();
-        assertThat(attributes).hasSize(1);
-        assertThat(attributes.get(0).getSlug()).isEqualTo("mau-sac");
+        assertThat(attributeRepository.count()).isEqualTo(originalCount + 1);
+        assertThat(attributeRepository.findBySlug("mau-sac")).hasValueSatisfying(
+                saved -> assertThat(saved.getName()).isEqualTo("Màu sắc"));
     }
 
     @Test
@@ -386,16 +385,16 @@ class AttributeIntegrationTests {
     @Test
     @WithMockUser(roles = "ADMIN")
     void shouldEnforceDeterministicAttributeOrdering() throws Exception {
+        int originalCount = Math.toIntExact(attributeRepository.count());
         attributeRepository.saveAndFlush(new Attribute("C", "c", null, 2, true));
         attributeRepository.saveAndFlush(new Attribute("B", "b", null, 1, true));
         attributeRepository.saveAndFlush(new Attribute("A", "a", null, 1, true));
 
         mockMvc.perform(get("/api/v1/admin/attributes"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].name").value("A"))
-                .andExpect(jsonPath("$[1].name").value("B"))
-                .andExpect(jsonPath("$[2].name").value("C"));
+                .andExpect(jsonPath("$.length()").value(originalCount + 3))
+                .andExpect(jsonPath("$[?(@.slug == 'a' || @.slug == 'b' || @.slug == 'c')].name",
+                        contains("A", "B", "C")));
     }
 
     @Test

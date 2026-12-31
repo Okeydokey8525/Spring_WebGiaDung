@@ -381,6 +381,15 @@ export function ProductDetailClient({
           >
             {message}
           </div>
+          {variant && (
+            <p aria-live="polite" aria-atomic="true"
+              className="gia-thanh-mua flex items-center justify-between gap-3 border-b border-white/20 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate">{variant.title}</span>
+              <strong className="shrink-0 text-lg font-bold text-white">
+                {variant.price > 0 ? formatVND(variant.price) : 'Liên hệ'}
+              </strong>
+            </p>
+          )}
           <div className="flex h-[72px] items-center gap-2 px-2">
             <Link
               href="/cart"

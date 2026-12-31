@@ -7,6 +7,7 @@ export const MAX_SPECS = 20;
 export interface KindDraft {
   key: string;
   id: number | null;
+  sku?: string;
   title: string;
   price: string;
   oldPrice: string;
@@ -121,6 +122,7 @@ export function draftFrom(goods: Goods): GoodsDraft {
         ? goods.kinds.map((kind) => ({
             key: String(kind.id),
             id: kind.id,
+            sku: kind.sku,
             title: kind.title,
             price: text(kind.price),
             oldPrice: text(kind.compareAtPrice),
@@ -177,7 +179,7 @@ export function toSaveGoods(draft: GoodsDraft, onSale: boolean): SaveGoods {
     images: draft.images,
     kinds: draft.kinds.map((kind) => ({
       id: kind.id,
-      title: draft.hasKinds ? kind.title.trim() : null,
+      title: kind.title.trim() || null,
       price: Number(kind.price),
       compareAtPrice: number(kind.oldPrice),
       quantity: Number(kind.quantity),

@@ -2,6 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { GoodsFinder } from '@/features/admin/banners/components/goods-finder';
+import { fetchGoodsById } from '@/features/admin/goods/data/goods-api';
+import { ArticleText } from '@/features/articles/components/article-text';
 import { PictureSlot } from '@/features/admin/banners/components/picture-slot';
 import type { Picture } from '@/features/admin/banners/model/banner-draft';
 import { Field } from '@/features/admin/goods/components/fields';
@@ -9,6 +12,7 @@ import {
   focusRing,
   inputBox,
   mainButton,
+  outlineButton,
 } from '@/features/admin/goods/components/styles';
 import { ConfirmDialog } from '@/features/admin/orders/components/confirm-dialog';
 import { AdminError } from '@/features/admin/request';
@@ -47,6 +51,7 @@ export function ArticleForm({ article }: { article?: Article }) {
   const [publishedOn, setPublishedOn] = useState(
     article?.publishedOn ?? todayDate()
   );
+  const [hidden, setHidden] = useState(article?.hidden ?? false);
   const [cover, setCover] = useState<Picture | null>(
     article?.coverImageUrl
       ? { src: article.coverImageUrl, url: article.coverImageUrl, position: 50 }
@@ -57,6 +62,9 @@ export function ArticleForm({ article }: { article?: Article }) {
     article?.tags ?? null
   );
   const [preview, setPreview] = useState<ArticlePreview | null>(null);
+  const [linked, setLinked] = useState(article?.productIds ?? null);
+  const [names, setNames] = useState<Record<number, string>>({});
+  const [showDraft, setShowDraft] = useState(false);
   const [isReported, setIsReported] = useState(false);
   const [message, setMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -82,6 +90,15 @@ export function ArticleForm({ article }: { article?: Article }) {
       clearTimeout(timer);
     };
   }, [title, text, ownTags]);
+
+  useEffect(() => {
+    let active = true;
+    const ids = article?.productIds ?? [];
+    Promise.all(ids.map((id) => fetchGoodsById(id).then((goods) => [id, goods.name] as const)
+      .catch(() => [id, 'Món #' + id] as const)))
+      .then((entries) => { if (active) setNames((current) => ({ ...Object.fromEntries(entries), ...current })); });
+    return () => { active = false; };
+  }, [article]);
 
   const errors: Record<string, string> = {};
   if (!title.trim()) errors['bai-ten'] = 'Nhập tên bài.';
@@ -129,6 +146,8 @@ export function ArticleForm({ article }: { article?: Article }) {
         // Vừa gõ xong bấm đăng ngay thì gợi ý còn cũ, nên hỏi lại một lần.
         tags: ownTags ?? (await previewArticle(title, text, null)).tags,
         publishedOn,
+        productIds: linked,
+        hidden,
       };
       return article ? updateArticle(article.id, saved) : createArticle(saved);
     });
@@ -180,7 +199,27 @@ export function ArticleForm({ article }: { article?: Article }) {
         <h2 id="bai-mon" className="font-bold">
           Món hiện dưới bài
         </h2>
-        {products.length === 0 ? (
+        <div className="my-2 flex flex-wrap gap-2">
+          <button type="button" className={outlineButton} aria-pressed={linked === null}
+            onClick={() => setLinked(null)}>Gợi ý tự động</button>
+          <button type="button" className={outlineButton} aria-pressed={linked !== null}
+            onClick={() => setLinked((current) => current ?? products.slice(0, 8).map(({ id }) => id))}>Tự chọn món</button>
+        </div>
+        {linked !== null ? <>
+          <ul className="mb-2 divide-y divide-[var(--color-border)]">
+            {linked.map((id) => <li key={id} className="flex items-center justify-between gap-2 py-1">
+              <span>{names[id] ?? products.find((product) => product.id === id)?.name ?? 'Món #' + id}</span>
+              <button type="button" className={outlineButton} onClick={() => setLinked(linked.filter((item) => item !== id))}>
+                Bỏ món
+              </button>
+            </li>)}
+          </ul>
+          {linked.length < 8 && <GoodsFinder id="bai-tim-mon" chosen={null} invalid={false} taken={new Set(linked)} onChoose={(goods) => {
+            if (!goods) return;
+            setNames((current) => ({ ...current, [goods.id]: goods.name }));
+            setLinked((current) => current && !current.includes(goods.id) && current.length < 8 ? [...current, goods.id] : current);
+          }} />}
+        </> : products.length === 0 ? (
           <p className="mt-1">Chưa thấy món nào khớp với bài.</p>
         ) : (
           <>
@@ -249,6 +288,29 @@ export function ArticleForm({ article }: { article?: Article }) {
         />
       </Field>
 
+      <label className="flex min-h-11 items-center gap-3 font-medium">
+        <input type="checkbox" className="size-5 accent-[var(--color-brand)]"
+          checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
+        Ẩn bài khỏi trang khách
+      </label>
+
+      <section aria-label="Xem trước bài">
+        <button type="button" className={outlineButton} aria-expanded={showDraft} onClick={() => setShowDraft(!showDraft)}>
+          {showDraft ? 'Ẩn xem trước' : 'Xem trước bài'}
+        </button>
+        {showDraft && <article className="mt-3 grid gap-3 rounded-xl border border-[var(--color-border)] p-4">
+          <h2 className="break-words text-3xl font-bold">{title || 'Tên bài'}</h2>
+          <p>{publishedOn}{(ownTags ?? found).map((tag) => ' · #' + tag).join('')}</p>
+          {cover && <PicturePreview src={cover.src} caption="" />}
+          {draft.map((part) => 'text' in part ? <ArticleText key={part.key} body={part.text} />
+            : <PicturePreview key={part.key} src={part.picture.src} caption={part.caption} />)}
+          {(linked?.length ?? products.length) > 0 && <p><strong>Món trong bài:</strong>{' '}
+            {(linked ?? products.map(({ id }) => id)).map((id) =>
+              names[id] ?? products.find((item) => item.id === id)?.name ?? 'Món #' + id).join(', ')}
+          </p>}
+        </article>}
+      </section>
+
       {article && (
         <button
           type="button"
@@ -286,8 +348,8 @@ export function ArticleForm({ article }: { article?: Article }) {
           >
             {isBusy
               ? 'Đang lưu…'
-              : article
-                ? 'Lưu thay đổi'
+              : article || hidden
+                ? (article ? 'Lưu thay đổi' : 'Lưu bài ẩn')
                 : isLater
                   ? 'Hẹn đăng bài'
                   : 'Đăng bài'}
@@ -296,4 +358,12 @@ export function ArticleForm({ article }: { article?: Article }) {
       </div>
     </form>
   );
+}
+
+function PicturePreview({ src, caption }: { src: string; caption: string }) {
+  return <figure>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={src} alt={caption} className="max-h-[32rem] w-full rounded-lg object-contain" />
+    {caption && <figcaption>{caption}</figcaption>}
+  </figure>;
 }

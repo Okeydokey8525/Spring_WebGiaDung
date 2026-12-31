@@ -5,7 +5,7 @@ import { AuthShell } from '@/components/auth/auth-shell';
 
 export const metadata: Metadata = {
   title: 'Đăng nhập',
-  description: 'Đăng nhập tài khoản Gia Dụng Trâm Anh.',
+  description: 'Đăng nhập tài khoản Gia Dụng Trâm Ank.',
 };
 
 interface LoginPageProps {
@@ -36,9 +36,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <AuthShell
-      eyebrow="Tài khoản Gia Dụng Trâm Anh"
+      eyebrow="Tài khoản Gia Dụng Trâm Ank"
       title="Chào mừng bạn quay lại"
-      description="Đăng nhập để quản lý thông tin cá nhân, địa chỉ, đơn hàng và danh sách sản phẩm yêu thích."
+      description="Xem lịch sử đơn hàng và cập nhật thông tin tài khoản."
+      picture="/anh-banner/am-tra-tram-ank.jpg"
       footer={
         <p>
           Chưa có tài khoản?

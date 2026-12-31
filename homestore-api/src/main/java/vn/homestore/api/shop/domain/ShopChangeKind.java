@@ -4,5 +4,6 @@ public enum ShopChangeKind {
     PRICE,
     STOCK,
     ORDER_CANCELLED,
-    PROMOTION
+    PROMOTION,
+    PAYMENT_SETTINGS
 }

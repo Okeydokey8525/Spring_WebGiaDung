@@ -42,7 +42,9 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
   const [active, setActive] = useState(true);
 
   // Attribute values state (if kind === 'attribute')
-  const [valuesList, setValuesList] = useState<{ value: string; slug: string }[]>([]);
+  const [valuesList, setValuesList] = useState<
+    { value: string; slug: string }[]
+  >([]);
   const [newValueText, setNewValueText] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,7 +64,10 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
   const handleAddValue = () => {
     if (!newValueText.trim()) return;
     const valSlug = slugify(newValueText);
-    setValuesList([...valuesList, { value: newValueText.trim(), slug: valSlug }]);
+    setValuesList([
+      ...valuesList,
+      { value: newValueText.trim(), slug: valSlug },
+    ]);
     setNewValueText('');
   };
 
@@ -151,12 +156,13 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
             {isAttribute ? 'Thuộc tính' : 'Thương hiệu'}
           </p>
           <h1 className="mt-2 font-editorial text-3xl font-semibold text-[var(--color-brand-hover)]">
-            {name || (isAttribute ? 'Tạo thuộc tính mới' : 'Tạo thương hiệu mới')}
+            {name ||
+              (isAttribute ? 'Tạo thuộc tính mới' : 'Tạo thương hiệu mới')}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--color-muted)]">
             {isAttribute
               ? 'Tạo thuộc tính phân loại (Màu sắc, Dung tích, Kích thước...) và định nghĩa các giá trị tương ứng.'
-              : 'Tạo nhà sản xuất, thương hiệu phân phối đồ gia dụng trên hệ thống Gia Dụng Trâm Anh.'}
+              : 'Tạo nhà sản xuất, thương hiệu phân phối đồ gia dụng trên hệ thống Gia Dụng Trâm Ank.'}
           </p>
         </div>
 
@@ -198,14 +204,19 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
           <div>
             <label className="block">
               <span className="text-sm font-semibold text-[var(--color-primary)]">
-                Tên {isAttribute ? 'thuộc tính' : 'thương hiệu'} <span className="text-rose-500">*</span>
+                Tên {isAttribute ? 'thuộc tính' : 'thương hiệu'}{' '}
+                <span className="text-rose-500">*</span>
               </span>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={handleNameChange}
-                placeholder={isAttribute ? 'Ví dụ: Dung tích, Màu sắc' : 'Ví dụ: Lock&Lock, Philips'}
+                placeholder={
+                  isAttribute
+                    ? 'Ví dụ: Dung tích, Màu sắc'
+                    : 'Ví dụ: Lock&Lock, Philips'
+                }
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-4 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)] transition-colors"
               />
             </label>
@@ -223,7 +234,9 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
                   setIsSlugManual(true);
                   setSlug(e.target.value);
                 }}
-                placeholder={isAttribute ? 'capacity, color' : 'lock-lock, philips'}
+                placeholder={
+                  isAttribute ? 'capacity, color' : 'lock-lock, philips'
+                }
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-canvas)] px-4 text-sm text-[var(--color-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-1 focus:ring-[var(--color-brand)] transition-colors"
               />
             </label>
@@ -301,7 +314,8 @@ export function EntityCreatePreview({ kind }: EntityCreatePreviewProps) {
               Giá trị thuộc tính ban đầu
             </h2>
             <p className="mt-1 text-xs text-[var(--color-muted)]">
-              Ví dụ nếu thuộc tính là &quot;Màu sắc&quot;, thêm: Đen, Trắng, Bạc... Nếu là &quot;Dung tích&quot;, thêm: 1.5L, 3.5L, 5L...
+              Ví dụ nếu thuộc tính là &quot;Màu sắc&quot;, thêm: Đen, Trắng,
+              Bạc... Nếu là &quot;Dung tích&quot;, thêm: 1.5L, 3.5L, 5L...
             </p>
 
             <div className="mt-4 flex gap-2">

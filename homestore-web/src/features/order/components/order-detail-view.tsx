@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Order, OrderStatus, PaymentStatus } from '../model/order';
-import { formatShippingAddress, formatShippingFee } from '../model/order-format';
+import { formatShippingAddress, formatShippingFee, isAwaitingCod } from '../model/order-format';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 import { TransferCard } from './transfer-card';
@@ -56,7 +56,7 @@ export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewPr
           Đặt hàng thành công!
         </h2>
         <p className="mt-2 text-sm text-emerald-800">
-          Shop sẽ liên hệ số {order.customerPhone} để xác nhận. Hãy lưu lại mã đơn{' '}
+          Shop sẽ liên hệ để xác nhận. Hãy lưu lại mã đơn{' '}
           <strong className="font-mono text-base font-bold text-emerald-950">{order.orderNumber}</strong>.
         </p>
       </div>
@@ -75,11 +75,11 @@ export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewPr
               </div>
               <div className="flex items-center gap-2">
                 {getOrderStatusBadge(order.orderStatus)}
-                {getPaymentStatusBadge(order.paymentStatus)}
+                {(order.orderStatus !== 'DELIVERED' || !isAwaitingCod(order)) && getPaymentStatusBadge(order.paymentStatus)}
               </div>
             </div>
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 text-sm">
+            {order.shippingAddressLine1 && <div className="mt-4 grid gap-4 sm:grid-cols-2 text-sm">
               <div>
                 <span className="text-xs uppercase tracking-wider text-[var(--color-muted)]">Người nhận</span>
                 <div className="text-base font-semibold text-[var(--color-primary)]">{order.customerName}</div>
@@ -101,7 +101,7 @@ export function OrderDetailView({ order, justPlaced = false }: OrderDetailViewPr
                   <strong>Ghi chú:</strong> {order.orderNotes}
                 </div>
               )}
-            </div>
+            </div>}
           </div>
 
           {/* Bank Transfer Instructions Card */}

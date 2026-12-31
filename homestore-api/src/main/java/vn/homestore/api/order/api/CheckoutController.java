@@ -15,23 +15,30 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.cart.api.CartController;
 import vn.homestore.api.cart.api.CartResponse;
 import vn.homestore.api.cart.application.CartService;
+import vn.homestore.api.common.web.PublicRequestLimits;
 import vn.homestore.api.identity.domain.UserAccount;
 import vn.homestore.api.identity.infrastructure.UserAccountRepository;
 import vn.homestore.api.order.application.OrderService;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/checkout")
 public class CheckoutController {
+    private static final String CHECKOUT_SESSION = CheckoutController.class.getName();
 
     private final OrderService orderService;
     private final CartService cartService;
     private final UserAccountRepository userAccountRepository;
+    private final PublicRequestLimits limits;
 
     public CheckoutController(
-            OrderService orderService, CartService cartService, UserAccountRepository userAccountRepository) {
+            OrderService orderService, CartService cartService, UserAccountRepository userAccountRepository,
+            PublicRequestLimits limits) {
         this.orderService = orderService;
         this.cartService = cartService;
         this.userAccountRepository = userAccountRepository;
+        this.limits = limits;
     }
 
     @PostMapping
@@ -42,9 +49,21 @@ public class CheckoutController {
             HttpServletResponse httpResponse,
             Authentication authentication
     ) {
+        limits.use("checkout-network", httpRequest.getRemoteAddr(), 200);
         String sessionToken = resolveSessionToken(httpRequest);
         Long userId = resolveUserId(authentication);
-        return orderService.checkout(sessionToken, userId, request);
+        String checkoutSession = null;
+        if (userId == null && request.checkoutKey() != null) {
+            var session = httpRequest.getSession();
+            synchronized (session) {
+                checkoutSession = (String) session.getAttribute(CHECKOUT_SESSION);
+                if (checkoutSession == null) {
+                    checkoutSession = UUID.randomUUID().toString();
+                    session.setAttribute(CHECKOUT_SESSION, checkoutSession);
+                }
+            }
+        }
+        return orderService.checkout(sessionToken, userId, checkoutSession, request);
     }
 
     /** The item of "Mua ngay" at today's price, in the same shape as a cart. */

@@ -15,6 +15,14 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     Optional<UserAccount> findByEmail(String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM UserAccount a WHERE a.id = :id")
+    Optional<UserAccount> lockAccount(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM UserAccount a WHERE a.email = :email")
+    Optional<UserAccount> lockAccountByEmail(String email);
+
     boolean existsByEmail(String email);
 
     List<UserAccount> findAllByRoleInOrderByIdAsc(Collection<UserRole> roles);

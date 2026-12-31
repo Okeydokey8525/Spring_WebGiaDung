@@ -1,21 +1,24 @@
+import type { Shipment, ShipmentLine } from '../model/shipment';
 import { adminRequest } from '@/features/admin/request';
 import type {
   Order,
+  OrderSource,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
 } from '@/features/order/model/order';
 
-export type OrderTab = 'todo' | 'shipping' | 'done' | 'cancelled' | 'all';
+export type OrderTab = 'todo' | 'send' | 'shipping' | 'returning' | 'done' | 'cancelled' | 'all';
 
 /** Việc shop phải làm tiếp. REFUND: đơn hủy sau khi khách đã trả tiền. */
 export type OrderStage =
-  'CALL' | 'SEND' | 'REFUND' | 'SHIPPING' | 'DONE' | 'CANCELLED';
+  'CALL' | 'SEND' | 'REFUND' | 'SHIPPING' | 'RETURNING' | 'DONE' | 'CANCELLED';
 
 export interface OrderRow {
   id: number;
   orderNumber: string;
   stage: OrderStage;
+  source?: OrderSource;
   customerName: string;
   customerPhone: string;
   ward: string | null;
@@ -27,13 +30,14 @@ export interface OrderRow {
   createdAt: string;
   goods: string;
   imageUrl: string | null;
+  shipment: Shipment;
 }
 
 export interface OrderBoard {
   items: OrderRow[];
   total: number;
   counts: Record<
-    'call' | 'send' | 'refund' | 'shipping' | 'done' | 'cancelled',
+    'call' | 'send' | 'refund' | 'shipping' | 'returning' | 'done' | 'cancelled',
     number
   >;
 }
@@ -60,6 +64,33 @@ export function fetchOrderBoard(
 }
 
 export const fetchOrder = (id: number) => adminRequest<Order>(`/orders/${id}`);
+
+export const fetchShipment = (id: number) => adminRequest<Shipment>(`/orders/${id}/shipment`);
+
+export const saveShipments = (orders: ShipmentLine[], batch: string | null, allowUnpaidTransfer: boolean) =>
+  adminRequest<void>('/orders/shipments', { method: 'PUT', body: { orders, batch, allowUnpaidTransfer } });
+
+export interface PackingSlip {
+  id: number;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  address: string;
+  orderNotes: string | null;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  orderStatus: OrderStatus;
+  codAmount: number | null;
+  shipment: Shipment;
+  items: { productName: string; variantTitle: string; sku: string; quantity: number }[];
+}
+
+export const fetchPacking = (ids: string, batch: string) => {
+  const params = new URLSearchParams();
+  if (ids) params.set('ids', ids);
+  if (batch) params.set('batch', batch);
+  return adminRequest<{ orders: PackingSlip[]; cancelledCount: number }>('/orders/packing?' + params);
+};
 
 export const fetchPackageWeight = (id: number) =>
   adminRequest<PackageWeight>(`/orders/${id}/weight`);

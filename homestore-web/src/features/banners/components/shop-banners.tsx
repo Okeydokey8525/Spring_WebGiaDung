@@ -1,7 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { DISCOUNTS_HREF } from '@/features/catalog/model/product-filter';
-import { shortDate } from '@/lib/format-date';
 import { pictureAt } from '@/lib/picture-size';
 import { cn } from '@/lib/utils/cn';
 import type { PublicBanner } from '../data/public-banners';
@@ -22,16 +21,12 @@ function bannerHref({
 const srcSet = (url: string) =>
   url === pictureAt(url, 600)
     ? url
-    : `${pictureAt(url, 600)} 600w, ${pictureAt(url, 1200)} 1200w`;
+    : `${pictureAt(url, 200)} 200w, ${pictureAt(url, 600)} 600w, ${pictureAt(url, 1200)} 1200w`;
 
 const cardClass =
-  'group h-full overflow-hidden bg-[var(--color-brand)] text-white focus:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[var(--color-sun)]';
-
-const seeGoods = (
-  <span className="shrink-0 rounded-[var(--radius-control)] bg-[var(--color-sun)] px-4 py-2 font-bold text-[var(--color-brand-hover)] group-hover:bg-[#ffc71f]">
-    Xem hàng
-  </span>
-);
+  'group h-full overflow-hidden rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-white text-[var(--color-brand-hover)] focus:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-[var(--color-brand)]';
+const caption =
+  'grid h-[3.5rem] flex-none place-items-center px-3 py-1 text-center text-sm font-semibold leading-snug group-hover:underline sm:text-base';
 
 /**
  * Máy tính: banner lớn trượt ở giữa, banner đứng ở hai bên. Điện thoại: tất cả nằm chung một hàng để vuốt.
@@ -49,7 +44,6 @@ export function ShopBanners({ banners }: { banners: PublicBanner[] }) {
         wideImageUrl: banner.phoneImageUrl,
       }));
   const sides = hasMain ? banners.filter(({ place }) => place === 'SIDE') : [];
-  const isFull = sides.length === 0;
 
   return (
     <section
@@ -62,12 +56,7 @@ export function ShopBanners({ banners }: { banners: PublicBanner[] }) {
     >
       <BannerSlider>
         {large.map((banner, index) => (
-          <LargeBanner
-            key={banner.id}
-            banner={banner}
-            isFull={isFull}
-            isFirst={index === 0}
-          />
+          <LargeBanner key={banner.id} banner={banner} isFirst={index === 0} />
         ))}
         {sides.map((banner) => (
           <LargeBanner
@@ -91,12 +80,10 @@ export function ShopBanners({ banners }: { banners: PublicBanner[] }) {
 
 function LargeBanner({
   banner,
-  isFull = false,
   isFirst = false,
   className,
 }: {
   banner: PublicBanner;
-  isFull?: boolean;
   isFirst?: boolean;
   className?: string;
 }) {
@@ -104,13 +91,9 @@ function LargeBanner({
     <li className={cn('w-full shrink-0 snap-start', className)}>
       <Link
         href={bannerHref(banner)}
-        className={cn(
-          cardClass,
-          'grid grid-rows-[auto_1fr]',
-          isFull && 'lg:grid-cols-[1fr_2fr] lg:grid-rows-1'
-        )}
+        className={cn(cardClass, 'flex flex-col')}
       >
-        <picture className={cn('block', isFull && 'lg:order-2')}>
+        <picture className="block">
           <source
             media="(min-width: 640px)"
             srcSet={srcSet(banner.wideImageUrl)}
@@ -123,31 +106,11 @@ function LargeBanner({
             alt=""
             fetchPriority={isFirst ? 'high' : 'auto'}
             loading={isFirst ? 'eager' : 'lazy'}
-            className="aspect-[4/3] w-full object-cover sm:aspect-[5/2]"
+            className="aspect-[16/9] w-full object-cover sm:aspect-[5/2]"
           />
         </picture>
-        <span
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-x-5 gap-y-3 p-4',
-            isFull && 'lg:flex-col lg:items-start lg:justify-center lg:p-8'
-          )}
-        >
-          <span className="min-w-0 flex-[1_1_15rem] lg:flex-initial">
-            <span
-              className={cn(
-                'block text-balance break-words font-editorial text-[28px] font-extrabold leading-[1.06]',
-                isFull ? 'lg:text-[42px]' : 'lg:text-[34px]'
-              )}
-            >
-              {banner.title}
-            </span>
-            {banner.endsOn && (
-              <span className="mt-1 block">
-                Đến hết {shortDate(banner.endsOn)}
-              </span>
-            )}
-          </span>
-          {seeGoods}
+        <span className={caption}>
+          <span className="line-clamp-2">{banner.title}</span>
         </span>
       </Link>
     </li>
@@ -175,16 +138,15 @@ function SideBanner({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={pictureAt(banner.wideImageUrl, 600)}
+          srcSet={srcSet(banner.wideImageUrl)}
+          sizes="204px"
           alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover"
         />
       </span>
-      <span className="grid justify-items-start gap-3 p-4">
-        <span className="line-clamp-3 text-balance break-words font-editorial text-[23px] font-extrabold leading-[1.08]">
-          {banner.title}
-        </span>
-        {seeGoods}
+      <span className={caption}>
+        <span className="line-clamp-2">{banner.title}</span>
       </span>
     </Link>
   );

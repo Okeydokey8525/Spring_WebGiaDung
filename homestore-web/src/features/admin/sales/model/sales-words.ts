@@ -26,9 +26,9 @@ export function barTick(
 
 /** Tiền viết gọn cho trục: 500k, 1,5 tr. */
 export function compactMoney(amount: number): string {
-  if (amount >= 1_000_000)
+  if (Math.abs(amount) >= 1_000_000)
     return `${(amount / 1_000_000).toLocaleString('vi-VN')} tr`;
-  return amount >= 1000
+  return Math.abs(amount) >= 1000
     ? `${(amount / 1000).toLocaleString('vi-VN')}k`
     : String(amount);
 }

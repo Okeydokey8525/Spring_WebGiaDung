@@ -9,8 +9,7 @@ public enum OrderStatus {
     CANCELLED;
 
     /**
-     * Orders only move forward (steps may be skipped). DELIVERED and CANCELLED are final, which is what
-     * guarantees that cancelling returns stock at most once.
+     * Orders only move forward (steps may be skipped). DELIVERED and CANCELLED are final.
      */
     public boolean canTransitionTo(OrderStatus target) {
         if (target == this) {

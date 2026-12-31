@@ -85,14 +85,13 @@ export function TransferCard({
           />
           <a
             href={pictureToShare(target.qrImageUrl)}
-            download="ma-qr-gia-dung-tram-anh.jpg"
+            download={target.qrImageUrl.endsWith('.png') ? 'ma-qr-tram-ank.png' : 'ma-qr-tram-ank.jpg'}
             className={outline}
           >
             Lưu ảnh mã QR
           </a>
           <p className="max-w-sm text-center">
-            Lưu ảnh rồi mở app ngân hàng, chọn quét mã từ ảnh. Nhớ nhập đúng số
-            tiền và nội dung ở trên.
+            Quét mã bằng ứng dụng ngân hàng. Kiểm tra tên người nhận, số tiền và nội dung trước khi xác nhận.
           </p>
         </div>
       )}

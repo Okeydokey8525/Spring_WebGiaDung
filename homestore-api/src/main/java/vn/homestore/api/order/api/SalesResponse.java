@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Money here is the price of the goods: shipping fees go to the carrier. An order counts from the day it was placed,
- * once the shop has confirmed it, and stops counting if it is cancelled.
+ * Money here covers merchandise after discounts and excludes shipping. Confirmed orders count by order date,
+ * and recorded merchandise refunds count by completion date in shop time. Cancelled orders are excluded.
  *
  * @param to          last day included
  * @param previousTo  last day included in the period being compared
@@ -21,21 +21,28 @@ public record SalesResponse(
         LocalDate previousFrom,
         LocalDate previousTo,
         BigDecimal sales,
+        BigDecimal refunded,
+        BigDecimal netSales,
         BigDecimal notPaid,
         long orders,
         BigDecimal previousSales,
+        BigDecimal previousNetSales,
         long cancelled,
         Waiting waiting,
         boolean byMonth,
         List<Bar> bars,
-        List<BestSeller> bestSellers
+        List<BestSeller> bestSellers,
+        long totalProductViews,
+        List<ViewedProduct> mostViewed
 ) {
+    public record ViewedProduct(long id, String name, String slug, long views) {
+    }
 
     public record Waiting(long orders, BigDecimal amount) {
     }
 
     /** @param start first day of the bar */
-    public record Bar(LocalDate start, BigDecimal sales, long orders) {
+    public record Bar(LocalDate start, BigDecimal sales, BigDecimal refunded, BigDecimal netSales, long orders) {
     }
 
     /** @param left how many can still be sold, null when the goods were taken out of the shop */

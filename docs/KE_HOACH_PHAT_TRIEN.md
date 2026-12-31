@@ -1,4 +1,4 @@
-# Kế hoạch phát triển — Gia Dụng Trâm Anh
+# Kế hoạch phát triển — Gia Dụng Trâm Ank
 
 > Làm lần lượt từ trên xuống, xong giai đoạn nào kiểm tra giai đoạn đó. Không gắn ngày.
 > Mục tiêu gần nhất: có bản chạy được để cho chủ shop xem trực tiếp.
@@ -7,7 +7,8 @@
 
 | Việc | Quyết định |
 |---|---|
-| Tên | Gia Dụng Trâm Anh |
+| Tên | Gia Dụng Trâm Ank |
+| Mô hình bán hàng | Một cửa hàng bán nhiều ngành hàng. Chủ shop có thể phân quyền cho nhân viên cùng vận hành. |
 | Cơ sở dữ liệu | Giữ SQL Server. Đơn hàng, tồn kho, tiền cần transaction; đổi sang MongoDB phải viết lại gần hết phần lưu trữ |
 | Khách hàng | Phần lớn dùng điện thoại, ở quê ⇒ thiết kế cho điện thoại trước, chữ to, ít ô nhập, không bắt nhập email |
 | Kiểu trang chủ | "Làn đi chợ" (xanh lá, hồng, vàng, dải đan), chọn ngày 2026-12-23. Màu và chữ ở `THUONG_HIEU_VA_NOI_DUNG.md` |
@@ -32,7 +33,7 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 4. ✅ Trang danh sách: lọc, đếm, sắp xếp ở server; "Xem thêm" 12 món mỗi lần. Đã duyệt 2026-12-24.
 5. ✅ Tìm kiếm ở server: không dấu, từ đồng nghĩa ("mền" ra "chăn"), khoảng giá ("chảo dưới 300k"), gõ sai chữ.
    Thêm cặp từ ở `SearchTerm.SAME_GOODS`.
-6. Trang giao hàng và phí ship, đổi trả, bảo vệ thông tin khách: chờ chủ shop chốt nội dung rồi gắn vào chân trang.
+6. Giao hàng và đổi trả có mẫu điền tại `/admin/shop/policies`. Khi chủ shop công bố thì hiện ở chân trang và checkout. Nội dung bảo vệ thông tin khách đang chờ chủ shop chốt.
 7. ✅ Trang chi tiết: ảnh, giá, tồn, nút gọi và Zalo to, món liên quan, món vừa xem. Đã duyệt 2026-12-24.
 8. ✅ Tốc độ: tải dần khi cuộn, ảnh tải lên tự thu nhỏ thành 3 cỡ.
 
@@ -55,6 +56,25 @@ Xem `AI_CHANGELOG.md` ngày 2026-12-23.
 1. ✅ Bài viết, hẹn ngày đăng, hashtag và món tự tìm theo bài. Ảnh giữa bài và chuyên mục. Đã duyệt 2026-12-24.
 2. ✅ Đường dẫn chuẩn, dữ liệu có cấu trúc, sitemap, ảnh chia sẻ Facebook (chờ duyệt). Khi có tên miền: đặt
    `HOMESTORE_SITE_URL`, build lại, rồi gửi sitemap cho Google Search Console.
+
+## Giai đoạn 5 — Bán nhiều ngành hàng
+
+1. **Danh mục và tìm kiếm.** Đã có chọn nhiều thuộc tính, gợi ý món, tìm SKU và lịch sử trên thiết bị. Đã áp dụng chất liệu, kích thước và loại bếp cho Nồi, Chảo. Tiếp tục chuẩn hóa thông số các nhóm bán sau. Đo câu tìm có kết quả, mở sản phẩm và thêm giỏ để ưu tiên từ đồng nghĩa. Chỉ tổng hợp cụm từ phổ biến sau khi lọc chuỗi có khả năng chứa thông tin cá nhân.
+2. **Đăng hàng và nhập thêm.** Đã có dán bảng Excel, ghép ảnh, giá và tồn theo từng loại rồi tạo món ẩn. Phiếu nhập tra SKU, xem trước số lượng và cộng tồn có chống gửi trùng. Màn Kho theo SKU đã gợi ý lượng nhập từ số bán, ngày chờ hàng và tồn khả dụng. Chủ shop chốt số ở phiếu nhập. Có tra mã phiếu, xuất tồn và đổi giá theo lô.
+3. **Hộp thư và trang chủ.** Đã có trao đổi nhiều lượt, khay phản hồi cần xử lý, nháp trang chủ trên máy chủ theo tài khoản và mở lại bố cục từng công bố. Phân việc và hẹn giờ áp dụng trang chủ có thể bổ sung khi có nhu cầu.
+4. **SEO và Shopping.** Đã có sitemap, canonical, dữ liệu cấu trúc và nguồn XML cho Merchant Center. Khi vận hành public, xác minh tên miền trong Search Console và Merchant Center. Kiểm tra chính sách giao hàng, đổi trả, ảnh, mã định danh có thật và sự khớp giá, tồn trên trang đích. Ưu tiên trang danh mục có nhu cầu tìm rõ ràng; các bộ lọc tùy biến và câu tìm nội bộ không vào sitemap.
+5. **Số liệu.** Dùng bảng bán chạy theo ngày, 7 ngày và 30 ngày cùng lượt mở trang món để chọn hàng cần xem lại. Báo cáo nguồn truy cập, khách duy nhất và chuyển đổi theo kênh cần cấu hình công cụ đo trên tên miền thật. Số bấm, số bán và lượng tồn được trình bày riêng.
+6. **Sản phẩm được quan tâm và món đã lưu.** Ô tìm ưu tiên lượt mở từ kết quả tìm kiếm, sau đó đến lượt xem trong 7 ngày. Món yêu thích lưu trên trình duyệt. Sitemap sinh từ hàng đã công bố của cửa hàng.
+
+## Việc vận hành còn thiếu sau khi rà vai người bán
+
+1. **Giao và in đơn.** Đã có hãng giao, lưu mã vận đơn, phiếu A4 và bàn giao một lượt tối đa 30 đơn. Chủ shop nhập mã do hãng cấp. Kết nối tạo vận đơn và đồng bộ tiến trình với các hãng là bước riêng.
+2. **Đổi trả sau giao.** Chi tiết đơn đã giao có phiếu theo món và số lượng, kiểm hàng để cộng lại tồn đúng SKU, xuất SKU đổi và ghi số tiền shop đã hoàn từng phần. Shop thực hiện hoàn tiền và giao hàng đổi theo cách đang vận hành.
+3. **Đối soát.** Có bộ lọc đơn đã giao đang chờ tiền COD. Xác nhận giao hàng và nhập số tiền hãng chuyển là hai bước độc lập. Đối soát báo thiếu hoặc thừa, trừ tiền hoàn và xuất Excel. Shop ghi số tiền từ bảng kê hãng hoặc sao kê ngân hàng.
+4. **Mua hàng và kiểm kê.** Kho theo SKU đã có hồ sơ nhà cung cấp, giá nhập theo lô và phiếu kiểm có bước xem chênh lệch trước khi ghi tồn. Báo cáo biên lợi nhuận theo giá vốn là bước riêng.
+5. **Đơn ngoài website.** Đã có nút tạo đơn quản trị cho Điện thoại và Zalo. Đơn đã chốt phí giao vào Chờ gửi, trừ tồn theo SKU và vào báo cáo và đối soát. Khi mở bán cần kiểm tra khôi phục bản sao lưu.
+6. **Báo cáo doanh thu.** Số liệu hiển thị tiền hàng, tiền đã hoàn và doanh thu ròng theo kỳ. Tiền hàng tính theo ngày đặt, khoản hoàn tính theo ngày chốt phiếu. Cả ba số đã loại phí giao hàng.
+7. **Hàng hoàn do giao thất bại.** Đơn ở mục Hàng hoàn từ lúc shop báo giao thất bại tới khi hàng về và đã kiểm. Chỉ hàng còn bán được nhập lại theo SKU. Kết quả kiểm giữ riêng số hỏng và số thiếu.
 
 ## Phần máy tự làm
 
@@ -109,3 +129,12 @@ Sao lưu và thử khôi phục, giới hạn số lần tra cứu đơn, đặt
 ## Để sau
 
 Giảm giá theo giờ, mã giảm giá, mua nhiều giảm nhiều, tự đối soát chuyển khoản, chat, hiệu ứng theo mùa.
+
+## Các nhóm việc trong bản local theo góp ý
+
+1. **Trang chủ và danh mục.** Ba banner giữa, hai ảnh bên cạnh, ảnh cho nhóm Dụng cụ và tên Trâm Ank. Kiểm tra chỉnh danh mục con tại trang Danh mục.
+2. **Danh sách hàng.** Cột lọc theo danh mục, giá, hãng, còn hàng, giảm giá và phân trang theo số. Thử cả điện thoại và máy tính.
+3. **Tin tức, tài khoản, chân trang.** Ba bài mẫu có mục lục. Kiểm tra bố cục bài nổi bật, bài liên quan, đăng ký và ghi nhớ đăng nhập khách hàng.
+4. **Giỏ và đặt hàng.** Chọn một phần giỏ, lưu ghim giao hàng, hiển thị khối đơn bám khi cuộn trên máy tính. QR hiện sau khi shop nhận đơn và báo phí, khi đã cấu hình thông tin nhận tiền.
+5. **Tương tác và gợi ý.** Hỏi đáp, đánh giá, gửi tin cho shop và duyệt/trả lời trong quản trị. So gợi ý từ giỏ với các món tương tự. Hàng cũ ở trạng thái ẩn.
+6. **Việc cần chốt tiếp.** Thử quét QR thật do chủ shop cấp. Tạo mã theo đơn và tự đối soát cần chọn dịch vụ thanh toán. Hoàn thiện dữ liệu hàng thật, trang chính sách và khôi phục bản sao lưu trước khi mở bán.

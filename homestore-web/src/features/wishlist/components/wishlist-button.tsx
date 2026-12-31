@@ -29,6 +29,7 @@ export function WishlistButton({
     <button
       type="button"
       aria-label={active ? 'Xóa khỏi yêu thích' : 'Thêm vào yêu thích'}
+      aria-pressed={active}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

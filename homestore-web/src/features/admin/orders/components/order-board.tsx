@@ -21,6 +21,9 @@ import {
   type OrderStage,
   type OrderTab,
 } from '../data/order-board-api';
+import { manualSourceLabel } from '../data/manual-order-api';
+import { ShippingQueue } from './shipping-queue';
+import { carrierLabel } from '../model/shipment';
 import { callHref, formatOrderTime, waitingTime } from '../model/order-words';
 
 /** Mục "Cần làm" tải nhiều hơn: đơn chờ gửi nằm dưới đơn chờ gọi, không được khuất sau nút "Xem thêm". */
@@ -36,7 +39,13 @@ const tabs: {
     key: 'todo',
     label: 'Cần làm',
     empty: 'Không còn đơn nào phải làm.',
-    count: ({ call, send, refund }) => call + send + refund,
+    count: ({ call, send, returning, refund }) => call + send + returning + refund,
+  },
+  {
+    key: 'send',
+    label: 'Chờ gửi',
+    empty: 'Chưa có đơn chờ gửi.',
+    count: ({ send }) => send,
   },
   {
     key: 'shipping',
@@ -45,8 +54,14 @@ const tabs: {
     count: ({ shipping }) => shipping,
   },
   {
+    key: 'returning',
+    label: 'Hàng hoàn',
+    empty: 'Không có hàng hoàn đang chờ nhận hoặc kiểm.',
+    count: ({ returning }) => returning,
+  },
+  {
     key: 'done',
-    label: 'Đã xong',
+    label: 'Đã giao',
     empty: 'Chưa có đơn nào giao xong.',
     count: ({ done }) => done,
   },
@@ -69,7 +84,8 @@ const stageNames: Record<OrderStage, string> = {
   SEND: 'Chờ gửi hàng',
   REFUND: 'Phải trả lại tiền',
   SHIPPING: 'Đang giao',
-  DONE: 'Đã xong',
+  RETURNING: 'Hàng hoàn cần xử lý',
+  DONE: 'Đã giao',
   CANCELLED: 'Đã hủy',
 };
 
@@ -80,6 +96,7 @@ const todoGroups: {
 }[] = [
   { stage: 'CALL', title: 'Gọi cho khách', count: ({ call }) => call },
   { stage: 'SEND', title: 'Gói và gửi hàng', count: ({ send }) => send },
+  { stage: 'RETURNING', title: 'Nhận và kiểm hàng hoàn', count: ({ returning }) => returning },
   { stage: 'REFUND', title: 'Trả lại tiền', count: ({ refund }) => refund },
 ];
 
@@ -94,7 +111,12 @@ function moneyText(row: OrderRow): string {
   const total = formatVND(row.totalAmount);
   if (row.stage === 'CALL' && !row.shippingFeeConfirmed)
     return `${total}, chưa tính ship`;
-  if (row.stage === 'CANCELLED') return total;
+  if (row.stage === 'CANCELLED' || row.stage === 'RETURNING') return total;
+  if (row.stage === 'DONE' && row.paymentMethod === 'COD') {
+    if (row.paymentStatus === 'PAID') return `${total}, đã nhận tiền COD`;
+    if (row.paymentStatus === 'REFUNDED') return `${total}, đã hoàn tiền`;
+    return `${total}, chờ tiền COD`;
+  }
   if (row.paymentStatus === 'PAID') return `${total}, khách đã trả`;
   if (row.stage === 'DONE') return `${total}, chưa thu tiền`;
   return row.paymentMethod === 'BANK_TRANSFER'
@@ -105,7 +127,8 @@ function moneyText(row: OrderRow): string {
 export function OrderBoard({ tab, query }: { tab: OrderTab; query: string }) {
   const router = useRouter();
   const pageSize = pageSizeOf(tab);
-  const [board, setBoard] = useState<Board | null>(null);
+  const [loaded, setBoard] = useState<{ tab: OrderTab; query: string; data: Board } | null>(null);
+  const board = loaded?.tab === tab && loaded.query === query ? loaded.data : null;
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const typing = useRef<number | undefined>(undefined);
@@ -113,7 +136,7 @@ export function OrderBoard({ tab, query }: { tab: OrderTab; query: string }) {
 
   const show = (next: Board) => {
     shownRows.current = next.items.length;
-    setBoard(next);
+    setBoard({ tab, query, data: next });
     setError('');
   };
   const showError = (cause: unknown) =>
@@ -183,15 +206,15 @@ export function OrderBoard({ tab, query }: { tab: OrderTab; query: string }) {
       <input
         type="search"
         aria-label="Tìm đơn"
-        placeholder="Tên, số điện thoại hoặc mã đơn"
+        placeholder="Tên, số điện thoại, mã đơn hoặc vận đơn"
         defaultValue={query}
         onChange={(event) => {
           const next = event.target.value.trim();
           window.clearTimeout(typing.current);
-          // Tìm thì tìm trong mọi đơn: khách gọi tới, chưa biết đơn đang ở bước nào.
+          // Khi đóng gói, giữ tìm kiếm trong danh sách chờ gửi.
           typing.current = window.setTimeout(
             () =>
-              router.replace(boardHref(next ? 'all' : 'todo', next), {
+              router.replace(boardHref(tab === 'send' ? 'send' : next ? 'all' : 'todo', next), {
                 scroll: false,
               }),
             350
@@ -227,6 +250,13 @@ export function OrderBoard({ tab, query }: { tab: OrderTab; query: string }) {
         ))}
       </nav>
 
+      {tab === 'done' && (
+        <Link href="/admin/orders/reconciliation?awaitingCod=true"
+          className={`mt-3 inline-flex min-h-11 items-center font-medium text-[var(--color-brand)] underline ${focusRing}`}>
+          Đối soát các đơn đã giao chờ tiền COD
+        </Link>
+      )}
+
       {error && (
         <div role="alert" className={`${errorBox} mt-3`}>
           {error}
@@ -256,7 +286,11 @@ export function OrderBoard({ tab, query }: { tab: OrderTab; query: string }) {
 
       {board && tab === 'todo' && <GroupLinks counts={board.counts} />}
 
-      {board &&
+      {board && tab === 'send' && <ShippingQueue key={query} rows={board.items} refresh={async () => {
+        try { show(await load()); } catch (cause) { showError(cause); }
+      }} />}
+
+      {board && tab !== 'send' &&
         board.items.length > 0 &&
         (tab === 'todo' ? (
           todoGroups.map(({ stage, title, count }) => {
@@ -337,6 +371,11 @@ export function OrderRows({
                 <span className="block text-[15px] text-[var(--color-muted)]">
                   {[row.ward, row.province].filter(Boolean).join(', ')}
                 </span>
+                {row.source && row.source !== 'WEB' && (
+                  <span className="text-sm font-semibold text-[var(--color-brand)]">
+                    {manualSourceLabel[row.source]}
+                  </span>
+                )}
               </span>
               <span className="line-clamp-2 break-words">{row.goods}</span>
               <span className="text-[15px]">
@@ -344,6 +383,11 @@ export function OrderRows({
                 {showStage && (
                   <span className="block font-bold text-[var(--color-brand)]">
                     {stageNames[row.stage]}
+                  </span>
+                )}
+                {row.shipment.carrier && (
+                  <span className="block break-words text-[var(--color-muted)]">
+                    {carrierLabel(row.shipment)}{row.shipment.trackingCode && ' · ' + row.shipment.trackingCode}
                   </span>
                 )}
                 <TimeText row={row} />

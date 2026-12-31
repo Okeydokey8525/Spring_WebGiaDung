@@ -1,6 +1,7 @@
 package vn.homestore.api.catalog.product.application;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /** Every field except {@code sort} may be null, which means "do not filter by this". */
 public record ProductFilter(
@@ -11,6 +12,8 @@ public record ProductFilter(
         BigDecimal maxPrice,
         boolean inStockOnly,
         boolean discountedOnly,
-        ProductSort sort
+        ProductSort sort,
+        List<Long> attributeValues,
+        boolean includeFacets
 ) {
 }

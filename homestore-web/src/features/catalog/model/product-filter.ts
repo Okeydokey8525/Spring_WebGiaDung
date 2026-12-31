@@ -1,7 +1,7 @@
 import type { PublicCategoryTreeItem } from './public-product';
 
 export const PRODUCTS_PER_PAGE = 12;
-const MAX_PAGE = 50;
+const MAX_PAGE = Math.floor(2_147_483_647 / PRODUCTS_PER_PAGE);
 
 export const PRICE_RANGES = [
   { key: 'den-50', label: 'Đến 50.000 đ', max: 50_000 },
@@ -24,6 +24,9 @@ export const PRICE_RANGES = [
 export const SORT_OPTIONS = [
   { key: 'default', label: 'Mới nhất' },
   { key: 'best-selling', label: 'Bán chạy' },
+  { key: 'views-day', label: 'Xem nhiều hôm nay' },
+  { key: 'views-week', label: 'Xem nhiều 7 ngày' },
+  { key: 'views-month', label: 'Xem nhiều 30 ngày' },
   { key: 'discount', label: 'Giảm nhiều nhất' },
   { key: 'price-asc', label: 'Giá thấp trước' },
   { key: 'price-desc', label: 'Giá cao trước' },
@@ -38,12 +41,15 @@ export interface ProductFilter {
   q: string;
   category: string | null;
   brand: string | null;
+  attributes: number[];
   price: PriceRangeKey | null;
+  minPrice: number | null;
+  maxPrice: number | null;
   inStock: boolean;
   /** Chỉ món đang giảm giá. */
   sale: boolean;
   sort: SortKey;
-  /** Số lần đã bấm "Xem thêm", cộng 1. */
+  /** Số trang hiện tại, bắt đầu từ 1. */
   page: number;
 }
 
@@ -55,12 +61,28 @@ export function parseProductFilter(params: SearchParams): ProductFilter {
     return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
   };
   const page = Number.parseInt(text('page'), 10);
+  const priceAmount = (key: string) => {
+    const value = text(key);
+    return /^\d{1,12}$/.test(value) ? Number(value) : null;
+  };
+  const minPrice = priceAmount('min');
+  const maxPrice = priceAmount('max');
+  const validRange =
+    minPrice === null || maxPrice === null || minPrice <= maxPrice;
+  const attributes = [params.attribute ?? []]
+    .flat()
+    .filter((id) => /^\d{1,15}$/.test(id))
+    .map(Number)
+    .filter((id) => id > 0);
 
   return {
     q: text('q'),
     category: text('category') || null,
     brand: text('brand') || null,
+    attributes: [...new Set(attributes)].slice(0, 24).sort((a, b) => a - b),
     price: PRICE_RANGES.find(({ key }) => key === text('price'))?.key ?? null,
+    minPrice: validRange ? minPrice : null,
+    maxPrice: validRange ? maxPrice : null,
     inStock: text('stock') === '1',
     sale: text('sale') === '1',
     sort:
@@ -79,7 +101,10 @@ export function productsHref(
   if (next.q) params.set('q', next.q);
   if (next.category) params.set('category', next.category);
   if (next.brand) params.set('brand', next.brand);
+  next.attributes.forEach((id) => params.append('attribute', String(id)));
   if (next.price) params.set('price', next.price);
+  if (next.minPrice !== null) params.set('min', String(next.minPrice));
+  if (next.maxPrice !== null) params.set('max', String(next.maxPrice));
   if (next.inStock) params.set('stock', '1');
   if (next.sale) params.set('sale', '1');
   if (next.sort !== 'default') params.set('sort', next.sort);

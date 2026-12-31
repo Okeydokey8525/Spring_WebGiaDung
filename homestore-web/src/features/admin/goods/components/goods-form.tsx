@@ -534,6 +534,11 @@ function PriceAndQuantity({ kind, index, errors, onChange }: KindPartProps) {
   const quantityId = `loai-${index}-so-luong`;
   return (
     <div className="grid grid-cols-[1.35fr_1fr] items-start gap-3">
+      {kind.sku && (
+        <p className="col-span-2 text-sm text-[var(--color-muted)]">
+          SKU <code className="select-all break-all font-semibold">{kind.sku}</code>
+        </p>
+      )}
       <PriceField
         id={`loai-${index}-gia`}
         label="Giá bán"

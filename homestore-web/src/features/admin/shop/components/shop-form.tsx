@@ -8,17 +8,18 @@ import {
   mainButton,
   outlineButton,
 } from '@/features/admin/goods/components/styles';
-import { uploadPhoto } from '@/features/admin/goods/data/goods-api';
-import { preparePhoto } from '@/features/admin/goods/data/prepare-photo';
 import { AdminError } from '@/features/admin/request';
+import type { ShopFooter } from '@/lib/config/shop';
 import {
   type SaveShop,
   saveShopSettings,
   type ShopSettings,
+  uploadTransferQr,
 } from '../data/shop-api';
 import { QrSlot } from './qr-slot';
+import { FooterFields, defaultFooter } from './footer-fields';
 
-type Words = Omit<SaveShop, 'transferQrUrl' | 'promises'>;
+type Words = Omit<SaveShop, 'transferQrUrl' | 'promises' | 'footer'>;
 
 const wordsOf = (shop: ShopSettings): Words => ({
   phone: shop.phone,
@@ -48,7 +49,14 @@ export function ShopForm({
   onSaved: (shop: ShopSettings) => void;
 }) {
   const [words, setWords] = useState(() => wordsOf(shop));
+  const [footer, setFooter] = useState<ShopFooter>(() => shop.footer ?? defaultFooter);
   const [qr, setQr] = useState(() => pictureOf(shop));
+  const [paymentPassword, setPaymentPassword] = useState('');
+  const editingPayment = qr?.file !== undefined ||
+    (qr?.url ?? null) !== shop.transferQrUrl ||
+    (words.bankName?.trim() || null) !== shop.bankName ||
+    (words.bankAccountNumber?.trim() || null) !== shop.bankAccountNumber ||
+    (words.bankAccountName?.trim() || null) !== shop.bankAccountName;
   const [promises, setPromises] = useState(() => shop.promises.join('\n'));
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean }>();
@@ -93,18 +101,26 @@ export function ShopForm({
     setIsBusy(true);
     setMessage(undefined);
     try {
+      if (editingPayment && !paymentPassword) {
+        throw new AdminError('Nhập mật khẩu hiện tại để xác nhận thay đổi thông tin nhận tiền.');
+      }
       let transferQrUrl = qr?.url ?? null;
       if (qr?.file) {
-        transferQrUrl = await uploadPhoto(await preparePhoto(qr.file));
+        transferQrUrl = (await uploadTransferQr(qr.file)).url;
         // Lưu chữ mà lỗi thì lần sau khỏi gửi lại ảnh.
-        setQr({ src: transferQrUrl, url: transferQrUrl, position: 50 });
+        setQr({ src: qr.src, url: transferQrUrl, position: 50 });
       }
       const saved = await saveShopSettings({
         ...words,
+        footer,
         transferQrUrl,
+        paymentPassword: editingPayment ? paymentPassword : undefined,
         promises: promises.split('\n').filter((line) => line.trim()),
       });
       setWords(wordsOf(saved));
+      setFooter(saved.footer ?? defaultFooter);
+      setQr(pictureOf(saved));
+      setPaymentPassword('');
       setPromises(saved.promises.join('\n'));
       onSaved(saved);
       setMessage({ text: 'Đã lưu. Khách mở web là thấy.', isError: false });
@@ -184,7 +200,18 @@ export function ShopForm({
         </Field>
       </section>
 
-      <section className="grid gap-5">
+      <section id="chan-trang" className="grid scroll-mt-6 gap-5">
+        <div>
+          <h2 className={heading}>Chân trang và liên hệ trong thư</h2>
+          <p className="mt-1">Chân trang dùng số điện thoại, địa chỉ, Zalo và giờ bán đã nhập ở trên.</p>
+        </div>
+        <FooterFields footer={footer} onChange={(updated) => {
+          setMessage(undefined);
+          setFooter(updated);
+        }} />
+      </section>
+
+      <section id="nhan-chuyen-khoan" className="grid scroll-mt-6 gap-5">
         <div>
           <h2 className={heading}>Nhận chuyển khoản</h2>
           <p className="mt-1">
@@ -208,6 +235,13 @@ export function ShopForm({
         {field('bankName', 'Ngân hàng', 60)}
         {field('bankAccountNumber', 'Số tài khoản', 30)}
         {field('bankAccountName', 'Tên chủ tài khoản', 100)}
+        {editingPayment && (
+          <Field id="shop-confirm-payment" label="Xác nhận mật khẩu chủ shop">
+            <input id="shop-confirm-payment" type="password" autoComplete="current-password"
+              maxLength={72} className={inputBox} value={paymentPassword}
+              onChange={(event) => setPaymentPassword(event.target.value)} />
+          </Field>
+        )}
       </section>
 
       <div className="thanh-mua fixed inset-x-0 bottom-0 z-30 border-t-2 border-[var(--color-brand-soft)] bg-white pb-[env(safe-area-inset-bottom)] lg:left-[17rem]">

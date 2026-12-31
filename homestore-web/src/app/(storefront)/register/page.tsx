@@ -5,15 +5,16 @@ import { AuthShell } from '@/components/auth/auth-shell';
 
 export const metadata: Metadata = {
   title: 'Đăng ký',
-  description: 'Tạo tài khoản Gia Dụng Trâm Anh.',
+  description: 'Tạo tài khoản Gia Dụng Trâm Ank.',
 };
 
 export default function RegisterPage() {
   return (
     <AuthShell
       eyebrow="Tạo tài khoản"
-      title="Một tài khoản cho việc mua sắm của bạn"
-      description="Tạo tài khoản để chuẩn bị cho các tính năng theo dõi đơn hàng, lưu địa chỉ và đồng bộ danh sách yêu thích."
+      title="Mua sắm cùng Trâm Ank"
+      description="Tạo tài khoản để theo dõi các đơn hàng đã đặt."
+      picture="/anh-banner/khan-bong-tram-ank.jpg"
       footer={
         <p>
           Đã có tài khoản?
@@ -31,7 +32,8 @@ export default function RegisterPage() {
           Đăng ký
         </h2>
         <p className="mt-2 text-sm leading-6 text-[var(--color-muted)]">
-          Tạo tài khoản khách hàng Gia Dụng Trâm Anh bằng email và mật khẩu của bạn.
+          Tạo tài khoản khách hàng Gia Dụng Trâm Ank bằng email và mật khẩu của
+          bạn.
         </p>
       </div>
 

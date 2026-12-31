@@ -20,14 +20,20 @@ export function GoodsCard({
   position,
   headingLevel: Heading = 'h2',
   isWide = false,
+  fromSearch = false,
 }: {
   product: PublicProductSummary;
   position: number;
   headingLevel?: 'h2' | 'h3';
   /** Hàng chỉ có vài món nên thẻ rộng ra, ảnh bớt cao. */
   isWide?: boolean;
+  fromSearch?: boolean;
 }) {
-  const href = `/products/${product.slug}`;
+  const variants = product.matchingVariantIds;
+  const params = new URLSearchParams();
+  if (variants?.[0]) params.set('loai', String(variants[0]));
+  if (fromSearch) params.set('from', 'search');
+  const href = `/products/${product.slug}${params.size ? '?' + params : ''}`;
   const range = product.priceRange;
   const isSoldOut = product.inStock === false;
   const canBuy = !isSoldOut && Boolean(range && range.minPrice > 0);
@@ -118,7 +124,7 @@ export function GoodsCard({
 
       <div className="mt-auto px-2.5 pb-2.5 max-[379px]:px-1.5 max-[379px]:pb-1.5 lg:px-3 lg:pb-3">
         {canBuy ? (
-          <BuyButtons slug={product.slug} productName={product.name} />
+          <BuyButtons slug={product.slug} productName={product.name} variantIds={variants} detailsHref={href} />
         ) : (
           <Link
             href={href}

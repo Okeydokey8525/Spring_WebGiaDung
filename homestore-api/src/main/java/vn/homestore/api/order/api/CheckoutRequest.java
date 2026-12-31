@@ -7,10 +7,12 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import vn.homestore.api.order.domain.PaymentMethod;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record CheckoutRequest(
         @NotBlank(message = "Vui lòng nhập họ tên người nhận")
@@ -55,8 +57,21 @@ public record CheckoutRequest(
 
         /* "Mua ngay": the order holds only this item and the cart stays as it is. Null: buy what is in the cart. */
         @Valid
-        BuyNow buyNow
+        BuyNow buyNow,
+
+        @Size(min = 1, max = 500, message = "Chọn từ 1 đến 500 dòng hàng.")
+        List<@NotNull @Positive Long> cartItemIds,
+
+        @Valid DeliveryPoint deliveryPoint
 ) {
+
+    public CheckoutRequest(String customerName, String customerEmail, String customerPhone,
+                           String shippingAddressLine1, String shippingWard, String shippingDistrict,
+                           String shippingProvince, String orderNotes, PaymentMethod paymentMethod,
+                           String checkoutKey, BigDecimal expectedSubtotal, BuyNow buyNow) {
+        this(customerName, customerEmail, customerPhone, shippingAddressLine1, shippingWard, shippingDistrict,
+                shippingProvince, orderNotes, paymentMethod, checkoutKey, expectedSubtotal, buyNow, null, null);
+    }
 
     public record BuyNow(
             @NotNull(message = "Chưa chọn món để mua")

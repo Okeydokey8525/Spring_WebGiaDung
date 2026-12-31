@@ -7,7 +7,7 @@ import { formatStartingPrice } from '@/lib/format-currency';
 import { shortDate } from '@/lib/format-date';
 import { pictureAt } from '@/lib/picture-size';
 import type { News } from '../data/public-articles';
-import { type ArticleSummary, newsHref, TOPICS } from '../model/article';
+import { type ArticleSummary, type NewsViewPeriod, NEWS_VIEW_PERIODS, newsHref, TOPICS } from '../model/article';
 import { ArticleRows } from './article-rows';
 
 const focusRing =
@@ -20,13 +20,17 @@ const sideHeading =
 /** Trang tin khi khách chưa lọc gì. Phần nào máy chủ báo chưa đủ bài thì không hiện. */
 export function NewsFront({
   news,
+  ranked,
+  rank,
   pages,
 }: {
   news: News;
+  ranked: ArticleSummary[] | null;
+  rank: NewsViewPeriod;
   /** Các nút sang trang, đứng ngay dưới danh sách bài mới. */
   pages: React.ReactNode;
 }) {
-  const { hotTopics, featured, mostViewed, latest, popular, products, blocks } =
+  const { hotTopics, featured, latest, popular, products, blocks } =
     news;
 
   return (
@@ -42,7 +46,7 @@ export function NewsFront({
               >
                 <Link
                   href={newsHref({ tag })}
-                  className={`group block overflow-hidden rounded-[var(--radius-surface)] bg-[var(--color-brand-soft)] hover:bg-[var(--color-sun)] ${focusRing}`}
+                  className={`group relative block overflow-hidden rounded-[var(--radius-surface)] bg-[var(--color-brand-soft)] ${focusRing}`}
                 >
                   {imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -61,7 +65,7 @@ export function NewsFront({
                       #
                     </span>
                   )}
-                  <span className="block px-3 py-2.5">
+                  <span className="absolute inset-x-0 bottom-0 block bg-gradient-to-t from-black/85 to-black/25 px-3 pb-2 pt-5 text-white">
                     <span className="block break-words font-bold leading-snug">
                       #{tag}
                     </span>
@@ -76,16 +80,22 @@ export function NewsFront({
 
       {featured.length > 0 && <Featured articles={featured} />}
 
-      {mostViewed.length > 0 && (
-        <section>
-          <h2 className={heading}>Xem nhiều gần đây</h2>
-          <GoodsRail label="Bài xem nhiều gần đây">
-            {mostViewed.map((article) => (
-              <ArticleTile key={article.slug} article={article} />
+      <section id="bai-doc-nhieu" className="scroll-mt-24">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className={heading}>Bài đọc nhiều</h2>
+          <nav aria-label="Kỳ xếp hạng tin tức" className="flex flex-wrap gap-2">
+            {NEWS_VIEW_PERIODS.map(({ value, label }) => (
+              <Link key={value} href={`/news?rank=${value}#bai-doc-nhieu`} aria-current={rank === value ? 'page' : undefined}
+                className={`rounded-lg px-3 py-2 font-medium ${rank === value ? 'bg-[var(--color-brand)] text-white' : 'bg-[var(--color-brand-soft)]'}`}>
+                {label}
+              </Link>
             ))}
-          </GoodsRail>
-        </section>
-      )}
+          </nav>
+        </div>
+        {ranked?.length ? <GoodsRail label="Bài đọc nhiều trong kỳ">
+          {ranked.map((article) => <ArticleTile key={article.slug} article={article} />)}
+        </GoodsRail> : <p>{ranked ? 'Chưa có lượt đọc trong kỳ này.' : 'Chưa tải được xếp hạng.'}</p>}
+      </section>
 
       {latest.length > 0 && (
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -145,16 +155,20 @@ function Featured({
     >
       <Link
         href={`/news/${main.slug}`}
-        className={`group block rounded-[var(--radius-surface)] ${focusRing}`}
+        className={`group relative flex flex-col justify-end overflow-hidden rounded-[var(--radius-surface)] bg-[var(--color-brand-hover)] ${focusRing}`}
       >
         <Cover article={main} size={1200} isFirst />
-        <h2 className="mt-4 text-balance break-words font-editorial text-[29px] font-extrabold leading-[1.12] text-[var(--color-brand)] group-hover:underline lg:text-[40px]">
-          {main.title}
-        </h2>
-        <p className="mt-2 line-clamp-3 max-w-[68ch] break-words text-lg">
-          {main.summary}
-        </p>
-        <Meta article={main} />
+        <div className="bg-[var(--color-brand-hover)] p-4 text-white sm:p-6">
+          <p className="text-sm text-white/85">
+            {TOPICS[main.topic]} · {shortDate(main.publishedOn)}
+          </p>
+          <h2 className="mt-2 text-balance break-words text-xl font-bold leading-tight group-hover:underline lg:text-3xl">
+            {main.title}
+          </h2>
+          <p className="mt-2 line-clamp-2 max-w-[68ch] break-words">
+            {main.summary}
+          </p>
+        </div>
       </Link>
       {others.length > 0 && (
         <ul className="grid content-start gap-5 lg:gap-6">
@@ -177,6 +191,42 @@ function Featured({
         </ul>
       )}
     </section>
+  );
+}
+
+export function RelatedStories({
+  articles: [main, ...others],
+}: {
+  articles: ArticleSummary[];
+}) {
+  if (!main) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div>
+        <ArticleTile article={main} />
+        <p className="mt-2 line-clamp-3 text-sm text-[var(--color-muted)]">
+          {main.summary}
+        </p>
+      </div>
+      <ul className="divide-y divide-[var(--color-border)]">
+        {others.map((article) => (
+          <li key={article.slug}>
+            <Link
+              href={`/news/${article.slug}`}
+              className={`group grid min-h-16 grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-2 py-2 lg:gap-3 ${focusRing}`}
+            >
+              <Cover article={article} size={600} />
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-sm font-semibold text-[var(--color-brand-hover)] group-hover:underline">
+                  {article.title}
+                </span>
+                <Meta article={article} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -239,7 +289,7 @@ function Meta({
   );
 }
 
-function Mentioned({ products }: { products: PublicProductSummary[] }) {
+export function Mentioned({ products }: { products: PublicProductSummary[] }) {
   return (
     <section>
       <h2 className={sideHeading}>Món đang được nhắc tới</h2>
@@ -284,7 +334,7 @@ function Mentioned({ products }: { products: PublicProductSummary[] }) {
   );
 }
 
-function Popular({ articles }: { articles: ArticleSummary[] }) {
+export function Popular({ articles }: { articles: ArticleSummary[] }) {
   return (
     <section>
       <h2 className={sideHeading}>Đọc nhiều nhất</h2>

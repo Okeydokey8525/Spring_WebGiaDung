@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -98,6 +99,222 @@ class GoodsIntegrationTests {
 
         create(form("  chảo chống dính ", kind(null, null, 90_000, 3))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("Shop đã có món")));
+    }
+
+    @Test
+    void shouldImportCookwareKindsAndApplyEachReceiptSkuOnce() throws Exception {
+        Long pans = categoryRepository.findBySlug("chao")
+                .orElseGet(() -> categoryRepository.saveAndFlush(new Category("Chảo", "chao"))).getId();
+        String smallPhoto = upload(picture(300, 300, "jpg"));
+        String largePhoto = upload(picture(300, 400, "png"));
+        Map<String, Object> small = kind(null, "24 cm", 150_000, 5);
+        small.putAll(Map.of("sku", "IMPORT-PAN-24", "diameterCm", 24, "images", List.of(smallPhoto)));
+        Map<String, Object> large = kind(null, "28 cm", 250_000, 0);
+        large.putAll(Map.of("sku", "IMPORT-PAN-28", "diameterCm", 28, "images", List.of(largePhoto)));
+        Map<String, Object> data = form("Chảo thử phiếu nhập", small, large);
+        data.put("categoryId", pans);
+        data.put("images", List.of(smallPhoto, largePhoto));
+        data.put("specs", List.of(Map.of("name", "Chất liệu", "value", "Gang"),
+                Map.of("name", "Dùng bếp", "value", "Bếp ga, Bếp từ")));
+
+        String created = body(create(data).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kinds[*].sku", contains("IMPORT-PAN-24", "IMPORT-PAN-28")))
+                .andExpect(jsonPath("$.kinds[0].images[0]").value(smallPhoto))
+                .andExpect(jsonPath("$.kinds[1].images[0]").value(largePhoto))
+                .andExpect(jsonPath("$.kinds[1].price").value(250_000)));
+        String filters = body(mockMvc.perform(get("/api/v1/products").param("category", "chao")
+                        .param("includeFacets", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.facets[?(@.value == '28 cm')].attributeName", contains("Kích thước")))
+                .andExpect(jsonPath("$.facets[?(@.value == 'Bếp từ')].attributeName", contains("Loại bếp"))));
+        List<Integer> sizeOptions = JsonPath.read(filters, "$.facets[?(@.value == '28 cm')].valueId");
+        String diameter = sizeOptions.get(0).toString();
+        mockMvc.perform(get("/api/v1/products").param("category", "chao").param("attribute", diameter)
+                        .param("inStock", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[?(@.slug == 'chao-thu-phieu-nhap')]").isEmpty());
+
+        mockMvc.perform(get("/api/v1/admin/goods/receipts/sku").param("sku", "IMPORT-PAN-28"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.quantity").value(0));
+        String receipt = """
+                {"receiptCode":"PN-001","sku":"IMPORT-PAN-28","quantity":6}
+                """;
+        mockMvc.perform(post("/api/v1/admin/goods/receipts").contentType(MediaType.APPLICATION_JSON).content(receipt))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/admin/goods/receipts").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(receipt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.quantityAfter").value(6))
+                .andExpect(jsonPath("$.alreadyReceived").value(false));
+        mockMvc.perform(post("/api/v1/admin/goods/receipts").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(receipt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.alreadyReceived").value(true));
+        mockMvc.perform(post("/api/v1/admin/goods/receipts").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(receipt.replace("quantity\":6", "quantity\":7")))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/admin/goods/{id}", id(created))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kinds[0].quantity").value(5)).andExpect(jsonPath("$.kinds[1].quantity").value(6))
+                .andExpect(jsonPath("$.kinds[1].price").value(250_000))
+                .andExpect(jsonPath("$.kinds[1].images[0]").value(largePhoto));
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse/receipts").param("q", "PN-001"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].before").value(0))
+                .andExpect(jsonPath("$[0].added").value(6)).andExpect(jsonPath("$[0].after").value(6));
+        mockMvc.perform(get("/api/v1/products").param("category", "chao").param("attribute", diameter)
+                        .param("inStock", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.slug == 'chao-thu-phieu-nhap')].slug", contains("chao-thu-phieu-nhap")));
+    }
+
+    @Test
+    void shouldLoadSkuStockAndRejectStalePriceImports() throws Exception {
+        Map<String, Object> kind = kind(null, "Nhỏ", 20_000, 4);
+        kind.put("sku", "QZ-WAREHOUSE-24");
+        String product = body(create(form("Nồi kiểm tra kho", kind)));
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse").param("q", "QZ-WAREHOUSE-24"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].available").value(4));
+        mockMvc.perform(get("/api/v1/admin/goods/google"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.offers").isArray());
+
+        String change = """
+                {"rows":[{"sku":"QZ-WAREHOUSE-24","expected":20000,"price":30000}]}
+                """;
+        mockMvc.perform(put("/api/v1/admin/goods/warehouse/prices").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put("/api/v1/admin/goods/warehouse/prices").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/admin/goods/{id}", id(product)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.kinds[0].price").value(30_000))
+                .andExpect(jsonPath("$.kinds[0].quantity").value(4));
+    }
+
+    @Test
+    @WithMockUser(authorities = {"ROLE_STAFF", "PART_GOODS"})
+    void shouldTrackSupplierAndUnitCostByBatchWithoutReceivingTwice() throws Exception {
+        Map<String, Object> first = kind(null, "Nhỏ", 90_000, 4);
+        first.put("sku", "PURCHASE-GOODS-A");
+        Map<String, Object> second = kind(null, "Lớn", 110_000, 6);
+        second.put("sku", "PURCHASE-GOODS-B");
+        long goodsId = id(body(create(form("Nồi nhập theo lô", first, second)).andExpect(status().isCreated())));
+        String initial = """
+                {"name":"Kho gia dụng mẫu","phone":"0901234567","email":"kho@example.com","active":true}
+                """;
+        long supplier = json.readTree(body(postWarehouse("suppliers", initial).andExpect(status().isCreated())))
+                .get("id").asLong();
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse/suppliers").param("q", "gia dung"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].phone").value("0901234567"));
+
+        String batch = """
+                {"receiptCode":"LOT-TEST-01","supplierId":%d,"rows":[
+                   {"sku":"PURCHASE-GOODS-A","quantity":2,"unitCost":42000},
+                   {"sku":"PURCHASE-GOODS-B","quantity":3,"unitCost":56000}
+                ]}
+                """.formatted(supplier);
+        postWarehouse("receipt-batches", batch.replace("PURCHASE-GOODS-B", "MISSING-GOODS"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/admin/goods/receipts/sku").param("sku", "PURCHASE-GOODS-A"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.quantity").value(4));
+        postWarehouse("receipt-batches", batch).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCost").value(252_000))
+                .andExpect(jsonPath("$.supplierName").value("Kho gia dụng mẫu"))
+                .andExpect(jsonPath("$.alreadyReceived").value(false));
+        postWarehouse("receipt-batches", batch).andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadyReceived").value(true));
+        postWarehouse("receipt-batches", batch.replace("42000", "44000")).andExpect(status().isConflict());
+        String next = batch.replace("LOT-TEST-01", "LOT-TEST-02").replace("42000", "44000");
+        postWarehouse("receipt-batches", next).andExpect(status().isOk()).andExpect(jsonPath("$.totalCost").value(256_000));
+
+        mockMvc.perform(put("/api/v1/admin/goods/warehouse/suppliers/{id}", supplier).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(initial.replace("Kho gia dụng mẫu", "Kho gia dụng mới").replace("true", "false")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        postWarehouse("receipt-batches", batch.replace("LOT-TEST-01", "LOT-TEST-03")).andExpect(status().isConflict());
+        postWarehouse("receipt-batches", batch).andExpect(status().isOk()).andExpect(jsonPath("$.alreadyReceived").value(true));
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse/receipts").param("q", "LOT-TEST-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.sku == 'PURCHASE-GOODS-A')].supplierName", contains("Kho gia dụng mẫu")));
+        var history = json.readTree(body(mockMvc.perform(get("/api/v1/admin/goods/warehouse/receipts")
+                .param("q", "PURCHASE-GOODS-A")).andExpect(status().isOk())));
+        assertThat(history).hasSize(2);
+        Map<String, Integer> costs = new HashMap<>();
+        for (var row : history) {
+            costs.put(row.get("code").asText(), row.get("unitCost").asInt());
+            assertThat(row.get("lineCost").asInt()).isEqualTo(2 * row.get("unitCost").asInt());
+        }
+        assertThat(costs).containsExactlyInAnyOrderEntriesOf(Map.of("LOT-TEST-01", 42_000, "LOT-TEST-02", 44_000));
+        mockMvc.perform(get("/api/v1/admin/goods/{id}", goodsId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kinds[0].quantity").value(8)).andExpect(jsonPath("$.kinds[0].price").value(90_000))
+                .andExpect(jsonPath("$.kinds[1].quantity").value(12));
+    }
+
+    @Test
+    void shouldPreviewStockCountAndRejectAStaleOrReservedCountBeforeWriting() throws Exception {
+        Map<String, Object> first = kind(null, "Nhỏ", 60_000, 8);
+        first.put("sku", "COUNT-GOODS-A");
+        Map<String, Object> second = kind(null, "Lớn", 80_000, 6);
+        second.put("sku", "COUNT-GOODS-B");
+        String created = body(create(form("Chảo kiểm kho", first, second)).andExpect(status().isCreated()));
+        long firstVariant = json.readTree(created).get("kinds").get(0).get("id").asLong();
+        long secondVariant = json.readTree(created).get("kinds").get(1).get("id").asLong();
+        inventoryService.reserveStock(secondVariant, 2);
+        entityManager.flush();
+        entityManager.clear();
+        String input = """
+                {"rows":[{"sku":"COUNT-GOODS-A","counted":11},{"sku":"COUNT-GOODS-B","counted":4}]}
+                """;
+        String firstPreview = body(postWarehouse("stock-counts/preview", input).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].difference").value(3)).andExpect(jsonPath("$[1].difference").value(-2))
+                .andExpect(jsonPath("$[1].reserved").value(2)));
+        mockMvc.perform(get("/api/v1/admin/goods/receipts/sku").param("sku", "COUNT-GOODS-A"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.quantity").value(8));
+
+        inventoryService.adjustStock(secondVariant, new AdjustStockRequest(2));
+        entityManager.flush();
+        entityManager.clear();
+        postWarehouse("stock-counts", confirmation(UUID.randomUUID(), firstPreview)).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/admin/goods/receipts/sku").param("sku", "COUNT-GOODS-A"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.quantity").value(8));
+        String blocked = body(postWarehouse("stock-counts/preview", input.replace("\"counted\":4", "\"counted\":1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[1].canConfirm").value(false)));
+        postWarehouse("stock-counts", confirmation(UUID.randomUUID(), blocked)).andExpect(status().isConflict());
+
+        String current = body(postWarehouse("stock-counts/preview", input).andExpect(status().isOk()));
+        UUID code = UUID.randomUUID();
+        String request = confirmation(code, current);
+        postWarehouse("stock-counts", request).andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadyConfirmed").value(false));
+        postWarehouse("stock-counts", request).andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadyConfirmed").value(true));
+        postWarehouse("stock-counts", request.replace("Đếm lại kho", "Ghi khác")).andExpect(status().isConflict());
+        assertThat(inventoryService.getInventoryByVariantId(firstVariant).quantityOnHand()).isEqualTo(11);
+        assertThat(inventoryService.getInventoryByVariantId(secondVariant).quantityOnHand()).isEqualTo(4);
+        assertThat(inventoryService.getInventoryByVariantId(secondVariant).reservedQuantity()).isEqualTo(2);
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse/stock-counts").param("q", code.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].difference").value(3)).andExpect(jsonPath("$[1].difference").value(-4));
+    }
+
+    @Test
+    @WithMockUser(authorities = {"ROLE_STAFF", "PART_ORDERS"})
+    void shouldKeepPurchasesAndCountsWithinGoodsPermission() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse/suppliers")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/goods/warehouse/stock-counts")).andExpect(status().isForbidden());
+        postWarehouse("receipt-batches", "{}").andExpect(status().isForbidden());
+        postWarehouse("stock-counts/preview", "{}").andExpect(status().isForbidden());
+    }
+
+    private String confirmation(UUID code, String preview) {
+        var rows = json.createArrayNode();
+        for (var item : json.readTree(preview)) {
+            var row = rows.addObject();
+            for (String key : List.of("sku", "before", "counted", "reserved", "inventoryUpdatedAt")) {
+                row.set(key, item.get(key));
+            }
+        }
+        return json.createObjectNode().put("countCode", code.toString()).put("note", "Đếm lại kho")
+                .set("rows", rows).toString();
+    }
+
+    private ResultActions postWarehouse(String subpath, String value) throws Exception {
+        return mockMvc.perform(post("/api/v1/admin/goods/warehouse/" + subpath).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(value));
     }
 
     @Test

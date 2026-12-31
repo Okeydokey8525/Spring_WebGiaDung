@@ -1,4 +1,14 @@
-export const SHOP_NAME = 'Gia Dụng Trâm Anh';
+export const SHOP_NAME = 'Gia Dụng Trâm Ank';
+
+export interface ShopFooter {
+  tagline: string | null;
+  supportEmail: string | null;
+  facebookUrl: string | null;
+  exploreTitle: string | null;
+  helpTitle: string | null;
+  contactTitle: string | null;
+  links: { label: string; url: string }[];
+}
 
 export interface ShopContact {
   /** Link `tel:` của nút Gọi shop; null khi shop chưa cho số. */
@@ -11,6 +21,7 @@ export interface ShopContact {
 
 /** Thông tin chủ shop đã điền ở trang quản trị. Chỗ nào null thì web bỏ trống, không thay bằng số tạm. */
 export interface ShopInfo {
+  footer?: ShopFooter | null;
   phone: string | null;
   zalo: string | null;
   messengerUrl: string | null;

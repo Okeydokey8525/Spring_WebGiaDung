@@ -27,9 +27,10 @@ export function OrderLookup({ orderNumber = '' }: { orderNumber?: string }) {
 
     (async () => {
       const recentPhone = getRecentOrderPhone(orderNumber);
-      const found = recentPhone
+      const owned = await fetchOrderByOrderNumber(orderNumber);
+      const found = owned ?? (recentPhone
         ? await lookupOrder(orderNumber, recentPhone).catch(() => null)
-        : await fetchOrderByOrderNumber(orderNumber);
+        : null);
       if (!isCurrent) return;
       setOrder(found);
       setJustPlaced(recentPhone !== null);

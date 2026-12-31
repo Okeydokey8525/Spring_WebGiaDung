@@ -1,6 +1,7 @@
 package vn.homestore.api.content.article.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,6 +53,13 @@ public class AdminArticleController {
     public ArticleResponse update(@PathVariable Long id, @Valid @RequestBody SaveArticleRequest request) {
         return articleService.update(id, request, LocalDate.now());
     }
+
+    @PutMapping("/{id}/visibility")
+    public ArticleResponse updateVisibility(@PathVariable Long id, @Valid @RequestBody Visibility request) {
+        return articleService.updateVisibility(id, request.hidden(), LocalDate.now());
+    }
+
+    public record Visibility(@NotNull Boolean hidden) {}
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

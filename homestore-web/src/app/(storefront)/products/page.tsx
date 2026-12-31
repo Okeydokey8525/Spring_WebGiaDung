@@ -1,5 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { Breadcrumb } from '@/components/layout/breadcrumb';
 import { Container } from '@/components/ui';
 import { CatalogBanner } from '@/features/catalog/components/catalog-banner';
@@ -8,9 +10,10 @@ import {
   CatalogFilters,
   FilterChip,
 } from '@/features/catalog/components/catalog-filters';
+import { SearchMetrics } from '@/features/catalog/components/search-metrics';
 import { CatalogGrid } from '@/features/catalog/components/catalog-grid';
 import { FilterPanel } from '@/features/catalog/components/filter-panel';
-import { LoadMore } from '@/features/catalog/components/load-more';
+import { ProductPages } from '@/features/catalog/components/product-pages';
 import { SortSelect } from '@/features/catalog/components/sort-select';
 import {
   fetchPublicBrands,
@@ -19,7 +22,6 @@ import {
 } from '@/features/catalog/data/catalog-api';
 import {
   categoryHref,
-  DISCOUNTS_HREF,
   findCategoryPath,
   parseProductFilter,
   productsHref,
@@ -46,14 +48,19 @@ export async function generateMetadata({
     await fetchPublicCategories(),
     filter.category
   ).at(-1);
-  if (category)
-    return pageInfo({
-      title: category.name,
-      path: categoryHref(category.slug),
-    });
-  return filter.sale
-    ? pageInfo({ title: REDUCED_GOODS, path: DISCOUNTS_HREF })
-    : pageInfo({ title: ALL_GOODS, path: '/products' });
+  const salePage = filter.sale && !filter.category;
+  const isCustom =
+    Boolean(filter.brand || filter.price || filter.inStock) ||
+    filter.attributes.length > 0 || filter.minPrice !== null || filter.maxPrice !== null ||
+    (filter.sale && !salePage) || (filter.sort !== 'default' && !(salePage && filter.sort === 'discount')) ||
+    Boolean(filter.category && !category);
+  const title = category?.name ?? (salePage ? REDUCED_GOODS : ALL_GOODS);
+  if (isCustom) return { title, robots: { index: false } };
+  return pageInfo({
+    title: filter.page > 1 ? `${title} · Trang ${filter.page}` : title,
+    description: category?.description ?? undefined,
+    path: productsHref(filter, { page: filter.page, sort: salePage ? 'discount' : 'default' }),
+  });
 }
 
 export default async function ProductsPage({
@@ -66,21 +73,27 @@ export default async function ProductsPage({
     fetchPublicBrands(),
     fetchShopContact(),
   ]);
+  if (result && filter.page > Math.max(1, result.totalPages)) {
+    redirect(productsHref(filter, { page: Math.max(1, result.totalPages) }));
+  }
 
   const path = findCategoryPath(categories, filter.category);
   const category = path.at(-1);
   const total = result?.total ?? 0;
   const note = total > 0 ? readingNote(result?.reading) : '';
   const narrowedBy = [
-    filter.price,
+    filter.price || filter.minPrice !== null || filter.maxPrice !== null,
     filter.brand,
     filter.inStock,
     filter.sale,
-  ].filter(Boolean).length;
+  ].filter(Boolean).length + filter.attributes.length;
   const isSalePage = filter.sale && !filter.q && !category;
   const withoutNarrowing = productsHref(filter, {
     price: null,
+    minPrice: null,
+    maxPrice: null,
     brand: null,
+    attributes: [],
     inStock: false,
     sale: false,
   });
@@ -94,6 +107,8 @@ export default async function ProductsPage({
 
   return (
     <Container className="pb-12 pt-1.5 lg:pb-16 lg:pt-4">
+      {filter.q && result && <SearchMetrics term={filter.q} found={result.total > 0} count={!narrowedBy && !category && filter.page === 1}
+        slugs={result.items.map(({ slug }) => slug)} />}
       <Breadcrumb
         links={[
           { href: '/', label: 'Trang chủ' },
@@ -122,13 +137,13 @@ export default async function ProductsPage({
 
       {note && <p className="mt-2 max-w-[60ch] text-lg">{note}</p>}
 
-      {!filter.q && chips.length > 1 && (
+      {!filter.q && group && chips.length > 0 && (
         <nav aria-label="Danh mục" className="mt-4">
           <ul className="flex flex-wrap gap-2">
             {group && (
               <li>
                 <FilterChip
-                  href={productsHref(filter, { category: group.slug })}
+                  href={productsHref(filter, { category: group.slug, attributes: [] })}
                   isActive={filter.category === group.slug}
                 >
                   Tất cả
@@ -138,7 +153,7 @@ export default async function ProductsPage({
             {chips.map((chip) => (
               <li key={chip.id}>
                 <FilterChip
-                  href={productsHref(filter, { category: chip.slug })}
+                  href={productsHref(filter, { category: chip.slug, attributes: [] })}
                   isActive={filter.category === chip.slug}
                 >
                   {chip.name}
@@ -155,75 +170,125 @@ export default async function ProductsPage({
         </nav>
       )}
 
-      {result && (
-        <>
-          <div className="mt-5 hidden border-t-2 border-[var(--color-brand-soft)] pt-5 lg:block">
-            <CatalogFilters filter={filter} brands={brands} />
-          </div>
-
-          <div className="mb-5 mt-5 flex items-center justify-between gap-3">
-            <p className="font-medium" role="status">
-              {total} món
-            </p>
-            <div className="flex min-w-0 gap-2">
-              <div className="lg:hidden">
-                <FilterPanel activeCount={narrowedBy} total={total}>
-                  <CatalogFilters filter={filter} brands={brands} />
-                </FilterPanel>
-              </div>
-              <SortSelect filter={filter} />
+      <div
+        className={
+          result
+            ? 'mt-6 grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]'
+            : undefined
+        }
+      >
+        {result && (
+          <aside
+            aria-label="Bộ lọc sản phẩm"
+            className="hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 lg:sticky lg:top-28 lg:block lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3">
+              <h2 className="text-lg font-bold text-[var(--color-brand)]">
+                Bộ lọc
+              </h2>
+              {narrowedBy > 0 && (
+                <Link
+                  href={withoutNarrowing}
+                  scroll={false}
+                  className="py-2 text-sm underline"
+                >
+                  Bỏ lọc
+                </Link>
+              )}
             </div>
-          </div>
-        </>
-      )}
+            <CatalogFilters
+              filter={filter}
+              brands={brands}
+              categories={categories}
+              facets={result.facets}
+            />
+          </aside>
+        )}
+        <div className="min-w-0">
+          {result && (
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <p className="font-medium" role="status">
+                {total} món
+              </p>
+              <div className="flex min-w-0 gap-2">
+                <div className="lg:hidden">
+                  <FilterPanel activeCount={narrowedBy} total={total}>
+                    <CatalogFilters
+                      filter={filter}
+                      brands={brands}
+                      categories={categories}
+                      facets={result.facets}
+                    />
+                  </FilterPanel>
+                </div>
+                <SortSelect filter={filter} />
+              </div>
+            </div>
+          )}
 
-      {!result ? (
-        <div className="mt-5">
-          <CatalogEmptyState
-            title="Chưa tải được danh sách món"
-            hint="Đợi một chút rồi tải lại. Nếu vẫn không được thì mạng hoặc máy chủ của shop đang trục trặc."
-            action={{
-              href: productsHref(filter, { page: filter.page }),
-              label: 'Tải lại',
-            }}
-            contact={contact}
-          />
+          {result && filter.attributes.length > 0 && (
+            <ul aria-label="Thuộc tính đã chọn" className="mb-4 flex flex-wrap gap-2">
+              {filter.attributes.map((id) => {
+                const attribute = result.facets.find(({ valueId }) => valueId === id);
+                return (
+                  <li key={id}>
+                    <FilterChip
+                      href={productsHref(filter, { attributes: filter.attributes.filter((item) => item !== id) })}
+                      isActive
+                    >
+                      {attribute ? `${attribute.attributeName}: ${attribute.value}` : 'Thuộc tính đã chọn'} ×
+                    </FilterChip>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {!result ? (
+            <div className="mt-5">
+              <CatalogEmptyState
+                title="Chưa tải được danh sách món"
+                hint="Đợi một chút rồi tải lại. Nếu vẫn không được thì mạng hoặc máy chủ của shop đang trục trặc."
+                action={{
+                  href: productsHref(filter, { page: filter.page }),
+                  label: 'Tải lại',
+                }}
+                contact={contact}
+              />
+            </div>
+          ) : result.items.length > 0 ? (
+            <>
+              <CatalogGrid items={result.items} fromSearch={Boolean(filter.q)} />
+              <ProductPages filter={filter} total={result.totalPages} />
+            </>
+          ) : isSalePage && narrowedBy === 1 ? (
+            <CatalogEmptyState
+              title="Hôm nay chưa có món nào giảm giá"
+              hint="Khi shop có đợt giảm giá mới, các món sẽ hiện ở đây."
+              action={{ href: '/products', label: 'Xem tất cả các món' }}
+              contact={contact}
+            />
+          ) : narrowedBy > 0 ? (
+            <CatalogEmptyState
+              title="Không có món nào khớp bộ lọc"
+              hint="Bỏ bớt điều kiện lọc để xem thêm món."
+              action={{ href: withoutNarrowing, label: 'Bỏ bộ lọc' }}
+              contact={contact}
+            />
+          ) : (
+            <CatalogEmptyState
+              title={filter.q ? 'Chưa thấy món này' : 'Chỗ này chưa có món nào'}
+              hint={
+                filter.q
+                  ? 'Thử gõ ngắn hơn, ví dụ “chăn” hoặc “chảo dưới 200k”, hoặc xem hết hàng trong shop.'
+                  : 'Shop chưa đăng món nào ở đây. Mời bạn xem các món khác.'
+              }
+              action={{ href: '/products', label: 'Xem tất cả các món' }}
+              contact={contact}
+            />
+          )}
         </div>
-      ) : result.items.length > 0 ? (
-        <>
-          <CatalogGrid items={result.items} />
-          <LoadMore
-            href={productsHref(filter, { page: filter.page + 1 })}
-            shown={result.items.length}
-            total={total}
-          />
-        </>
-      ) : isSalePage && narrowedBy === 1 ? (
-        <CatalogEmptyState
-          title="Hôm nay chưa có món nào giảm giá"
-          hint="Khi shop có đợt giảm giá mới, các món sẽ hiện ở đây."
-          action={{ href: '/products', label: 'Xem tất cả các món' }}
-          contact={contact}
-        />
-      ) : narrowedBy > 0 ? (
-        <CatalogEmptyState
-          title="Không có món nào khớp bộ lọc"
-          hint="Bỏ bớt lựa chọn giá, hãng hoặc còn hàng thì sẽ thấy nhiều món hơn."
-          action={{ href: withoutNarrowing, label: 'Bỏ bộ lọc' }}
-          contact={contact}
-        />
-      ) : (
-        <CatalogEmptyState
-          title={filter.q ? 'Chưa thấy món này' : 'Chỗ này chưa có món nào'}
-          hint={
-            filter.q
-              ? 'Thử gõ ngắn hơn, ví dụ “chăn” hoặc “chảo dưới 200k”, hoặc xem hết hàng trong shop.'
-              : 'Shop chưa đăng món nào ở đây. Mời bạn xem các món khác.'
-          }
-          action={{ href: '/products', label: 'Xem tất cả các món' }}
-          contact={contact}
-        />
-      )}
+      </div>
     </Container>
   );
 }

@@ -13,6 +13,7 @@ interface AccountShellProps {
 
 export function AccountShell({ children, user }: AccountShellProps) {
   const isAdmin = worksForShop(user);
+  const initial = user.fullName.normalize('NFC').match(/\p{L}/u)?.[0].toLocaleUpperCase('vi-VN') ?? '?';
 
   return (
     <Section className="relative overflow-hidden bg-[var(--color-canvas)] py-10 lg:py-14">
@@ -53,12 +54,15 @@ export function AccountShell({ children, user }: AccountShellProps) {
                   </span>
                 )}
               </div>
-              <p className="mt-2 break-words font-semibold text-[var(--color-primary)]">
-                {user.fullName}
-              </p>
-              <p className="mt-1 break-all text-xs leading-5 text-[var(--color-muted)]">
-                {user.email}
-              </p>
+              <div className="mt-3 flex items-center gap-3">
+                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--color-brand-hover)] font-bold text-white">
+                  {initial}
+                </span>
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-[var(--color-primary)]">{user.fullName}</p>
+                  <p className="mt-1 break-all text-xs leading-5 text-[var(--color-muted)]">{user.email}</p>
+                </div>
+              </div>
 
               {isAdmin && (
                 <Link

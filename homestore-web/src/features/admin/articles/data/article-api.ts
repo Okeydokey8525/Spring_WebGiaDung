@@ -12,6 +12,8 @@ export interface SaveArticle {
   tags: string[];
   /** Khách đọc được từ ngày này. */
   publishedOn: string;
+  productIds: number[] | null;
+  hidden?: boolean;
 }
 
 export interface Article extends SaveArticle {
@@ -19,6 +21,7 @@ export interface Article extends SaveArticle {
   slug: string;
   topic: ArticleTopic;
   isWaiting: boolean;
+  hidden: boolean;
 }
 
 export interface ArticlePage {

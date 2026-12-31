@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import type { Cart } from '../model/cart';
+import { recordSearchAdd } from '@/features/catalog/data/search-metrics';
 import * as cartApi from '../data/cart-api';
 
 interface CartContextType {
@@ -47,6 +48,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       const updatedCart = await cartApi.addToCart({ variantId, quantity });
       setCart(updatedCart);
+      const added = updatedCart.items.find((item) => item.variantId === variantId);
+      if (added) recordSearchAdd(added.productSlug);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Lỗi khi thêm vào giỏ hàng';
       setError(msg);

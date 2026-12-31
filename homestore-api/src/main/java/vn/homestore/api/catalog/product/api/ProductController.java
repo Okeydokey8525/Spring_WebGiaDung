@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.catalog.product.application.ProductFilter;
 import vn.homestore.api.catalog.product.application.ProductSort;
 import vn.homestore.api.catalog.product.application.PublicProductService;
+import vn.homestore.api.common.error.InvalidRequestException;
+import vn.homestore.api.common.web.PublicRequestLimits;
+import vn.homestore.api.common.web.ViewWindow;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -22,9 +24,11 @@ import java.util.List;
 public class ProductController {
 
     private final PublicProductService publicProductService;
+    private final PublicRequestLimits limits;
 
-    public ProductController(PublicProductService publicProductService) {
+    public ProductController(PublicProductService publicProductService, PublicRequestLimits limits) {
         this.publicProductService = publicProductService;
+        this.limits = limits;
     }
 
     @GetMapping
@@ -36,12 +40,19 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(defaultValue = "false") boolean inStock,
             @RequestParam(defaultValue = "false") boolean discounted,
+            @RequestParam(name = "attribute", required = false) List<Long> attributeValues,
+            @RequestParam(defaultValue = "false") boolean includeFacets,
             @RequestParam(defaultValue = "default") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size
     ) {
+        List<Long> values = attributeValues == null ? List.of() : attributeValues;
+        if (values.size() > 24 || values.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new InvalidRequestException("Choose up to 24 valid attribute values");
+        }
         ProductFilter filter = new ProductFilter(
-                query, category, brand, minPrice, maxPrice, inStock, discounted, ProductSort.fromKey(sort));
+                query, category, brand, minPrice, maxPrice, inStock, discounted, ProductSort.fromKey(sort),
+                values.stream().distinct().toList(), includeFacets);
         return publicProductService.listActiveProducts(filter, page, size);
     }
 
@@ -53,9 +64,12 @@ public class ProductController {
     /** Sent by the browser, so search engines reading the page are not counted. The owner checking a page is not either. */
     @PostMapping("/{slug}/views")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void countView(@PathVariable String slug, HttpServletRequest request) {
-        if (!request.isUserInRole("ADMIN")) {
-            publicProductService.countView(slug, LocalDate.now());
+    public void countView(@PathVariable String slug,
+                          @RequestParam(defaultValue = "false") boolean fromSearch,
+                          HttpServletRequest request) {
+        limits.use("product-view-network", request.getRemoteAddr(), 360);
+        if (!request.isUserInRole("ADMIN") && !request.isUserInRole("STAFF")) {
+            publicProductService.countView(slug, ViewWindow.today(), fromSearch);
         }
     }
 

@@ -10,6 +10,7 @@ import vn.homestore.api.content.article.domain.Article;
 import vn.homestore.api.content.article.domain.ArticleTopic;
 import vn.homestore.api.content.article.infrastructure.ArticleRankRepository;
 import vn.homestore.api.content.article.infrastructure.ArticleRepository;
+import vn.homestore.api.common.web.ViewWindow;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -62,6 +63,10 @@ public class NewsService {
                 latest.stream().map(ArticleService::toSummary).toList(), newest.getTotalPages(),
                 articleService.summaries(popular), articleService.productsIn(newest.getContent(), PRODUCTS),
                 blocks(today, shown));
+    }
+
+    public List<PublicArticleSummaryResponse> top(LocalDate today, ViewWindow window) {
+        return articleService.summaries(rankRepository.findTop(window.firstDay(today), today, MOST_VIEWED));
     }
 
     private List<NewsResponse.HotTopic> hotTopics(LocalDate today) {

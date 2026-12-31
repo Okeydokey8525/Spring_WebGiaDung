@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import type { Order, OrderStatus, PaymentStatus } from '@/features/order/model/order';
 import { fetchMyOrders } from '@/features/order/data/order-api';
+import { isAwaitingCod } from '@/features/order/model/order-format';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
 
@@ -124,7 +125,7 @@ export function CustomerOrdersView() {
 
               <div className="flex items-center gap-2">
                 {getOrderStatusBadge(order.orderStatus)}
-                {getPaymentStatusBadge(order.paymentStatus)}
+                {(order.orderStatus !== 'DELIVERED' || !isAwaitingCod(order)) && getPaymentStatusBadge(order.paymentStatus)}
               </div>
             </div>
 

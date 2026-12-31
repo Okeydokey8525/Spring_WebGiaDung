@@ -17,11 +17,13 @@ import vn.homestore.api.catalog.productattribute.domain.ProductAttributeValue;
 import vn.homestore.api.catalog.productattribute.infrastructure.ProductAttributeRepository;
 import vn.homestore.api.catalog.productattribute.infrastructure.ProductAttributeValueRepository;
 import vn.homestore.api.catalog.variant.infrastructure.VariantAttributeValueRepository;
+import vn.homestore.api.catalog.variant.domain.VariantAttributeValue;
 import vn.homestore.api.common.error.InvalidRequestException;
 import vn.homestore.api.common.error.ResourceNotFoundException;
 import vn.homestore.api.common.text.SlugNormalizer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -142,7 +144,11 @@ public class SpecService {
             }
             line.setSortOrder(saved.size() - 1);
             line = productAttributeRepository.saveAndFlush(line);
-            write(line, texts.get(line.getId()), tidy(spec.value()));
+            String text = tidy(spec.value());
+            List<String> values = "dung-bep".equals(attribute.getSlug())
+                    ? Arrays.stream(text.split("[,;|]")).map(String::strip).filter(value -> !value.isEmpty()).distinct().toList()
+                    : List.of(text);
+            write(line, texts.get(line.getId()), values);
         }
 
         List<ProductAttribute> removed = remaining.values().stream()
@@ -152,12 +158,34 @@ public class SpecService {
         productAttributeRepository.deleteAllInBatch(removed);
     }
 
-    private void write(ProductAttribute line, String current, String text) {
-        if (text.equals(current)) {
+    private void write(ProductAttribute line, String current, List<String> values) {
+        if (values.isEmpty()) throw new InvalidRequestException("Thông số phải có chữ.");
+        if (String.join(", ", values).equals(current)
+                && valuesOf(List.of(line)).size() == values.size()) {
             return;
         }
         productValueRepository.deleteAllInBatch(valuesOf(List.of(line)));
-        productValueRepository.save(new ProductAttributeValue(line.getId(), valueOf(line.getAttributeId(), text), 0));
+        Set<Long> ids = new LinkedHashSet<>();
+        for (String value : values) ids.add(valueOf(line.getAttributeId(), value));
+        int position = 0;
+        for (Long id : ids) productValueRepository.save(new ProductAttributeValue(line.getId(), id, position++));
+    }
+
+    void assignDiameters(Long productId, Map<Long, Integer> diameters) {
+        if (diameters.isEmpty()) return;
+        Attribute diameter = attributeNamed("Đường kính");
+        ProductAttribute line = productAttributeRepository.findAllByProductIdOrderBySortOrderAscAttributeIdAsc(productId)
+                .stream().filter(spec -> diameter.getId().equals(spec.getAttributeId())).findFirst()
+                .orElseGet(() -> productAttributeRepository.saveAndFlush(new ProductAttribute(productId, diameter.getId(), 1)));
+        Set<Long> values = valuesOf(List.of(line)).stream()
+                .map(ProductAttributeValue::getAttributeValueId).collect(Collectors.toCollection(LinkedHashSet::new));
+        for (var entry : diameters.entrySet()) {
+            Long id = valueOf(diameter.getId(), entry.getValue() + " cm");
+            if (values.add(id)) {
+                productValueRepository.save(new ProductAttributeValue(line.getId(), id, values.size() - 1));
+            }
+            variantValueRepository.save(new VariantAttributeValue(entry.getKey(), line.getId(), id));
+        }
     }
 
     private boolean tellsKindsApart(ProductAttribute line) {

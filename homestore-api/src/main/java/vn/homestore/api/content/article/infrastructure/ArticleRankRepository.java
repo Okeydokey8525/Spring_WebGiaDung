@@ -22,7 +22,7 @@ public class ArticleRankRepository {
                 SELECT SUM(v.views) AS ever, SUM(CASE WHEN v.viewed_on > :recent THEN v.views END) AS recent
                 FROM dbo.article_views v WHERE v.article_id = a.id
             ) seen
-            WHERE a.published_on <= :today AND a.id NOT IN (:shown)
+            WHERE a.is_hidden = 0 AND a.published_on <= :today AND a.id NOT IN (:shown)
             """;
 
     public record HotTag(String name, long articles) {
@@ -42,7 +42,7 @@ public class ArticleRankRepository {
     public void count(String slug, LocalDate day) {
         jdbc.update("""
                 MERGE dbo.article_views WITH (HOLDLOCK) AS counted
-                USING (SELECT id FROM dbo.articles WHERE slug = :slug AND published_on <= :day) AS article
+                USING (SELECT id FROM dbo.articles WHERE slug = :slug AND is_hidden = 0 AND published_on <= :day) AS article
                 ON counted.article_id = article.id AND counted.viewed_on = :day
                 WHEN MATCHED THEN UPDATE SET views = counted.views + 1
                 WHEN NOT MATCHED THEN INSERT (article_id, viewed_on, views) VALUES (article.id, :day, 1);
@@ -71,6 +71,17 @@ public class ArticleRankRepository {
                 today, List.of(), limit);
     }
 
+    public List<Long> findTop(LocalDate from, LocalDate today, int limit) {
+        return jdbc.queryForList("""
+                SELECT TOP (:limit) a.id
+                FROM dbo.article_views v JOIN dbo.articles a ON a.id = v.article_id
+                WHERE v.viewed_on BETWEEN :from AND :today AND a.is_hidden = 0 AND a.published_on <= :today
+                GROUP BY a.id, a.published_on
+                HAVING SUM(CAST(v.views AS bigint)) > 0
+                ORDER BY SUM(CAST(v.views AS bigint)) DESC, a.published_on DESC, a.id DESC
+                """, new MapSqlParameterSource("from", from).addValue("today", today).addValue("limit", limit), Long.class);
+    }
+
     /** Hashtags at least two articles share; every article and every view of the last month counts. */
     public List<HotTag> findHotTags(LocalDate today, int limit) {
         return jdbc.query("""
@@ -81,7 +92,7 @@ public class ArticleRankRepository {
                     SELECT SUM(v.views) AS recent FROM dbo.article_views v
                     WHERE v.article_id = a.id AND v.viewed_on > :recent
                 ) seen
-                WHERE a.published_on <= :today AND a.published_on > :oldest
+                WHERE a.is_hidden = 0 AND a.published_on <= :today AND a.published_on > :oldest
                 GROUP BY t.name
                 HAVING COUNT(*) >= 2
                 ORDER BY COUNT(*) * 5 + SUM(COALESCE(seen.recent, 0)) DESC, MAX(a.published_on) DESC, t.name
@@ -122,7 +133,7 @@ public class ArticleRankRepository {
                         (SELECT STRING_AGG(tag.name, N' | ') FROM dbo.article_tags tag WHERE tag.article_id = a.id)
                     ) AS all_text
                 ) t
-                WHERE a.published_on <= :today
+                WHERE a.is_hidden = 0 AND a.published_on <= :today
                 """ + inAll;
         Long total = jdbc.queryForObject("SELECT COUNT(*) " + from, params, Long.class);
         List<Long> ids = jdbc.queryForList("SELECT a.id " + from + " ORDER BY CASE WHEN " + inTitle

@@ -8,6 +8,7 @@ import vn.homestore.api.catalog.category.domain.Category;
 import vn.homestore.api.catalog.category.infrastructure.CategoryRepository;
 import vn.homestore.api.catalog.media.domain.ProductMedia;
 import vn.homestore.api.catalog.media.infrastructure.ProductMediaRepository;
+import vn.homestore.api.catalog.product.api.MerchantProductResponse;
 import vn.homestore.api.catalog.product.api.PublicMediaResponse;
 import vn.homestore.api.catalog.product.api.PublicProductAttributeResponse;
 import vn.homestore.api.catalog.product.api.PublicProductDetailResponse;
@@ -16,6 +17,7 @@ import vn.homestore.api.catalog.product.api.PublicProductPriceRangeResponse;
 import vn.homestore.api.catalog.product.api.PublicProductSummaryResponse;
 import vn.homestore.api.catalog.product.api.PublicProductVariantResponse;
 import vn.homestore.api.catalog.product.api.PublicVariantAttributeValueResponse;
+import vn.homestore.api.catalog.product.api.TrendingProductsResponse;
 import vn.homestore.api.catalog.product.domain.Product;
 import vn.homestore.api.catalog.product.domain.ProductStatus;
 import vn.homestore.api.catalog.product.infrastructure.ProductRepository;
@@ -101,12 +103,13 @@ public class PublicProductService {
         ProductFinder.Found found = productFinder.find(filter, page, size);
         ProductSearchRepository.Result result = found.result();
         return new PublicProductPageResponse(
-                summarize(result.productIds()),
+                summarize(result.productIds(), result.matchingVariants()),
                 page,
                 size,
                 result.total(),
                 Math.toIntExact((result.total() + size - 1) / size),
-                found.reading()
+                found.reading(),
+                result.facets()
         );
     }
 
@@ -115,6 +118,14 @@ public class PublicProductService {
         Product product = productRepository.findBySlugAndStatus(slug.trim(), ProductStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Active product not found with slug: " + slug));
         return summarize(productSearchRepository.findNearest(List.of(product.getId()), size));
+    }
+
+    public List<MerchantProductResponse> merchantProducts(long after, int size) {
+        return productSearchRepository.merchantProducts(after, size);
+    }
+
+    public List<MerchantProductResponse> merchantAudit(long after, int size) {
+        return productSearchRepository.merchantProducts(after, size, true);
     }
 
     /** Slugs that are no longer on sale are skipped, because the list comes from an old visit. */
@@ -129,12 +140,23 @@ public class PublicProductService {
 
     /** Cards for these products, in the same order. */
     public List<PublicProductSummaryResponse> listProducts(List<Long> productIds) {
-        return summarize(productIds);
+        var allowed = productRepository.findAllByIdInAndStatus(productIds, ProductStatus.ACTIVE).stream()
+                .map(Product::getId).collect(java.util.stream.Collectors.toSet());
+        return summarize(productIds.stream().filter(allowed::contains).toList());
     }
 
     @Transactional
-    public void countView(String slug, LocalDate day) {
-        productViewRepository.count(slug, day);
+    public void countView(String slug, LocalDate day, boolean fromSearch) {
+        productViewRepository.count(slug, day, fromSearch);
+    }
+
+    public TrendingProductsResponse trending(LocalDate today) {
+        int limit = 6;
+        List<Long> ranked = productViewRepository.trending(today.minusDays(6), today, limit);
+        if (!ranked.isEmpty()) return new TrendingProductsResponse(summarize(ranked), true);
+        ProductFilter defaults = new ProductFilter(null, null, null, null, null, false, false,
+                ProductSort.DEFAULT, List.of(), false);
+        return new TrendingProductsResponse(listActiveProducts(defaults, 0, limit).items(), false);
     }
 
     /** @param kinds categories the text talks about, with how strongly */
@@ -151,6 +173,10 @@ public class PublicProductService {
 
     /** Loads the products of one page and everything their cards show, keeping the order of {@code productIds}. */
     private List<PublicProductSummaryResponse> summarize(List<Long> productIds) {
+        return summarize(productIds, Map.of());
+    }
+
+    private List<PublicProductSummaryResponse> summarize(List<Long> productIds, Map<Long, List<Long>> matchingVariants) {
         if (productIds.isEmpty()) {
             return List.of();
         }
@@ -199,11 +225,29 @@ public class PublicProductService {
                     PublicMediaResponse thumbnail = getPrimaryThumbnail(mediaList);
 
                     List<ProductVariant> variants = variantsMap.getOrDefault(p.getId(), List.of());
+                    List<Long> matchingIds = matchingVariants.get(p.getId());
+                    List<Long> preferredFirst = List.of();
+                    if (matchingIds != null) {
+                        variants = variants.stream().filter(variant -> matchingIds.contains(variant.getId()))
+                                .sorted(Comparator
+                                        .comparing((ProductVariant variant) -> !isInStock(variant, inventoryMap)
+                                                || offers.get(variant.getId()).price().signum() <= 0)
+                                        .thenComparing(variant -> offers.get(variant.getId()).price())
+                                        .thenComparing(ProductVariant::getSortOrder)
+                                        .thenComparing(ProductVariant::getId))
+                                .toList();
+                        preferredFirst = variants.stream().map(ProductVariant::getId).toList();
+                        if (!preferredFirst.isEmpty()) {
+                            Long preferred = preferredFirst.get(0);
+                            PublicMediaResponse own = getPrimaryThumbnail(mediaList.stream()
+                                    .filter(media -> preferred.equals(media.getVariantId())).toList());
+                            if (own != null) thumbnail = own;
+                        }
+                    }
                     PublicProductPriceRangeResponse priceRange = computePriceRange(variants, offers);
                     boolean inStock = computeInStock(variants, inventoryMap);
-                    boolean hasVariants = variants.size() > 1;
-
-                    return PublicProductSummaryResponse.from(p, cat, br, thumbnail, priceRange, inStock, hasVariants);
+                    return PublicProductSummaryResponse.from(p, cat, br, thumbnail, priceRange, inStock,
+                            variants.size() > 1, preferredFirst);
                 })
                 .toList();
     }
@@ -319,16 +363,11 @@ public class PublicProductService {
     }
 
     private boolean computeInStock(List<ProductVariant> variants, Map<Long, InventoryItem> inventoryMap) {
-        if (variants.isEmpty()) {
-            return false;
-        }
+        return variants.stream().anyMatch(variant -> isInStock(variant, inventoryMap));
+    }
 
-        return variants.stream().anyMatch(v -> {
-            InventoryItem inv = inventoryMap.get(v.getId());
-            if (inv == null) {
-                return true; // default available if untracked
-            }
-            return inv.getStatus() != InventoryStatus.OUT_OF_STOCK;
-        });
+    private boolean isInStock(ProductVariant variant, Map<Long, InventoryItem> inventoryMap) {
+        InventoryItem inv = inventoryMap.get(variant.getId());
+        return inv == null || inv.getStatus() != InventoryStatus.OUT_OF_STOCK;
     }
 }

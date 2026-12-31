@@ -12,6 +12,7 @@ public record PublicShopResponse(
         String ownerName,
         String taxCode,
         List<String> promises,
-        boolean isOrderingOpen
+        boolean isOrderingOpen,
+        ShopFooter footer
 ) {
 }

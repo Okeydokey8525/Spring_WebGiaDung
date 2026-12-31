@@ -2,9 +2,9 @@ package vn.homestore.api.order.application;
 
 import java.util.Locale;
 
-/** TODO holds every order the shop still has to act on: call back, pack and send, or give money back. */
+/** TODO holds orders that need a call, dispatch, a warehouse return or a refund. */
 public enum OrderTab {
-    TODO, SHIPPING, DONE, CANCELLED, ALL;
+    TODO, SEND, SHIPPING, RETURNING, DONE, CANCELLED, ALL;
 
     /** An unknown name shows the work to do, so an old bookmark still opens. */
     public static OrderTab from(String name) {

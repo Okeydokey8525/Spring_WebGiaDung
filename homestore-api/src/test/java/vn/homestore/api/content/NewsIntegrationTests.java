@@ -28,9 +28,11 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +68,29 @@ class NewsIntegrationTests {
                 .andExpect(jsonPath("$.hotTopics", empty())).andExpect(jsonPath("$.mostViewed", empty()))
                 .andExpect(jsonPath("$.popular", empty())).andExpect(jsonPath("$.products", empty()))
                 .andExpect(jsonPath("$.blocks", empty())).andExpect(jsonPath("$.totalPages").value(0));
+    }
+
+    @Test
+    void shouldHideAnArticleFromReadersWithoutDeletingItsContent() throws Exception {
+        article("Cẩm nang thử ẩn", "Nội dung cần giữ", "TIPS", 0, "bep");
+        String slug = "cam-nang-thu-an";
+        long id = jdbc.queryForObject("SELECT id FROM dbo.articles WHERE slug = ?", Long.class, slug);
+        views(slug, 50, 0);
+        String admin = "/api/v1/admin/articles/" + id;
+        var request = put(admin + "/visibility").contentType(MediaType.APPLICATION_JSON);
+        mockMvc.perform(request.with(csrf()).content("{\"hidden\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hidden").value(true));
+        mockMvc.perform(get(admin)).andExpect(jsonPath("$.body").value("Nội dung cần giữ"));
+        mockMvc.perform(get(ARTICLES + "/" + slug)).andExpect(status().isNotFound());
+        mockMvc.perform(get(ARTICLES)).andExpect(jsonPath("$.items", empty()));
+        search("cẩm nang").andExpect(jsonPath("$.items", empty()));
+        news().andExpect(jsonPath("$.featured", empty())).andExpect(jsonPath("$.popular", empty()));
+        view(slug);
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "SELECT SUM(views) FROM dbo.article_views WHERE article_id = ?", Long.class, id)).isEqualTo(50);
+        mockMvc.perform(put(admin + "/visibility").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"hidden\":false}")).andExpect(status().isOk());
+        mockMvc.perform(get(ARTICLES + "/" + slug)).andExpect(status().isOk());
     }
 
     @Test
@@ -153,6 +178,25 @@ class NewsIntegrationTests {
         mockMvc.perform(post(ARTICLES + "/bai/views")).andExpect(status().isForbidden());
     }
 
+    @Test
+    void shouldRankOnlyVisibleArticlesWithViewsInsideTheSelectedWindow() throws Exception {
+        article("Đọc hôm nay", "Mẹo lau nhà", "TIPS", -1);
+        article("Đọc tuần này", "Mẹo lau nhà", "TIPS", -6);
+        article("Đọc tháng này", "Mẹo lau nhà", "TIPS", -20);
+        article("Bài đã ẩn", "Mẹo lau nhà", "TIPS", -1);
+        views("doc-hom-nay", 2, 0);
+        views("doc-tuan-nay", 4, 5);
+        views("doc-thang-nay", 8, 19);
+        views("bai-da-an", 50, 0);
+        jdbc.update("UPDATE dbo.articles SET is_hidden = 1 WHERE slug = 'bai-da-an'");
+        mockMvc.perform(get(NEWS + "/top").param("period", "day")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].title", contains("Đọc hôm nay")));
+        mockMvc.perform(get(NEWS + "/top").param("period", "week")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].title", contains("Đọc tuần này", "Đọc hôm nay")));
+        mockMvc.perform(get(NEWS + "/top").param("period", "month")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].title", contains("Đọc tháng này", "Đọc tuần này", "Đọc hôm nay")));
+    }
+
     private ResultActions news() throws Exception {
         return mockMvc.perform(get(NEWS)).andExpect(status().isOk());
     }
@@ -162,7 +206,7 @@ class NewsIntegrationTests {
     }
 
     private void view(String slug) throws Exception {
-        mockMvc.perform(post(ARTICLES + "/" + slug + "/views").with(csrf())).andExpect(status().isNoContent());
+        mockMvc.perform(post(ARTICLES + "/" + slug + "/views").with(anonymous()).with(csrf())).andExpect(status().isNoContent());
     }
 
     private void views(String slug, int views, int daysAgo) {

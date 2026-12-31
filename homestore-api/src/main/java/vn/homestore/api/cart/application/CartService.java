@@ -120,13 +120,25 @@ public class CartService {
                 List.of(new CartItem(null, variantId, quantity, variant.getPrice())));
     }
 
+    /** Prices a selection without creating a cart or changing any stored cart. */
+    @Transactional(readOnly = true)
+    public List<CartItemResponse> quoteVndItems(Map<Long, Integer> quantities) {
+        Map<Long, ProductVariant> variants = loadVariants(quantities.keySet());
+        List<CartItem> rows = quantities.entrySet().stream()
+                .filter(entry -> variants.containsKey(entry.getKey()))
+                .filter(entry -> "VND".equals(variants.get(entry.getKey()).getCurrency()))
+                .map(entry -> new CartItem(null, entry.getKey(), entry.getValue(), BigDecimal.ZERO)).toList();
+        if (rows.isEmpty()) return List.of();
+        return describe(CartResponse.empty(null, null), rows, variants).items();
+    }
+
     /** Serialises checkouts of one cart; must run inside the checkout transaction. */
     public void lockForCheckout(String sessionToken, Long userId) {
         findCart(sessionToken, userId).ifPresent(cart -> cartRepository.findByIdForUpdate(cart.getId()));
     }
 
     public CartResponse addItem(String sessionToken, Long userId, AddToCartRequest request) {
-        Cart cart = getOrCreateCartEntity(sessionToken, userId);
+        Cart cart = cartForChange(sessionToken, userId);
 
         ProductVariant variant = variantRepository.findById(request.variantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Món này không còn bán."));
@@ -165,7 +177,7 @@ public class CartService {
     }
 
     public CartResponse updateItem(String sessionToken, Long userId, Long itemId, UpdateCartItemRequest request) {
-        Cart cart = getOrCreateCartEntity(sessionToken, userId);
+        Cart cart = cartForChange(sessionToken, userId);
 
         CartItem item = cartItemRepository.findByIdAndCartId(itemId, cart.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
@@ -184,7 +196,7 @@ public class CartService {
     }
 
     public CartResponse removeItem(String sessionToken, Long userId, Long itemId) {
-        Cart cart = getOrCreateCartEntity(sessionToken, userId);
+        Cart cart = cartForChange(sessionToken, userId);
         cartItemRepository.deleteByIdAndCartId(itemId, cart.getId());
         cart.touch();
         cartRepository.save(cart);
@@ -192,11 +204,21 @@ public class CartService {
     }
 
     public CartResponse clearCart(String sessionToken, Long userId) {
-        Cart cart = getOrCreateCartEntity(sessionToken, userId);
+        Cart cart = cartForChange(sessionToken, userId);
         cartItemRepository.deleteAllByCartId(cart.getId());
         cart.touch();
         cartRepository.save(cart);
         return mapToCartResponse(cart);
+    }
+
+    public void removePurchasedItems(Long cartId, List<Long> itemIds) {
+        cartItemRepository.deleteAllByCartIdAndIdIn(cartId, itemIds);
+    }
+
+    private Cart cartForChange(String sessionToken, Long userId) {
+        Cart cart = getOrCreateCartEntity(sessionToken, userId);
+        cartRepository.findByIdForUpdate(cart.getId());
+        return cart;
     }
 
     private Optional<Cart> findCart(String sessionToken, Long userId) {
@@ -234,9 +256,16 @@ public class CartService {
 
     private CartResponse describe(CartResponse cart, List<CartItem> items) {
         List<Long> variantIds = items.stream().map(CartItem::getVariantId).toList();
-        Map<Long, ProductVariant> variantMap = variantRepository.findAllById(variantIds).stream()
-                .collect(Collectors.toMap(ProductVariant::getId, v -> v));
+        return describe(cart, items, loadVariants(variantIds));
+    }
 
+    private Map<Long, ProductVariant> loadVariants(Iterable<Long> variantIds) {
+        return variantRepository.findAllById(variantIds).stream()
+                .collect(Collectors.toMap(ProductVariant::getId, v -> v));
+    }
+
+    private CartResponse describe(CartResponse cart, List<CartItem> items, Map<Long, ProductVariant> variantMap) {
+        List<Long> variantIds = items.stream().map(CartItem::getVariantId).toList();
         Map<Long, Offer> offers = priceService.offersToday(variantMap.values());
 
         List<Long> productIds = variantMap.values().stream().map(ProductVariant::getProductId).distinct().toList();

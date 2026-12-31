@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -20,6 +21,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
+@DynamicUpdate
 @Table(name = "user_accounts")
 public class UserAccount {
 
@@ -48,6 +50,12 @@ public class UserAccount {
 
     @Column(name = "credentials_version", nullable = false)
     private int credentialsVersion;
+
+    @Column(name = "mfa_secret", length = 64)
+    private byte[] mfaSecret;
+
+    @Column(name = "mfa_last_step")
+    private Long mfaLastStep;
 
     @ElementCollection
     @CollectionTable(name = "staff_parts", joinColumns = @JoinColumn(name = "user_id"))
@@ -115,6 +123,32 @@ public class UserAccount {
         return credentialsVersion;
     }
 
+    public boolean hasMfa() {
+        return mfaSecret != null;
+    }
+
+    public byte[] getMfaSecret() {
+        return mfaSecret;
+    }
+
+    public Long getMfaLastStep() {
+        return mfaLastStep;
+    }
+
+    public void setMfa(byte[] secret, long step) {
+        mfaSecret = secret;
+        mfaLastStep = step;
+        revokeSessions();
+    }
+
+    public void useMfaStep(long step) {
+        mfaLastStep = step;
+    }
+
+    public void revokeSessions() {
+        credentialsVersion++;
+    }
+
     /** What a STAFF account may open. Empty for customers and owners. */
     public Set<StaffPart> getParts() {
         return Set.copyOf(parts);
@@ -136,7 +170,7 @@ public class UserAccount {
     public void changePassword(String passwordHash, boolean mustChangePassword) {
         this.passwordHash = passwordHash;
         this.mustChangePassword = mustChangePassword;
-        this.credentialsVersion++;
+        revokeSessions();
     }
 
     public void makeOwner() {

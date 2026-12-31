@@ -3,7 +3,8 @@ import { CustomerOrdersView } from '@/features/account/components/customer-order
 
 export const metadata: Metadata = {
   title: 'Lịch sử Đơn hàng',
-  description: 'Theo dõi tiến trình và trạng thái các đơn hàng của bạn tại Gia Dụng Trâm Anh.',
+  description:
+    'Theo dõi tiến trình và trạng thái các đơn hàng của bạn tại Gia Dụng Trâm Ank.',
 };
 
 export default function AccountOrdersPage() {

@@ -49,6 +49,10 @@ public class ShopChangeLog {
         add(ShopChangeKind.PROMOTION, what, promotionId);
     }
 
+    public void paymentDetailsChanged() {
+        add(ShopChangeKind.PAYMENT_SETTINGS, "Thay đổi thông tin nhận chuyển khoản", null);
+    }
+
     public ShopChangesResponse find(ShopChangeKind kind, int page, int size) {
         MapSqlParameterSource params = new MapSqlParameterSource("kind", kind == null ? null : kind.name())
                 .addValue("offset", (long) page * size)

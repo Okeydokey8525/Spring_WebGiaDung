@@ -2,10 +2,12 @@ package vn.homestore.api.content.article.api;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.content.article.application.NewsService;
+import vn.homestore.api.common.web.ViewWindow;
 
-import java.time.LocalDate;
+import java.util.List;
 
 /** Not under /articles, where an article may have any name as its address. */
 @RestController
@@ -20,6 +22,11 @@ public class NewsController {
 
     @GetMapping
     public NewsResponse frontPage() {
-        return newsService.frontPage(LocalDate.now());
+        return newsService.frontPage(ViewWindow.today());
+    }
+
+    @GetMapping("/top")
+    public List<PublicArticleSummaryResponse> top(@RequestParam(defaultValue = "week") String period) {
+        return newsService.top(ViewWindow.today(), ViewWindow.parse(period));
     }
 }

@@ -11,6 +11,7 @@ import type {
   PublicProductSummary,
   PublicCategoryTreeItem,
   PublicBrand,
+  PublicFacetValue,
 } from '@/features/catalog/model/public-product';
 import type { SearchReading } from '@/features/catalog/model/search-reading';
 
@@ -72,42 +73,40 @@ async function getJson<T>(path: string): Promise<T | null> {
   }
 }
 
-/** API nhận tối đa 100 món mỗi lần; lấy theo gói là bội số của một lượt "Xem thêm". */
-const MAX_REQUEST_SIZE = PRODUCTS_PER_PAGE * 8;
-
-/** Mọi món từ đầu tới lượt "Xem thêm" hiện tại. Trả null khi API hỏng, để không báo nhầm là shop hết hàng. */
+/** Chỉ lấy đúng trang đang xem. Trả null khi API hỏng. */
 export async function searchProducts(filter: ProductFilter): Promise<{
   items: PublicProductSummary[];
   total: number;
+  totalPages: number;
   reading: SearchReading | null;
+  facets: PublicFacetValue[];
 } | null> {
-  const params = new URLSearchParams({ sort: filter.sort });
+  const params = new URLSearchParams({ sort: filter.sort, includeFacets: 'true' });
   if (filter.q) params.set('q', filter.q);
   if (filter.category) params.set('category', filter.category);
   if (filter.brand) params.set('brand', filter.brand);
+  filter.attributes.forEach((id) => params.append('attribute', String(id)));
   if (filter.inStock) params.set('inStock', 'true');
   if (filter.sale) params.set('discounted', 'true');
   const range: { min?: number; max?: number } | undefined = PRICE_RANGES.find(
     ({ key }) => key === filter.price
   );
-  if (range?.min) params.set('minPrice', String(range.min));
-  if (range?.max) params.set('maxPrice', String(range.max));
+  const minPrice = filter.minPrice ?? range?.min;
+  const maxPrice = filter.maxPrice ?? range?.max;
+  if (minPrice !== undefined) params.set('minPrice', String(minPrice));
+  if (maxPrice !== undefined) params.set('maxPrice', String(maxPrice));
+  params.set('page', String(filter.page - 1));
+  params.set('size', String(PRODUCTS_PER_PAGE));
 
-  const wanted = filter.page * PRODUCTS_PER_PAGE;
-  const size = Math.min(wanted, MAX_REQUEST_SIZE);
-  params.set('size', String(size));
-
-  const pages = await Promise.all(
-    Array.from({ length: Math.ceil(wanted / size) }, (_, page) =>
-      getJson<PublicProductPage>(`/products?${params}&page=${page}`)
-    )
-  );
-  if (pages.some((page) => page === null)) return null;
+  const page = await getJson<PublicProductPage>(`/products?${params}`);
+  if (!page) return null;
 
   return {
-    items: pages.flatMap((page) => page?.items ?? []).slice(0, wanted),
-    total: pages[0]?.totalElements ?? 0,
-    reading: pages[0]?.reading ?? null,
+    items: page.items,
+    total: page.totalElements,
+    totalPages: page.totalPages,
+    reading: page.reading ?? null,
+    facets: page.facets ?? [],
   };
 }
 

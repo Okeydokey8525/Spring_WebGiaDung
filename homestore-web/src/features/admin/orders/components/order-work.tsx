@@ -16,6 +16,7 @@ import type { Order } from '@/features/order/model/order';
 import {
   formatShippingAddress,
   formatShippingFee,
+  isAwaitingCod,
 } from '@/features/order/model/order-format';
 import { formatVND } from '@/lib/format-currency';
 import { pictureAt } from '@/lib/picture-size';
@@ -40,12 +41,17 @@ import {
 import { ConfirmDialog } from './confirm-dialog';
 import { ContactButtons } from './contact-buttons';
 import { FeeForm } from './fee-form';
+import { ShipmentEditor } from './shipment-editor';
+import { OrderReturnsPanel } from './order-returns';
+import { FailedDeliveryPanel } from './failed-delivery-panel';
+import { fetchFailedDelivery, reportFailedDelivery, type FailedDelivery } from '../data/failed-delivery-api';
+import { manualSourceLabel } from '../data/manual-order-api';
 
 const steps: { stage: OrderStage; label: string }[] = [
   { stage: 'CALL', label: 'Gọi khách' },
   { stage: 'SEND', label: 'Gửi hàng' },
   { stage: 'SHIPPING', label: 'Đang giao' },
-  { stage: 'DONE', label: 'Xong' },
+  { stage: 'DONE', label: 'Đã giao' },
 ];
 
 const heading =
@@ -58,7 +64,8 @@ export function OrderWork({ id }: { id: number }) {
       fetchOrder(id),
       fetchPackageWeight(id),
     ]);
-    return { order, weight };
+    const failure = order.orderStatus === 'CANCELLED' ? await fetchFailedDelivery(id) : undefined;
+    return { order, weight, failure };
   }, [id]);
 
   return (
@@ -74,24 +81,30 @@ export function OrderWork({ id }: { id: number }) {
   );
 }
 
-type Question = 'cancel' | 'delivered' | null;
+type Question = 'cancel' | 'delivered' | 'failed' | null;
 
 function Work({
   order: loaded,
   weight,
+  failure: loadedFailure,
 }: {
   order: Order;
   weight: PackageWeight;
+  failure: FailedDelivery | undefined;
 }) {
   const [order, setOrder] = useState(loaded);
+  const [failure, setFailure] = useState(loadedFailure);
   const [isBusy, setIsBusy] = useState(false);
   const [done, setDone] = useState('');
   const [error, setError] = useState('');
   const [question, setQuestion] = useState<Question>(null);
   const isSending = useRef(false);
-  const stage = stageOf(order);
+  const stage = failure && !failure.inspectedAt ? 'RETURNING' : stageOf(order);
   const total = formatVND(order.totalAmount);
   const isUnpaid = order.paymentStatus === 'PENDING';
+  const isCod = order.paymentMethod === 'COD';
+  const codWaiting = isAwaitingCod(order);
+  const reconciliationHref = '/admin/orders/reconciliation?' + new URLSearchParams({ q: order.orderNumber });
 
   const run = async (work: () => Promise<Order>, message: string) => {
     if (isSending.current) return;
@@ -143,9 +156,16 @@ function Work({
       <h1 className={`${pageTitle} break-words`}>{order.customerName}</h1>
       <p className="mt-1 text-[var(--color-muted)]">
         Đơn {order.orderNumber}, đặt {formatOrderTime(order.createdAt)}
+        {order.source && order.source !== 'WEB' && ' · ' + manualSourceLabel[order.source]}
       </p>
+      {((isCod && stage !== 'DONE') || order.paymentMethod === 'BANK_TRANSFER') && (
+        <Link href={reconciliationHref}
+          className={`inline-flex min-h-11 items-center font-medium text-[var(--color-brand)] underline ${focusRing}`}>
+          Đối soát tiền đơn này
+        </Link>
+      )}
 
-      {stage !== 'CANCELLED' && stage !== 'REFUND' && <Steps stage={stage} />}
+      {stage !== 'CANCELLED' && stage !== 'REFUND' && stage !== 'RETURNING' && <Steps stage={stage} />}
 
       <div role="status">
         {done && (
@@ -160,7 +180,8 @@ function Work({
           <section
             aria-label="Việc cần làm"
             className={cn(
-              'grid gap-4 rounded-[var(--radius-surface)] p-4 sm:p-5',
+              'gap-4 rounded-[var(--radius-surface)] p-4 sm:p-5',
+              stage === 'RETURNING' && !error ? 'hidden' : 'grid',
               stage === 'REFUND'
                 ? 'bg-[var(--color-accent-warm)]'
                 : 'bg-[var(--color-surface-subtle)]'
@@ -207,24 +228,7 @@ function Work({
                 ) : (
                   <>
                     <Payment order={order} />
-                    {isUnpaid && order.paymentMethod === 'BANK_TRANSFER' ? (
-                      <>
-                        {paidButton(mainButton)}
-                        <SentButton
-                          isBusy={isBusy}
-                          className={`${outlineButton} bg-white`}
-                          label="Chưa nhận tiền vẫn gửi"
-                          onClick={send}
-                        />
-                      </>
-                    ) : (
-                      <SentButton
-                        isBusy={isBusy}
-                        className={mainButton}
-                        label="Đã gửi hàng"
-                        onClick={send}
-                      />
-                    )}
+                    {isUnpaid && order.paymentMethod === 'BANK_TRANSFER' && paidButton(mainButton)}
                     {isUnpaid && (
                       <details>
                         <summary
@@ -264,14 +268,16 @@ function Work({
                   onClick={() => setQuestion('delivered')}
                   className={mainButton}
                 >
-                  {isUnpaid
+                  {isUnpaid && !isCod
                     ? `Khách đã nhận và trả ${total}`
                     : 'Khách đã nhận hàng'}
                 </button>
                 {isUnpaid &&
                   order.paymentMethod === 'BANK_TRANSFER' &&
                   paidButton(`${outlineButton} bg-white`)}
-                {cancelButton('Khách không nhận, hàng quay về')}
+                <button type="button" className={quietButton} disabled={isBusy} onClick={() => setQuestion('failed')}>
+                  Báo giao thất bại
+                </button>
               </>
             )}
 
@@ -302,13 +308,23 @@ function Work({
             {stage === 'DONE' && (
               <>
                 <h2 className={heading}>
-                  {isUnpaid ? `Chưa thu ${total}` : 'Đơn đã xong'}
+                  {isCod ? (codWaiting ? 'Đã giao · Chờ tiền COD' : 'Đã giao') :
+                    (isUnpaid ? `Chưa thu ${total}` : 'Đơn đã xong')}
                 </h2>
-                {isUnpaid ? (
+                {isCod ? (
+                  <>
+                    <p>{codWaiting ? 'Ghi số tiền thực nhận khi hãng giao chuyển tiền.' :
+                      order.paymentStatus === 'PAID' ? 'Đã ghi nhận đủ tiền COD.' : 'Đã ghi nhận hoàn tiền.'}</p>
+                    <Link href={reconciliationHref} className={codWaiting ? mainButton : outlineButton}>
+                      Đối soát tiền COD
+                    </Link>
+                  </>
+                ) : isUnpaid ? (
                   paidButton(mainButton)
                 ) : (
                   <p>Khách đã nhận hàng và trả đủ {total}.</p>
                 )}
+                <a href="#doi-tra" className={outlineButton}>Đổi trả theo món</a>
               </>
             )}
 
@@ -316,7 +332,7 @@ function Work({
               <>
                 <h2 className={heading}>Đơn đã hủy</h2>
                 <p>
-                  Hàng đã cộng lại vào kho.
+                  {failure ? 'Kết quả kiểm hàng hoàn đã được lưu theo SKU.' : 'Hàng đã cộng lại vào kho.'}
                   {order.paymentStatus === 'REFUNDED' &&
                     ` Đã trả lại khách ${total}.`}
                 </p>
@@ -336,6 +352,12 @@ function Work({
               </div>
             )}
           </section>
+          {failure && <FailedDeliveryPanel order={order} failure={failure} onChange={setFailure} />}
+          {(stage === 'SEND' || stage === 'SHIPPING' || stage === 'DONE' || failure) && (
+            <ShipmentEditor order={order} busy={isBusy} onSent={() => {
+              void run(() => fetchOrder(order.id), 'Đã bàn giao hàng. Đơn đang giao.');
+            }} />
+          )}
         </div>
 
         <div className="grid gap-8">
@@ -346,6 +368,8 @@ function Work({
         </div>
       </div>
 
+      {stage === 'DONE' && <div className="mt-6 max-w-5xl"><OrderReturnsPanel key={order.paymentStatus} orderId={order.id} /></div>}
+
       {question === 'cancel' && (
         <ConfirmDialog
           title="Hủy đơn này?"
@@ -355,14 +379,25 @@ function Work({
             run(() => changeOrder(order.id, 'CANCELLED'), 'Đã hủy đơn.')
           }
         >
-          {stage === 'SHIPPING' && 'Chỉ bấm khi hàng đã về tới shop. '}
           Hàng trong đơn sẽ cộng lại vào kho. Đơn đã hủy thì không mở lại được.
+        </ConfirmDialog>
+      )}
+      {question === 'failed' && (
+        <ConfirmDialog title="Xác nhận giao thất bại?" confirmLabel="Chuyển sang Hàng hoàn"
+          onClose={() => setQuestion(null)}
+          onConfirm={() => run(async () => {
+            const reported = await reportFailedDelivery(order.id);
+            const updated = await fetchOrder(order.id);
+            setFailure(reported);
+            return updated;
+          }, 'Đã đưa đơn vào mục Hàng hoàn.')}>
+          Đơn sẽ chuyển sang Hàng hoàn. Chỉ cộng lại các món còn bán được sau khi hàng về và đã kiểm.
         </ConfirmDialog>
       )}
       {question === 'delivered' && (
         <ConfirmDialog
-          title={isUnpaid ? `Đã cầm đủ ${total}?` : 'Khách đã nhận hàng?'}
-          confirmLabel="Đúng, xong đơn này"
+          title={isUnpaid && !isCod ? `Đã cầm đủ ${total}?` : 'Khách đã nhận hàng?'}
+          confirmLabel={isCod ? 'Xác nhận đã giao' : 'Đúng, xong đơn này'}
           onClose={() => setQuestion(null)}
           onConfirm={() =>
             run(
@@ -370,47 +405,18 @@ function Work({
                 changeOrder(
                   order.id,
                   'DELIVERED',
-                  isUnpaid ? 'PAID' : undefined
+                  isUnpaid && !isCod ? 'PAID' : undefined
                 ),
-              'Xong một đơn.'
+              'Đã xác nhận khách nhận hàng.'
             )
           }
         >
-          Đơn đã xong thì không sửa lại được nữa.
+          {codWaiting ? 'Tiền COD sẽ được ghi nhận khi đối soát với hãng giao.' : 'Đơn sẽ chuyển sang Đã giao.'}
         </ConfirmDialog>
       )}
     </>
   );
 
-  function send() {
-    run(
-      () => changeOrder(order.id, 'SHIPPED'),
-      'Đã chuyển sang đang giao. Khách nhận hàng thì vào đây bấm tiếp.'
-    );
-  }
-}
-
-function SentButton({
-  label,
-  isBusy,
-  className,
-  onClick,
-}: {
-  label: string;
-  isBusy: boolean;
-  className: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-disabled={isBusy}
-      onClick={onClick}
-      className={className}
-    >
-      {label}
-    </button>
-  );
 }
 
 function Steps({ stage }: { stage: OrderStage }) {
@@ -472,7 +478,19 @@ function Receiver({ order, stage }: { order: Order; stage: OrderStage }) {
         <dt>Điện thoại</dt>
         <dd className="font-bold">{formatPhone(order.customerPhone)}</dd>
         <dt>Địa chỉ</dt>
-        <dd>{formatShippingAddress(order)}</dd>
+        <dd>
+          {formatShippingAddress(order)}
+          {order.deliveryPoint && (
+            <a
+              className="mt-1 block font-semibold underline"
+              href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPoint.latitude}%2C${order.deliveryPoint.longitude}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Xem ghim giao hàng
+            </a>
+          )}
+        </dd>
         {order.customerEmail && (
           <>
             <dt>Email</dt>

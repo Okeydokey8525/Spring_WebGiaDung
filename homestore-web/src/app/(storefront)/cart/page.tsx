@@ -7,7 +7,7 @@ import { CartView } from '@/features/cart/components/cart-view';
 
 export const metadata: Metadata = {
   title: 'Giỏ hàng',
-  description: 'Giỏ hàng mua sắm tại Gia Dụng Trâm Anh.',
+  description: 'Giỏ hàng mua sắm tại Gia Dụng Trâm Ank.',
 };
 
 export default async function CartPage() {

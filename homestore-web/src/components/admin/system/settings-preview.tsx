@@ -4,14 +4,15 @@ const settingsGroups = [
     title: 'Thông tin cửa hàng',
     description: 'Tên hiển thị, mô tả ngắn và thông tin nhận diện cơ bản.',
     fields: [
-      ['Tên cửa hàng', 'Gia Dụng Trâm Anh'],
+      ['Tên cửa hàng', 'Gia Dụng Trâm Ank'],
       ['Mô tả ngắn', 'Đồ dùng và tiện ích cho cuộc sống hằng ngày'],
     ],
   },
   {
     key: 'branding',
     title: 'Branding',
-    description: 'Logo, favicon và cấu hình nhận diện sẽ nối với Media sau này.',
+    description:
+      'Logo, favicon và cấu hình nhận diện sẽ nối với Media sau này.',
     fields: [
       ['Logo cửa hàng', 'Chưa có cấu hình media'],
       ['Favicon', 'Chưa có cấu hình media'],
@@ -20,7 +21,8 @@ const settingsGroups = [
   {
     key: 'contact',
     title: 'Liên hệ',
-    description: 'Thông tin hỗ trợ khách hàng chưa được lưu trong nguồn cấu hình hiện tại.',
+    description:
+      'Thông tin hỗ trợ khách hàng chưa được lưu trong nguồn cấu hình hiện tại.',
     fields: [
       ['Email hỗ trợ', 'Chưa cấu hình'],
       ['Số điện thoại', 'Chưa cấu hình'],
@@ -30,7 +32,8 @@ const settingsGroups = [
   {
     key: 'payment',
     title: 'Thanh toán',
-    description: 'COD và chuyển khoản là hướng V1, nhưng chưa có Payment configuration thật.',
+    description:
+      'COD và chuyển khoản là hướng V1, nhưng chưa có Payment configuration thật.',
     fields: [
       ['COD', 'Dự kiến V1 · chưa kích hoạt runtime'],
       ['Chuyển khoản', 'Dự kiến V1 · chưa có tài khoản/QR cấu hình'],
@@ -39,7 +42,8 @@ const settingsGroups = [
   {
     key: 'shipping',
     title: 'Vận chuyển',
-    description: 'Phương thức, vùng giao hàng và phí vận chuyển sẽ được cấu hình sau khi checkout tồn tại.',
+    description:
+      'Phương thức, vùng giao hàng và phí vận chuyển sẽ được cấu hình sau khi checkout tồn tại.',
     fields: [
       ['Phương thức giao hàng', 'Chưa cấu hình'],
       ['Phí vận chuyển', 'Chưa cấu hình'],
@@ -48,7 +52,8 @@ const settingsGroups = [
   {
     key: 'system',
     title: 'Hệ thống',
-    description: 'Các thiết lập runtime chỉ được mở khi Auth/Admin protection và backend config đã sẵn sàng.',
+    description:
+      'Các thiết lập runtime chỉ được mở khi Auth/Admin protection và backend config đã sẵn sàng.',
     fields: [
       ['Múi giờ', 'Chưa quản lý từ admin'],
       ['Tiền tệ', 'Chưa quản lý từ admin'],

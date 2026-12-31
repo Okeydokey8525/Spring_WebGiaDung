@@ -10,7 +10,7 @@ const COUNTED_KEY = {
  * Báo máy chủ một lượt xem món hoặc bài, để trang chủ và trang tin biết thứ gì đang được quan tâm. Mỗi máy tính
  * một lần cho mỗi món, mỗi bài trong ngày; chỉ gửi thứ được xem, không gửi ai xem.
  */
-export async function countView(kind: keyof typeof COUNTED_KEY, slug: string) {
+export async function countView(kind: keyof typeof COUNTED_KEY, slug: string, fromSearch = false) {
   try {
     const today = todayDate();
     const saved = JSON.parse(
@@ -23,7 +23,8 @@ export async function countView(kind: keyof typeof COUNTED_KEY, slug: string) {
       JSON.stringify({ day: today, slugs: [...counted, slug] })
     );
     const csrf = await getCsrfToken();
-    await fetch(`/api/backend/v1/${kind}/${encodeURIComponent(slug)}/views`, {
+    const source = kind === 'products' && fromSearch ? '?fromSearch=true' : '';
+    await fetch(`/api/backend/v1/${kind}/${encodeURIComponent(slug)}/views${source}`, {
       method: 'POST',
       credentials: 'include',
       headers: { [csrf.headerName]: csrf.token },

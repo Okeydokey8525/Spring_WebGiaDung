@@ -19,12 +19,14 @@ public class SignedInUser extends User {
     private final Long accountId;
     private final String fullName;
     private final int credentialsVersion;
+    private final boolean mfaEnabled;
 
     SignedInUser(UserAccount account) {
         super(account.getEmail(), account.getPasswordHash(), account.isActive(), true, true, true, authorities(account));
         this.accountId = account.getId();
         this.fullName = account.getFullName();
         this.credentialsVersion = account.getCredentialsVersion();
+        this.mfaEnabled = account.hasMfa();
     }
 
     /** Someone still using a password that another person picked gets no admin rights until they choose their own. */
@@ -53,7 +55,11 @@ public class SignedInUser extends User {
         return fullName;
     }
 
-    int credentialsVersion() {
+    public int credentialsVersion() {
         return credentialsVersion;
+    }
+
+    public boolean mfaEnabled() {
+        return mfaEnabled;
     }
 }

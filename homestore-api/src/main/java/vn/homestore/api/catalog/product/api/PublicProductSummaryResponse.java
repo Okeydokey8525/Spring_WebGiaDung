@@ -4,6 +4,8 @@ import vn.homestore.api.catalog.brand.domain.Brand;
 import vn.homestore.api.catalog.category.domain.Category;
 import vn.homestore.api.catalog.product.domain.Product;
 
+import java.util.List;
+
 public record PublicProductSummaryResponse(
         Long id,
         PublicCategoryResponse category,
@@ -14,7 +16,8 @@ public record PublicProductSummaryResponse(
         PublicMediaResponse thumbnail,
         PublicProductPriceRangeResponse priceRange,
         boolean inStock,
-        boolean hasVariants
+        boolean hasVariants,
+        List<Long> matchingVariantIds
 ) {
 
     public static PublicProductSummaryResponse from(
@@ -24,7 +27,8 @@ public record PublicProductSummaryResponse(
             PublicMediaResponse thumbnail,
             PublicProductPriceRangeResponse priceRange,
             boolean inStock,
-            boolean hasVariants
+            boolean hasVariants,
+            List<Long> matchingVariantIds
     ) {
         PublicCategoryResponse categoryResponse = category != null 
                 ? new PublicCategoryResponse(category.getId(), category.getName(), category.getSlug()) 
@@ -44,7 +48,8 @@ public record PublicProductSummaryResponse(
                 thumbnail,
                 priceRange,
                 inStock,
-                hasVariants
+                hasVariants,
+                matchingVariantIds
         );
     }
 }

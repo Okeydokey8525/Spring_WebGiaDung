@@ -1,6 +1,7 @@
 package vn.homestore.api.order.api;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -14,7 +15,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.homestore.api.identity.domain.UserAccount;
 import vn.homestore.api.identity.infrastructure.UserAccountRepository;
+import vn.homestore.api.common.web.PublicRequestLimits;
 import vn.homestore.api.order.application.OrderService;
+
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -22,10 +26,12 @@ public class OrderController {
 
     private final OrderService orderService;
     private final UserAccountRepository userAccountRepository;
+    private final PublicRequestLimits limits;
 
-    public OrderController(OrderService orderService, UserAccountRepository userAccountRepository) {
+    public OrderController(OrderService orderService, UserAccountRepository userAccountRepository, PublicRequestLimits limits) {
         this.orderService = orderService;
         this.userAccountRepository = userAccountRepository;
+        this.limits = limits;
     }
 
     @GetMapping("/{orderNumber}")
@@ -34,7 +40,9 @@ public class OrderController {
     }
 
     @PostMapping("/lookup")
-    public OrderResponse lookupOrder(@Valid @RequestBody OrderLookupRequest request) {
+    public OrderResponse lookupOrder(@Valid @RequestBody OrderLookupRequest request, HttpServletRequest httpRequest) {
+        limits.use("lookup-network", httpRequest.getRemoteAddr(), 300);
+        limits.use("lookup-order", request.orderNumber().strip().toUpperCase(Locale.ROOT), 10);
         return orderService.lookupOrder(request.orderNumber(), request.phone());
     }
 

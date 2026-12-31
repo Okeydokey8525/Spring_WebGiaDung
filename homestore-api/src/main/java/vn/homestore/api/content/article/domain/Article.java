@@ -49,6 +49,9 @@ public class Article {
     @Column(name = "published_on", nullable = false)
     private LocalDate publishedOn;
 
+    @Column(name = "is_hidden", nullable = false)
+    private boolean hidden;
+
     @ElementCollection
     @CollectionTable(name = "article_tags", joinColumns = @JoinColumn(name = "article_id"))
     @OrderColumn(name = "position")
@@ -98,6 +101,20 @@ public class Article {
         this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
+    @Column(name = "selected_product_ids", length = 240)
+    private String selectedProductIds;
+
+    public List<Long> getSelectedProductIds() {
+        if (selectedProductIds == null) return null;
+        if (selectedProductIds.isEmpty()) return List.of();
+        return java.util.Arrays.stream(selectedProductIds.split(",")).map(Long::valueOf).toList();
+    }
+
+    public void selectProducts(List<Long> ids) {
+        selectedProductIds = ids == null ? null : ids.stream().distinct().map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
+    }
+
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public String getSlug() { return slug; }
@@ -105,5 +122,7 @@ public class Article {
     public ArticleTopic getTopic() { return topic; }
     public String getCoverImageUrl() { return coverImageUrl; }
     public LocalDate getPublishedOn() { return publishedOn; }
+    public boolean isHidden() { return hidden; }
+    public void setHidden(boolean hidden) { this.hidden = hidden; }
     public List<String> getTags() { return List.copyOf(tags); }
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { pictureAt } from '@/lib/picture-size';
-import { paragraphsOf, readBody } from '../model/article';
+import { articleHeading, paragraphsOf, readBody } from '../model/article';
 
 /** Nội dung bài: chữ và ảnh theo đúng thứ tự chủ shop đã xếp. */
 export function ArticleText({ body }: { body: string }) {
@@ -25,14 +25,23 @@ export function ArticleText({ body }: { body: string }) {
             )}
           </figure>
         ) : (
-          paragraphsOf(part.text).map((paragraph, line) => (
-            <p
-              key={`${index}-${line}`}
-              className="whitespace-pre-line break-words"
-            >
-              {paragraph}
-            </p>
-          ))
+          paragraphsOf(part.text).map((paragraph, line) => {
+            const id = `muc-${index}-${line}`;
+            const heading = articleHeading(paragraph);
+            return heading ? (
+              <h2
+                key={id}
+                id={id}
+                className="mt-4 scroll-mt-28 break-words text-xl font-bold text-[var(--color-brand-hover)] md:text-2xl"
+              >
+                {heading}
+              </h2>
+            ) : (
+              <p key={id} className="whitespace-pre-line break-words">
+                {paragraph}
+              </p>
+            );
+          })
         )
       )}
     </div>

@@ -1,7 +1,41 @@
 # AI_SECURITY
-
 > Mô hình bảo mật + **nợ bảo mật đã biết**. Mọi claim kèm `file:line`.
 > Giải thích cho người đọc + checklist: [`SECURITY.md`](SECURITY.md).
+
+## Xác thực hai lớp cho cửa hàng
+
+- `SecurityConfig.java` cho phép POST `/api/v1/auth/login/verify` trước khi đăng nhập, bắt buộc CSRF. `AuthController.java` lưu thử thách tối đa 5 phút trong phiên và chỉ ghi ngữ cảnh đăng nhập khi hoàn tất. `/api/v1/auth/mfa` và hai thao tác cài đặt chỉ dành cho `ADMIN` hoặc `STAFF` đã đăng nhập.
+- `MfaService.java` xác nhận mật khẩu hiện tại khi mở cài đặt, yêu cầu mã từ điện thoại đang dùng hoặc xác thực lớp hai trong 5 phút gần nhất khi ghép lại, và giới hạn thử theo tài khoản. `MfaCodes.java` dùng TOTP 6 chữ số, bước 30 giây và dung sai một bước. SQL khóa hàng tài khoản khi nhận mã để tránh dùng lại.
+- `V41__add_staff_mfa.sql` và `MfaCodes.java` lưu khóa đã mã hóa AES-GCM với `HOMESTORE_MFA_KEY` và giá trị băm của các mã khôi phục ngẫu nhiên. Giữ khóa máy chủ ổn định khi khởi động lại và sao lưu khóa riêng khỏi SQL. Phản hồi chứa QR, khóa cài và mã khôi phục đặt `no-store`.
+- `MfaService.java` tăng phiên bản thông tin xác thực khi dùng mã khôi phục hoặc cài thiết bị mới. `ActiveAccountFilter.java` thu hồi các phiên cũ. `StaffService.java` giữ lớp xác thực khi cấp lại mật khẩu tạm.
+- `homestore-web/src/app/admin/security/page.tsx` là màn hình cài đặt theo từng tài khoản. Hạ tầng công khai vẫn cần xác minh HTTPS, bảo vệ kho khóa, giới hạn tại proxy và giám sát.
+
+## Đặt lại sau xác minh danh tính
+
+- `V42__add_verified_staff_mfa_recovery.sql:20` yêu cầu quyền quản lý SQL và thông tin người xác minh, mã hồ sơ, hình thức xác minh. Cấp mã giới hạn 15 phút, thu hồi mã đang mở trước đó và tăng `credentials_version`. Tài khoản đích phải hoạt động, đã bật MFA và dùng mật khẩu chính thức.
+- `AuthController.java:150` nhận mã cấp sau mật khẩu đúng trong cùng phiên thử thách có CSRF. `AuthController.java:163` yêu cầu thêm OTP hợp lệ từ khóa mới và chỉ trả bộ mã dự phòng mới. Cả hai dùng giới hạn theo tài khoản và địa chỉ mạng, đặt `no-store`, giữ người gọi ngoài admin cho đến khi đăng nhập lại.
+- `MfaService.java:102` và `MfaResetRepository.java` ghi hoàn tất, thay khóa và mã dự phòng trong cùng giao dịch. Điều kiện về hạn, tài khoản và phiên bản thông tin xác thực được kiểm tra khi hoàn tất. Màn admin chỉ hiện lịch sử của chính tài khoản gọi.
+- Người vận hành xác minh danh tính theo [hướng dẫn khôi phục](KHOI_PHUC_TAI_KHOAN_QUAN_TRI.md). Dùng kênh đã xác minh trước sự cố khi chưa có email nhận cảnh báo hoặc hệ thống gửi thư chưa sẵn sàng.
+
+## Thông báo bảo mật qua email
+
+- `SecurityEmailController.java` chỉ nhận phiên chủ shop hoặc nhân viên với CSRF. `SecurityEmailVerification.java` yêu cầu MFA gần đây khi bắt đầu và kiểm tra mã xác minh email, ID tài khoản, phiên, phiên bản thông tin xác thực và hạn khi chốt. Chỉ email đăng nhập đã qua bước này mới đủ điều kiện nhận cảnh báo.
+- `V43__add_staff_security_email.sql` ghi hai mốc cấp mã và hoàn tất cùng giao dịch với nhật ký V42. Nhánh xác thực bằng mã dự phòng ở `MfaService.java` cũng ghi một sự kiện cùng giao dịch. Hàng đợi lưu người nhận đã xác minh, loại và thời điểm sự kiện cùng dữ liệu giao vận.
+- `SecurityEmailSender.java` gửi cảnh báo dạng văn bản về sự kiện, thời điểm và cách báo lại. Cảnh báo không chứa mã đặt lại, mã dự phòng, mã ứng dụng hay khóa QR. `SecurityMailDispatcher.java` khóa lượt gửi ngắn hạn và thử lại có giãn cách. SMTP có thể đã nhận thư khi ứng dụng bị ngắt giữa lúc gửi và đánh dấu, dẫn tới thư lặp ở người nhận.
+
+## Thông báo đơn hàng và thống kê lượt xem
+
+- `OrderService.checkout` ghi email đơn mới cùng giao dịch đặt và trừ kho. Với đích theo tài khoản, `OrderAlertRepository.enqueue` chọn địa chỉ đã xác minh trùng tài khoản hoạt động, có MFA và quyền cần thiết. Chế độ Gmail SMTP yêu cầu tài khoản xác thực trùng địa chỉ gửi, STARTTLS và kiểm tra chứng thư máy chủ. `SecurityEmailSender` kiểm lại hộp thư SMTP trước khi gửi. `OrderEmailDetails` chỉ đưa mã đơn, các dòng hàng và giá đã lưu lúc đặt vào mẫu, không đưa thông tin cá nhân khách hoặc thông tin ngân hàng.
+- `OrderAlertRepository.enqueueCustomerReceipt` chỉ dùng địa chỉ email đơn lẻ do khách điền trên đơn web mới tạo, tối đa 5 thư mỗi địa chỉ trong 5 phút theo giới hạn từng tiến trình. Thiếu email hoặc chạm giới hạn vẫn đặt được đơn. Mẫu cho khách không gửi thông tin người nhận hoặc yêu cầu chuyển tiền. Trang tra cứu vẫn cần mã đơn và số điện thoại. `OrderEmailTemplate` lấy đích liên kết từ origin HTTPS cấu hình vận hành và thoát ký tự HTML.
+- Cấu hình chân trang đi qua quyền chủ shop và CSRF của `PUT /api/v1/admin/shop`. `ShopSettingsService` kiểm tra các link công khai theo HTTPS hoặc đường dẫn nội bộ. Chân thư chỉ dùng thông tin liên hệ công khai, và chân trang giữ ẩn các đường dẫn chính sách chưa công bố.
+- `GET /api/v1/admin/orders/alerts` kế thừa quyền Đơn hàng từ `SecurityConfig` và đặt `no-store`. `SecurityEmailController.sendTest` cần CSRF, MFA đã bật, địa chỉ đã xác minh và giới hạn theo tài khoản/mạng. Màn hình admin chỉ bật thông báo trình duyệt sau thao tác của người dùng.
+- `ArticleController` và `ProductController` giới hạn yêu cầu ghi lượt xem theo mạng, bỏ lượt tài khoản cửa hàng và giữ CSRF. Số lượt là tín hiệu xếp hạng từ trình duyệt, độ chính xác còn phụ thuộc proxy và dữ liệu người dùng thật.
+
+## Bổ sung sau đợt rà bảo mật tháng 12/2026
+
+- V40 ràng buộc thử lại checkout với tài khoản hoặc mã nội bộ của phiên khách. Đơn khách cũ chưa có mã phiên vẫn tra cứu được. Kết quả tra cứu khách chỉ giữ món, trạng thái, số tiền và hướng dẫn thanh toán phù hợp. `OrderService`, `CheckoutController`.
+- Chủ shop tải ảnh VietQR qua `POST /api/v1/admin/shop/transfer-image` với CSRF. Ảnh được giải mã, ghi lại PNG và so số tài khoản khi lưu. Đổi thông tin nhận tiền yêu cầu nhập lại mật khẩu và ghi loại sự kiện `PAYMENT_SETTINGS`. GET chỉ phục vụ ảnh đang dùng với `Cache-Control: no-store`. `TransferQrController`, `ShopSettingsService`.
+- API và DB mặc định chỉ lắng nghe loopback. Tham số `HOMESTORE_COOKIE_SECURE=true` dùng khi triển khai HTTPS. Có ngưỡng đăng nhập, đăng ký, checkout, tra đơn và thay đổi thanh toán trong một tiến trình. Cần kiểm tra bảo vệ tại proxy và giám sát trên hạ tầng thật. [Rà soát mở bán](RA_SOAT_MO_BAN.md).
 
 ## 1. Mô hình tổng thể
 
@@ -35,7 +69,7 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 | 6 | GET | `/api/v1/products`, `/api/v1/products/**` | `permitAll` | 114-120 |
 | 6b | GET | `/api/v1/images/*` | `permitAll`; tên tệp phải khớp `[0-9a-f]{32}-(1200\|600\|200).(webp\|jpg)` | — |
 | 6c | GET | `/api/v1/banners` | `permitAll`; chỉ trả banner đang tới ngày hiện | — |
-| 6d | GET | `/api/v1/articles`, `/api/v1/articles/*` | `permitAll`; bài hẹn ngày chưa tới thì 404 | — |
+| 6d | GET | `/api/v1/articles`, `/api/v1/articles/*` | `permitAll`; bài ẩn hoặc hẹn ngày chưa tới thì 404 | — |
 | 6d2 | GET | `/api/v1/news` | `permitAll`; trang tin xếp sẵn, không có số lượt đọc | — |
 | 6d3 | POST | `/api/v1/articles/*/views` | `permitAll`, cần CSRF; chỉ cộng một lượt đọc, không lưu người đọc. Chưa giới hạn số lần gọi, giống 6g | — |
 | 6e | GET | `/api/v1/promotions` | `permitAll`; chỉ trả tên và ngày cuối của đợt đang chạy |
@@ -50,10 +84,18 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 | 11a | GET | `/api/v1/admin/goods/**`, `categories/**`, `brands/**` | Mọi người của shop; các form của nhiều phần cùng đọc, không có giá nhập | — |
 | 11b | ANY | `/api/v1/admin/images` | Chủ shop hoặc `GOODS`, `CATEGORIES`, `NEWS`, `BANNERS` | — |
 | 11c | ANY | `/api/v1/admin/orders/**` | Chủ shop hoặc `ORDERS` | — |
+| 11c1 | GET, POST, PUT | `/api/v1/admin/orders/{id}/returns/**` | Chủ shop hoặc `ORDERS`. Mọi thao tác ghi cần CSRF. Phiếu được giới hạn theo ID đơn trong URL. | `SecurityConfig.java`, `AdminOrderReturnController.java`, `OrderReturnService.java` |
+| 11c2 | GET, PUT | `/api/v1/admin/orders/reconciliation/**` | Chủ shop hoặc `ORDERS`. PUT cần CSRF và là luồng chuyển đơn COD sang đã thanh toán. Xuất Excel dùng cùng quyền đọc và trả `Cache-Control: no-store`. | `SecurityConfig.java`, `AdminPaymentReconciliationController.java`, `PaymentReconciliationService.java` |
+| 11c3 | GET, POST | `/api/v1/admin/orders/manual/**` | Chủ shop hoặc `ORDERS`. POST cần CSRF. Mã thử lại của admin dùng bảng riêng với mã checkout của khách. | `SecurityConfig.java`, `AdminManualOrderController.java`, `ManualOrderRepository.java` |
+| 11c4 | GET, PUT | `/api/v1/admin/orders/{id}/failed-delivery/**` | Chủ shop hoặc `ORDERS`. PUT cần CSRF. Kiểm hàng xác thực toàn bộ dòng thuộc đơn và khóa đơn khi chốt. | `SecurityConfig.java`, `AdminFailedDeliveryController.java`, `FailedDeliveryService.java` |
 | 11d | ANY | `/api/v1/admin/customers/**` | Chủ shop hoặc `CUSTOMERS` | — |
 | 11e | ANY | `/api/v1/admin/goods/**`, `products/**`, `attributes/**`, `brands/**`, `inventory/**` | Chủ shop hoặc `GOODS` | — |
+| 11e1 | GET, POST | `/api/v1/admin/goods/receipts/**` | Chủ shop hoặc `GOODS`. POST dùng CSRF và mã phiếu cùng SKU để chặn cộng lặp | — |
+| 11e2 | GET, POST, PUT | `/api/v1/admin/goods/warehouse/suppliers/**`, `/receipt-batches`, `/stock-counts/**` dưới kho | Chủ shop hoặc `GOODS`. POST và PUT cần CSRF, kể cả POST xem chênh lệch. | `SecurityConfig.java`, `PurchaseStockController.java` |
 | 11f | ANY | `/api/v1/admin/categories/**` | Chủ shop hoặc `CATEGORIES` | — |
 | 11g | ANY | `/api/v1/admin/articles/**` | Chủ shop hoặc `NEWS` | — |
+| 11g1 | PUT | `/api/v1/admin/articles/{id}/visibility` | Chủ shop hoặc `NEWS`. Cần CSRF. | `AdminArticleController` |
+| 11g2 | GET, PUT | `/api/v1/admin/shop/policies/**` | Chủ shop. PUT cần CSRF. GET công khai `/api/v1/shop/policies` chỉ trả nội dung công bố. | `ShopPolicyController`, `ShopPolicyRepository` |
 | 11h | ANY | `/api/v1/admin/banners/**`, `/api/v1/admin/home` | Chủ shop hoặc `BANNERS` | — |
 | 11i | ANY | `/api/v1/admin/promotions/**` | Chủ shop hoặc `PROMOTIONS` | — |
 | 11k | ANY | `/api/v1/admin/sales` | Chủ shop hoặc `SALES` | — |
@@ -69,6 +111,26 @@ Nguồn duy nhất: `SecurityConfig.java:110-127`. Thứ tự dòng **rất quan
 - Mật khẩu tạm chỉ có trong câu trả lời lúc tạo, không lưu, không ghi log.
 - `LoginLimiter`: sai 5 lần với một email ⇒ 429 trong 15 phút. Ai biết email cũng có thể làm chủ shop phải đợi 15 phút; chấp nhận vì phiên đang mở không bị ảnh hưởng.
 - Bảng quyền được thử đủ 38 địa chỉ × 8 phần trong `StaffIntegrationTests`.
+
+### Ghi nhớ đăng nhập khách hàng và phản hồi
+
+- `AuthController.login` nhận `remember` tùy chọn. `SecurityConfig.customerRememberMe` chỉ nhận lại tài khoản khách hàng còn hoạt động. Cookie có `HttpOnly` và `SameSite=Lax`, hạn 14 ngày. Nếu muốn duy trì cookie qua khởi động lại, đặt khóa riêng `HOMESTORE_AUTH_REMEMBER_KEY` trong môi trường. Nếu bỏ trống, mỗi tiến trình có khóa ngẫu nhiên riêng.
+- `GET /products/{slug}/feedback` chỉ trả câu hỏi và đánh giá đã duyệt, không kèm danh tính tài khoản. `POST` ở địa chỉ đó và `GET/POST /support` cần vai trò `CUSTOMER`. `/admin/feedback/**` cần `ADMIN` hoặc phần `CUSTOMERS`. Mọi thao tác ghi cần CSRF.
+- `GET /api/v1/merchant/products` chỉ trả dữ liệu công khai của biến thể đang bật. XML công khai yêu cầu tên miền HTTPS cấu hình, ảnh có URL HTTP(S) và dừng xuất khi shop ngưng nhận đơn.
+- `GET /api/v1/search/trending` chỉ trả thẻ món đang công bố và cờ có dữ liệu xếp hạng. `POST /api/v1/products/{slug}/views?fromSearch=true` dùng CSRF như các lượt xem khác, chỉ ghi tổng theo món và ngày. Lượt xem của chủ shop và nhân viên không tính.
+- `/home-preview` kiểm phiên ở máy chủ và yêu cầu chủ shop hoặc phần `BANNERS`. URL xem trước chỉ đổi thứ tự phần và nhóm hiển thị cho phiên đó. Lưu nháp ở trình duyệt không gọi API ghi. Xuất bản dùng lại `PUT /api/v1/admin/home` và CSRF.
+
+### Quyền bàn làm việc người bán
+
+- `SecurityConfig.java` đặt `/admin/goods/warehouse/**` và `/admin/goods/google` trước matcher đọc danh sách hàng dùng chung. Chỉ chủ shop hoặc phần `GOODS` truy cập các API này. Đổi giá theo lô dùng PUT và CSRF.
+- `/admin/home/draft` dùng `SignedInUser.accountId()` để chọn nháp. `/admin/home/versions/**` và các thao tác ghi thuộc quyền `BANNERS` hoặc chủ shop.
+- `/admin/feedback/**` vẫn thuộc phần `CUSTOMERS`. `FeedbackService` kiểm tra tài khoản sở hữu tin gốc khi gửi tiếp. API đọc chi tiết đơn vẫn dùng quyền `ORDERS`.
+- `POST /api/v1/search/events` cần CSRF, bỏ lượt chủ shop và nhân viên và giới hạn theo phiên. `SearchMetrics` chỉ ghi số lượng theo ngày/cụm từ, lọc mẫu thông tin riêng tư phổ biến. `GET /admin/sales/search` thuộc quyền `SALES` hoặc chủ shop.
+
+### Vận đơn và phiếu đóng gói
+
+- `GET /admin/orders/packing`, `GET /admin/orders/{id}/shipment` và `PUT /admin/orders/shipments` yêu cầu chủ shop hoặc phần `ORDERS` trong `SecurityConfig.java`. PUT cần CSRF. Dữ liệu vận đơn và phiếu hiển thị trong admin.
+- `OrderShipmentService.java` khóa các đơn khi ghi và kiểm tra phiên bản trường vận đơn để tránh đè thay đổi của thiết bị khác. Đọc phiếu dùng DTO riêng có tên, địa chỉ, số điện thoại và dòng hàng cần đóng gói.
 
 ### 2.1 Hệ quả của `denyAll()` mặc định
 
@@ -178,16 +240,16 @@ Header name mặc định của Spring = **`X-CSRF-TOKEN`**. Xác nhận bằng 
 
 | Endpoint | Anonymous? | CSRF? | Rate limit? | Đánh giá |
 |---|---|---|---|---|
-| `POST /api/v1/auth/register` | **Có** (`permitAll`) | **Có** | **KHÔNG** | S4 — đăng ký hàng loạt |
-| `POST /api/v1/auth/login` | **Có** | **Có** | 5 lần sai mỗi email, đợi 15 phút | Đã sửa 2026-12-26 |
+| `POST /api/v1/auth/register` | Có | Có | Theo địa chỉ, trong tiến trình | Cần giới hạn thêm ở proxy |
+| `POST /api/v1/auth/login` | Có | Có | Theo địa chỉ và email | `AuthController`, `LoginLimiter` |
 | `POST /api/v1/cart/items` | **Có** | **Có** | **KHÔNG** | Thấp rủi ro |
-| `POST /api/v1/checkout` | **Có** | **Có** | **KHÔNG** | S5 — tạo đơn hàng giả |
-| `PUT /api/v1/auth/profile` | Không (nhưng bị chặn 403) | Có | — | S2 |
+| `POST /api/v1/checkout` | Có | Có | Theo địa chỉ, trong tiến trình | Thử lại ràng buộc phiên/tài khoản |
+| `POST /api/v1/orders/lookup` | Có | Có | Theo địa chỉ và mã đơn | Trả bản rút gọn |
+| `PUT /api/v1/auth/profile` | Không | Có | — | Quyền tài khoản hiện tại |
 
 ### 4.4 Đánh giá tổng thể
 
-Bảo vệ CSRF **đúng và đầy đủ** cho mọi endpoint. Điểm yếu không nằm ở CSRF mà ở
-**thiếu rate limit trên endpoint anonymous** (S4/S5).
+API ghi dùng CSRF. Ngưỡng trong tiến trình bổ sung giới hạn ở proxy và không đo được khả năng chịu tải trên hosting.
 
 ## 5. Nợ bảo mật đã biết
 
@@ -196,13 +258,13 @@ Bảo vệ CSRF **đúng và đầy đủ** cho mọi endpoint. Điểm yếu kh
 | ~~S1~~ | — | Xem đơn chỉ bằng mã đơn | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | ~~S2~~ | — | `/auth/profile`, `/auth/password` bị chặn oan | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | ~~S3~~ | — | Mật khẩu admin trong source | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
-| **S4** | **TRUNG BÌNH** | Không rate limit register ⇒ đăng ký hàng loạt + account enumeration. Login đã có `LoginLimiter` (2026-12-26) | `SecurityConfig` | **Còn thiếu ở register** |
-| **S5** | **TRUNG BÌNH** | `POST /api/v1/checkout` permitAll, không rate limit ⇒ tạo đơn giả hàng loạt, trừ kho thật | `SecurityConfig.java:122`, `OrderService.java:68-70` | **CONFIRMED thiếu** |
-| **S6** | **TRUNG BÌNH** | Cookie session và cart token không có `Secure`/`SameSite` | `CartController.java:116-120`; `application.yaml` không có config | **CONFIRMED thiếu** |
+| **S4** | Trung bình | Chống đăng ký tự động | `AuthController`, `PublicRequestLimits` | Có giới hạn trong tiến trình. Kiểm thêm proxy thật |
+| **S5** | Trung bình | Chống đơn giả và tra đơn hàng loạt | `CheckoutController`, `OrderController`, `PublicRequestLimits` | Có ngưỡng trong tiến trình. Kiểm thêm proxy thật |
+| **S6** | Trung bình | Bảo vệ cookie phiên và giỏ trên HTTPS | `application.yaml`, `CartController` | Cấu hình sẵn, cần kiểm trên hosting HTTPS |
 | ~~S7~~ | — | Email cá nhân tự lên `ADMIN` | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | **S8** | **TRUNG BÌNH** | `/admin` không có server-side auth guard; render UI admin cho mọi khách | `app/admin/layout.tsx:13-19` (chỉ `<AdminShell>`); `admin-shell.tsx:28-33` chỉ check client-side | **CONFIRMED** |
 | **S9** | **THẤP** | `/dev/design-system` public, không guard (chỉ `robots: noindex`) | `app/dev/design-system/page.tsx:13` | **CONFIRMED** |
-| **S10** | **THẤP** | Không có security header từ Next (`next.config.ts` không khai `headers()`) | `next.config.ts:7-16` | **CONFIRMED thiếu** |
+| **S10** | Thấp | Tiêu đề bảo mật trình duyệt | `next.config.ts` | Có chống iframe, nosniff, chính sách referrer và quyền trình duyệt. Cần xác minh CSP/HSTS ở hosting |
 | ~~S11~~ | — | Bán lố do không khóa tồn kho | `AI_CHANGELOG.md` 2026-12-23 | **ĐÃ SỬA** |
 | **S12** | **THẤP** | `cost_price` không lộ ra public DTO | `PublicProductService.java:198-209` | **ĐÃ ĐÚNG** |
 | **S13** | **THẤP** | `AdminCustomerResponse` trả `totalSpent` cho admin — chỉ chủ shop và người được giao phần `CUSTOMERS` thấy | `SecurityConfig` | **ĐÃ ĐÚNG** |
@@ -308,7 +370,7 @@ Nên hành vi thực tế vẫn đúng; đây là **dead code**, không phải b
 | Đăng nhập sai trả 401 | **CÓ** | `AuthIntegrationTests.java:177` |
 | Session được persist | **CÓ** | `AuthIntegrationTests.java:144` |
 | `X-Request-Id` lifecycle | **CÓ** | `FoundationTests.java:41-117` (5 test) |
-| **Order của user khác không đọc được** | **KHÔNG** | Không có test — và code đang cho đọc (S1) |
+| **Quyền sở hữu và thử lại đơn** | **CÓ** | `OrderService.getOwnOrder`, `OrderIntegrationTests.shouldReturnSameOrderWhenCheckoutKeyIsRepeated`, kiểm tra hai tài khoản trên QA |
 | **`PUT /auth/profile` trả 200 khi đã login** | **KHÔNG** | Không có test (S2) |
 | Giới hạn đăng nhập sai | **CÓ** | `LoginLimiterTests` (3), `StaffIntegrationTests` |
 | Quyền từng phần của nhân viên | **CÓ** | `StaffIntegrationTests` |
@@ -316,8 +378,7 @@ Nên hành vi thực tế vẫn đúng; đây là **dead code**, không phải b
 | **Cart token của user khác không dùng được** | **GIÁN TIẾP** | `CartIntegrationTests` có scope test nhưng chưa đọc chi tiết |
 | `X-Request-Id` chặn XSS trong log | **CÓ** | `FoundationTests.java:117` |
 
-**Kết luận:** test bảo mật tập trung vào **authorization matrix**. **KHÔNG có** test nào cho
-ownership/IDOR. Đây là lý do S1 tồn tại mà không ai phát hiện.
+Ma trận quyền, quyền sở hữu và kết quả trả về cần được thử lại khi thay đổi endpoint.
 
 ## 11. Checklist thêm endpoint mới
 
